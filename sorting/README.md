@@ -2,7 +2,7 @@
 
 - 담당: 조민경 / feature/sorting
 - 목적: 슈트·보조 정/역·단일 가이드 최신 우선안·고정 수거함·실측/시험. 전체 MCU에 준비/비움·진행/실패와 실제 확인 근거를 반환한다. 별도 MCU 추가를 뜻하지 않는다. 기구 검토는 SORTING_MECHANISM.md에 있다.
-- 상태: 담당 영역을 위한 폴더/안내 구성. 정식 기능 구현·실행 검증 완료가 아니다.
+- 상태: 별도 보조 전용 수동 시험 코드·인계 문서 준비, Mega 컴파일/호스트 검증 통과. 정식 AUTO·새 코드 실물 동작 완료가 아니다.
 
 ## 실행과 검증 기록
 
@@ -13,3 +13,11 @@
 [기구 검토](SORTING_MECHANISM.md), [실측·핀](../docs/HARDWARE_LAYOUT.md), [실제 시험 로그](../docs/HARDWARE_TEST_LOG.md)를 함께 본다. 단일 가이드 좌/우·슈트 전달 확인과0° 두 방향/전체경로 반복 검증은 구분한다.
 
 각도·실제핀/검증 수준은 [배치](../docs/HARDWARE_LAYOUT.md), 다음 제품별 반복·재료/핀 걸림은 [시험계획](../docs/HARDWARE_TEST_PLAN.md)을 따른다. 코드의 route1/2는 이전2가이드용이며 그대로 새 경로로 쓰지 않는다.
+
+## 조민경 코드 인계
+
+1. [파일·원본 대응·개발할 일](CODE_HANDOFF.md)
+2. [보조 벨트 + 단일 가이드 전용 사용법](bench/aux_guide_manual_test/README.md)
+3. [전체 .ino](bench/aux_guide_manual_test/aux_guide_manual_test.ino)
+
+현재 단일 가이드 신호 핀은 -1로 비활성이다. 실제 결선 확인 뒤 입력하며 과거 D10을 임의 확정하지 않는다. 이전2가이드 코드는 보존한다. 이번 사용자 승인 main 공유 대상에 인계 파일을 포함한다. 조민경은 feature/sorting에서 개발·시험 후 커밋·푸시·검증/미검증 보고까지 담당한다.

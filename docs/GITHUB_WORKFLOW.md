@@ -158,3 +158,9 @@ feature는 삭제하지 않는다. 이력 rebase/force push 없이 main을 merge
 권한 확인·작업 보고·계약 변경은 [팀 관리 안내](TEAM_MANAGEMENT.md), 실제 진행은 [STATUS](../PROJECT_STATUS.md)를 따른다.
 
 공식 참고: [개인 저장소 권한](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository), [보호 브랜치](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches), [장기 브랜치와 병합 방식](https://docs.github.com/en/pull-requests/reference/pull-request-merges).
+
+## 10/19 팀장 요청의 일회성 공통 최신화
+
+팀장이 본인 변경의 main 반영과6개 feature 최신화를 명시 위임했다. 이번에는 검토한 feature/arduino를 PR·merge commit으로 main에 반영하고 각 feature가 그 main을 포함하도록 정상 병합한다. 팀원 고유 변경은 해당 feature에 유지하며 main에 함께 승인한 것이 아니다. 이후에도 팀원은 커밋·푸시·보고까지, 팀장은 검토·PR·병합을 담당한다.
+
+원격 동기화 후 팀원은 본인 미커밋 작업을 보존·커밋하고 본인 브랜치에서 git fetch origin → git pull --ff-only로 받는다. 로컬 분기로 실패하면 force/reset 대신 팀장에게 확인한다.

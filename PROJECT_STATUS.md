@@ -1,17 +1,49 @@
 # 프로젝트 진행 현황
 
-- 마지막 업데이트: 2026-10-19 22:44 KST
-- 현재 단계: **센서 스탑 타이밍 현장 시험 착수 후 하드웨어 미세 조정으로 2026-10-20 재개 예정**(사용자 보고). 정지 지연/정확도 측정 결과·완료는 미보고다. 조민경 인계 준비본을 보존하며 현재 TOP YOLO 자료 분석·LabelImg 시작 안내를 진행했다.
+- 마지막 업데이트: 2026-10-19 23:52 KST
+- 현재 단계: 최신 센서 스탑 타이밍 시험 코드와 사용자가 확인한 결과를 기준으로 장비 검증·TOP YOLO 공동 작업을 진행한다. 구체적인 설정·측정값은 별도 기록한다. 예전 D24 단일 센서 로그 수정은 대체된 임시 시험본으로 현재 개발·업로드 대상에서 제외한다.
 - 진행 기준: 이 문서. [범위](docs/PROJECT_PLAN.md)·[결정](docs/DECISIONS.md)·[배경](docs/PROJECT_CONTEXT.md). 명령/측정은 [센서 시험 사용법](arduino/bench/sensor_stop_timing_test/README.md)과 [시험 계획](docs/HARDWARE_TEST_PLAN.md).
 - 협업 기준: **팀원은 자기 feature에 commit/push와 작업 보고까지, 팀장 이성민은 브랜치 검토·수정 요청/재검토·PR 생성·main 병합을 담당한다.**
 
-## 김승환 Flask·MySQL 초안 공유 — 2026-10-19 22:44 KST
+## 집 인계·팀원 최신 제출물 검토 — 2026-10-19 23:47 KST
 
-- 사용자 요청으로 기존 개인 구현을 선별해 `feature/flask`의 [Flask 앱](server/flask_app/README.md)과 [DB](server/database/README.md)에 반영했다. 웹/API·의존성·비밀값 없는 설정·실행 안내·테스트와 9개 테이블 SQL·ERD·가상 데이터 20행을 포함한다. 기존 개인 DB 9개·924행과 원본은 보존했다.
-- 현재 팀 폴더에서 SQLite 53 passed/2 skipped, 별도 MySQL 8.2.0에서 55 passed, 임시 Waitress HTTP 저장·최종 판정·통계 시험을 확인했다. 실제 Pi·장비/MFC 통합·실물 정확도·처리량은 미검증이다.
-- 카메라 모듈 fixture는 TOP만 기록해 미실행 측면을 PASS로 채우지 않았다. 다만 명시적인 NOT_REQUIRED 실행 상태, TOP 누락 불량 수신·코드/판정/6경로·필수 검사·회차 ID 등 기존 구현과 공통 의미의 차이가 남아 있다. [호환성·검토 요청](server/flask_app/TEAM_COMPATIBILITY.md)에 분리했고 공통 계약·다른 담당 코드는 변경하지 않았다.
-- 이 브랜치의 MySQL·API는 담당자의 기존 초안 공유이며 팀 전체 DB/프로토콜 최종 확정이 아니다. 우선 PC↔Pi 연결과 기존 Flask 웹/DB 확인, ASP.NET Core 사용 여부는 팀원 협의 후 결정한다.
-- [작업 보고](server/flask_app/WORK_REPORT.md)에 실행·검증/미검증·영향을 기록했다. 담당 브랜치 commit/push 대상이며 PR 생성·main 병합은 팀장이 담당한다. 최종 원격 SHA는 실제 push 후 작업 종료 결과로 확인한다.
+**집에서 시작할 문서: [HANDOFF](docs/HANDOFF.md).** 공유 이력은 [집 인계 PR #3](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/3)이며 실제 원격 반영 확인은 해당 PR의 병합 상태/검증 기록을 따른다. 이번 사용자 요청으로 로컬 YOLO 공동 작업/분석 문서와 아래 최신 현황을 공통 main에 공유하고6개 feature에 정상 반영한다. 이하 각 시점의 미커밋/미푸시·병합 금지는 당시 기록이며 현재 공유 범위와 구분한다. 집에서 "최신 GitHub 진행 내용 확인해봐"라고 요청하면 HANDOFF를 먼저 읽고 이 STATUS로 대조한다.
+
+| 영역 | 현재 확인 | 검토 상태 |
+| --- | --- | --- |
+| MCU·보조 | main의 센서 타이밍/보조 시험·인계. 옛D24 로그는 대체되어 공유 대상 제외 | 기존 코드/관찰과 구체 미기록 설정을 구분 |
+| TOP 공동 | feature/yolo 원본e145fa3·공통수신86a3b14, 사진120/라벨120·학습/PT/ONNX | 코드/모델 정적 확인. 클래스1=0·짝2개·경로/환경·독립평가·실시간 호출 미해결 |
+| Flask·DB | feature/flask c170a67, 웹/API·MySQL9테이블·실행/시험/호환성/작업보고 | 담당보고SQLite53/2skipped·MySQL55passed. 이번Python30파일 AST만 독립 확인, Pi/앱/DB 실행 안 함 |
+| SIDE/수집·추가API | 검토 중feature/opencv=8f69fb3 신규 제출, C++ 검사/촬영·ASP.NET·시험/통합 검토 | 담당보고HTTP96/상단25 등, 이번일부정적대조. 실제연결·저장·전체합의 미완료 |
+| 보조/MFC | sorting/mfc는 검토 시941a0f3에서 별도 추가 제출 미확인 | 개인 작업 부재/미완료로 단정하지 않음 |
+
+검토 중 새OpenCV제출도 포함했다. C++검사·ASP.NETAPI·MFC3이미지 방향은 담당 보고로 구분하고 Flask의DB직접접근/쓰기와 API단독DB접근·검증(saved=false) 구현 차이를 집에서 함께 합의한다.
+
+Flask는 TOP 불량 상세 거부·OK/NG/UNDECIDABLE·서버 회차ID/품종확정·필수검사/NOT_REQUIRED·6경로 차이가 있어 그대로 팀 통합에 기능 병합하지 않는다. 원본·담당 보고는 해당 feature에 보존하고 구체 근거/질문/링크를 HANDOFF에 남겼다. 일반 공유 규칙은 팀원 commit/push·보고 / 팀장 검토·수정 요청/재검토·PR·main 병합이다.
+
+공유 전 검증: 공유45파일·Markdown33개·상대 링크174개·diff 확인 오류0, 변경 대상 외 기존팀36파일과 개인35파일 보존을 확인했다.
+
+이번 변경은 문서 최신화·집 인계이며 새 앱/장비 기능·DB/프로토콜/핀 확정·부품 구매가 아니다. 검증은 문서 링크/정적 구문·제출물 근거·원본/팀원 커밋 보존·원격 반영 대조다. 재학습/추론·서비스/DB/Pi·장비 실행을 하지 않는다. 실제 원격 반영 상태와 검증 결과는 공유 PR 기록에서 확인한다.
+
+## 예전 D24 로그 대체·업로드 대상 제외 — 2026-10-19 23:40 KST
+
+사용자는 최신 스탑 타이밍 시험 코드에서 확인된 결과를 바탕으로 진행 중이므로 예전D24 로그 수정은 필요 없다고 명확히 했다. 해당16줄을 추가 개발·업로드할 누락 작업으로 취급하지 않는다. 현재 미공유 작업은 YOLO 공동 작업/코드 분석을 반영한 문서3개다. 센서 타이밍의 새로운 수치·반복 수량·정확도는 임의 추가하지 않으며 실제 소스 삭제/변경·원격 작업은 하지 않았다.
+
+## GitHub 업로드 여부 재확인 — 2026-10-19 23:31 KST
+
+- 원격 fetch/ls-remote로 팀 main·feature/arduino=941a0f3을 확인했다. 기존 센서 시험/보조 전용 시험 코드·인계·공동 협업 안내·기존 라벨링 가이드의 로컬/원격 내용이 일치한다.
+- 직전 YOLO 공동 작업/모델 내부 기록 분석을 반영한 TOP README·이 STATUS·CONTEXT 문서3개는 로컬 미커밋이며 원격에 없다. YOLO 원본245개는 feature/yolo=86a3b14에 있고 main에는 아직 포함하지 않았다.
+- 개인 Project2의 예전D24 센서 상태 로그·delay(20) 추가16줄은 최신 스탑 타이밍 시험 코드로 대체된 임시 시험 수정이다. 사용자 최신 정정에 따라 현재 개발·업로드 대기 목록에서 제외한다. 원본/시험 이력은 유지한다. 로컬 연습 labels에는 classes.txt만 있고 새 정답txt 저장은 확인되지 않았다.
+- 이번은 상태 확인과 이 현황 기록이며 commit/push·PR·병합·소스/장비 실행을 하지 않았다.
+
+## TOP YOLO 공동 작업·코드 구조 분석 — 2026-10-19 23:06 KST
+
+- 사용자 최신 확인: YOLO/시간이 많이 드는 학습 데이터 확보는 이성민·홍석민 공동 작업이다. 기존 홍석민 TOP 역할을 단독/배타적 작업으로 해석하지 않으며 이성민의 기존 MCU/통합 역할도 유지한다.
+- feature/yolo=86a3b14의 실제 Python은 train.py1개다. 데이터 검사→YOLO26n 최대50epoch·640·batch4 학습→best 경로 출력 구조이며 실시간 predict·카메라·장비/MFC 연동·자동 ONNX export는 없다.
+- PT를 실행/로드하지 않고 정적 메타데이터를 읽어 CPU·Ultralytics8.4.182·49행epoch기록·저장 지표(mAP50=0.995 등)를 확인했다. ONNX에도4클래스·640·batch1·내보내기 표기가 있다. 학습/내보내기 결과물은 있으나 독립test·현장 성능을 재검증한 것은 아니다.
+- 데이터는 여전히120사진/120라벨, 클래스0/2/3 각각40·클래스1=0이다. 두 라벨의train/val 위치 불일치·코드/YAML 절대 경로·모델 내부와 다른 데이터 경로·환경/독립평가/기여 보고 미기록을 확인했다.
+- [TOP README](vision/top_yolo/README.md)를 실제 제출물·코드 흐름·공동 작업·검증/미검증·보고 양식으로 로컬 정리했다. [라벨링 안내](docs/YOLO_LABELING_GUIDE.md)와 함께 본다. 현재 main/Arduino 브랜치에 실제 YOLO 소스/데이터가 없는 상태와 구분한다.
+- 이번 변경은 TOP README·STATUS·CONTEXT의 로컬 문서3개다. 원본 학습 코드/사진/라벨/모델·구동 코드·팀원 브랜치·main을 수정하거나 재학습/추론/장비 실행·commit/push/PR/병합하지 않았다. 기존 Git 공유 위임은 완료된 이전 작업이다.
 
 ## main 반영·6개 feature 최신화 확인 — 2026-10-19 22:32 KST
 
@@ -199,3 +231,11 @@ ROI/센서구매/처음만센서+전구간시간 제어는 현재 대안으로 �
 - 실제 구성27개: 루트5개·PR양식1개·docs8개·담당영역README10개·기구문서1개·현재bench소스/README2개. 경로와 담당은 README에 있다.
 
 </details>
+
+## 김승환 Flask·MySQL 초안 공유 — 2026-10-19 22:44 KST
+
+- 사용자 요청으로 기존 개인 구현을 선별해 `feature/flask`의 [Flask 앱](server/flask_app/README.md)과 [DB](server/database/README.md)에 반영했다. 웹/API·의존성·비밀값 없는 설정·실행 안내·테스트와 9개 테이블 SQL·ERD·가상 데이터 20행을 포함한다. 기존 개인 DB 9개·924행과 원본은 보존했다.
+- 현재 팀 폴더에서 SQLite 53 passed/2 skipped, 별도 MySQL 8.2.0에서 55 passed, 임시 Waitress HTTP 저장·최종 판정·통계 시험을 확인했다. 실제 Pi·장비/MFC 통합·실물 정확도·처리량은 미검증이다.
+- 카메라 모듈 fixture는 TOP만 기록해 미실행 측면을 PASS로 채우지 않았다. 다만 명시적인 NOT_REQUIRED 실행 상태, TOP 누락 불량 수신·코드/판정/6경로·필수 검사·회차 ID 등 기존 구현과 공통 의미의 차이가 남아 있다. [호환성·검토 요청](server/flask_app/TEAM_COMPATIBILITY.md)에 분리했고 공통 계약·다른 담당 코드는 변경하지 않았다.
+- 이 브랜치의 MySQL·API는 담당자의 기존 초안 공유이며 팀 전체 DB/프로토콜 최종 확정이 아니다. 우선 PC↔Pi 연결과 기존 Flask 웹/DB 확인, ASP.NET Core 사용 여부는 팀원 협의 후 결정한다.
+- [작업 보고](server/flask_app/WORK_REPORT.md)에 실행·검증/미검증·영향을 기록했다. 담당 브랜치 commit/push 대상이며 PR 생성·main 병합은 팀장이 담당한다. 최종 원격 SHA는 실제 push 후 작업 종료 결과로 확인한다.

@@ -1,9 +1,17 @@
 # 프로젝트 진행 현황
 
-- 마지막 업데이트: 2026-10-19 22:32 KST
+- 마지막 업데이트: 2026-10-19 22:44 KST
 - 현재 단계: **센서 스탑 타이밍 현장 시험 착수 후 하드웨어 미세 조정으로 2026-10-20 재개 예정**(사용자 보고). 정지 지연/정확도 측정 결과·완료는 미보고다. 조민경 인계 준비본을 보존하며 현재 TOP YOLO 자료 분석·LabelImg 시작 안내를 진행했다.
 - 진행 기준: 이 문서. [범위](docs/PROJECT_PLAN.md)·[결정](docs/DECISIONS.md)·[배경](docs/PROJECT_CONTEXT.md). 명령/측정은 [센서 시험 사용법](arduino/bench/sensor_stop_timing_test/README.md)과 [시험 계획](docs/HARDWARE_TEST_PLAN.md).
 - 협업 기준: **팀원은 자기 feature에 commit/push와 작업 보고까지, 팀장 이성민은 브랜치 검토·수정 요청/재검토·PR 생성·main 병합을 담당한다.**
+
+## 김승환 Flask·MySQL 초안 공유 — 2026-10-19 22:44 KST
+
+- 사용자 요청으로 기존 개인 구현을 선별해 `feature/flask`의 [Flask 앱](server/flask_app/README.md)과 [DB](server/database/README.md)에 반영했다. 웹/API·의존성·비밀값 없는 설정·실행 안내·테스트와 9개 테이블 SQL·ERD·가상 데이터 20행을 포함한다. 기존 개인 DB 9개·924행과 원본은 보존했다.
+- 현재 팀 폴더에서 SQLite 53 passed/2 skipped, 별도 MySQL 8.2.0에서 55 passed, 임시 Waitress HTTP 저장·최종 판정·통계 시험을 확인했다. 실제 Pi·장비/MFC 통합·실물 정확도·처리량은 미검증이다.
+- 카메라 모듈 fixture는 TOP만 기록해 미실행 측면을 PASS로 채우지 않았다. 다만 명시적인 NOT_REQUIRED 실행 상태, TOP 누락 불량 수신·코드/판정/6경로·필수 검사·회차 ID 등 기존 구현과 공통 의미의 차이가 남아 있다. [호환성·검토 요청](server/flask_app/TEAM_COMPATIBILITY.md)에 분리했고 공통 계약·다른 담당 코드는 변경하지 않았다.
+- 이 브랜치의 MySQL·API는 담당자의 기존 초안 공유이며 팀 전체 DB/프로토콜 최종 확정이 아니다. 우선 PC↔Pi 연결과 기존 Flask 웹/DB 확인, ASP.NET Core 사용 여부는 팀원 협의 후 결정한다.
+- [작업 보고](server/flask_app/WORK_REPORT.md)에 실행·검증/미검증·영향을 기록했다. 담당 브랜치 commit/push 대상이며 PR 생성·main 병합은 팀장이 담당한다. 최종 원격 SHA는 실제 push 후 작업 종료 결과로 확인한다.
 
 ## main 반영·6개 feature 최신화 확인 — 2026-10-19 22:32 KST
 

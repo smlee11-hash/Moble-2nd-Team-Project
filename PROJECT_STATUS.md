@@ -11,7 +11,7 @@
 - feature/arduino·sorting·flask·mfc·opencv는 위 main으로 정상 fast-forward했다. feature/yolo는 기존e145fa3을 보존한 merge commit4681b5e로 최신 main을 받았다. GitHub 원격을 fetch해6개 모두 main 포함과 이전 커밋 보존을 확인했다. force push·브랜치 삭제·원격 이력 덮어쓰기는 하지 않았다.
 - 루트 README·GITHUB_WORKFLOW·TEAM_MANAGEMENT·AGENTS·조민경 CODE_HANDOFF의 Git blob이 main과6개 feature에서 동일함을 확인했다. **팀원은 자기 브랜치 commit/push·보고까지 / 팀장은 검토·수정 요청/재검토·PR·main 병합**이 공통 안내다.
 - YOLO 충돌은 PROJECT_STATUS·DECISIONS 두 문서의 최신 공통 기준과 원래 업로드/T08 기록을 함께 보존해 해결했다. TOP 원본245개 파일은 blob 일치, 공통 README만 갱신했다. 팀원 코드·사진·모델을 main에 일괄 병합하지 않았다.
-- 본인 변경의 기존/센서/보조 .ino3개 해시와 개인 프로젝트35파일·미커밋 상태를 보존했다. 문서44파일의 상대 링크158개·diff·제외 대상 검사를 통과했다. 기존 컴파일/호스트 검증은 동일 소스의 이전 결과이며 이번 장비/모델 실행은 없다.
+- 본인 변경의 기존/센서/보조 .ino3개 해시와 개인 프로젝트35파일·미커밋 상태를 보존했다. 공유44파일·문서 상대 링크158개·diff·제외 대상 검사를 통과했다. 기존 컴파일/호스트 검증은 동일 소스의 이전 결과이며 이번 장비/모델 실행은 없다.
 - 이 절의 SHA는 실제 1차 확인 시점 기록이다. 확인 결과를 남기는 후속 문서 커밋도 같은 PR·main→feature 방식으로 공유하므로 이후 HEAD는 달라질 수 있다. 최종 수신 여부는 각 feature가 현재 origin/main을 포함하는지 확인한다.
 - 다음 현장 작업은 센서 정지 타이밍 측정, 가이드 실제 핀/각도·반복/0° 경로, 담당별 실행·검증 보고다. 미정 정책/실제 시험을 새로 확정하지 않는다.
 - 팀원 PC의 미커밋 파일은 이번 원격 최신화로 바뀌지 않는다. 본인 변경을 보존·커밋한 뒤 본인 브랜치에서 git fetch origin → git pull --ff-only로 받는다. 분기/충돌 시 force/reset 대신 팀장에게 확인한다.

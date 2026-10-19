@@ -1,6 +1,6 @@
 # 프로젝트 진행 현황
 
-- 마지막 업데이트: 2026-10-19 18:36 KST
+- 마지막 업데이트: 2026-10-19 18:40 KST
 - 현재 단계: **하드웨어 개별 검증 후 센서 스탑 타이밍 실물 시험 대기**. 별도 시험 코드는 작성·기존 Mega 컴파일/호스트 모의 검증까지 수행했지만 센서 스탑 타이밍 실물 시험은 아직 진행하지 않았다.
 - 진행 기준: 이 문서. [범위](docs/PROJECT_PLAN.md)·[결정](docs/DECISIONS.md)·[배경](docs/PROJECT_CONTEXT.md). 명령/측정은 [센서 시험 사용법](arduino/bench/sensor_stop_timing_test/README.md)과 [시험 계획](docs/HARDWARE_TEST_PLAN.md).
 - 협업 기준: **팀원은 자기 feature에 commit/push와 작업 보고까지, 팀장 이성민은 브랜치 검토·수정 요청/재검토·PR 생성·main 병합을 담당한다.**
@@ -58,6 +58,14 @@ GitHub 설정은 merge commit 허용, squash/rebase merge·자동 병합·병합
 - README·AGENTS·PLAN·CONTEXT·DECISIONS·팀 협업 안내·담당 README·PR 양식을 현재 역할 분담에 맞춘다.
 - 기존 .ino/호스트 시험 코드·개인 프로젝트는 보존하고 새 기능·패키지·장비 시험을 추가하지 않는다. 이번 변경의 검증은 문서 링크/표기·민감정보/산출물·diff·원본 해시 대조다. 정적 확인 결과: 파일35개·상대 링크124개·표54개 확인, 코드/설정7개와 개인 프로젝트35개 파일의 해시·Git 상태 보존, 검사 오류0건.
 - 커밋·푸시 대상은 기존 팀 원격의 feature/arduino 하나다. 원격 반영 확인 결과는 아래에 기록한다. PR 생성·main/다른 feature 병합이나 push는 하지 않는다.
+
+## 5-1. 원격 반영 확인 — 2026-10-19 18:40 KST
+
+- 공유 커밋: [efcdc64](https://github.com/smlee11-hash/Moble-2nd-Team-Project/commit/efcdc64d7a94f121ed88f6f7516ec175542bf514). 현재 설계·센서 시험 준비·협업 규칙 등32파일을 feature/arduino에 커밋·푸시했다.
+- GitHub API로 원격 feature/arduino가 위 커밋인지 확인하고 전체35파일의 Git blob 해시를 로컬 커밋과 대조했다. PROJECT_STATUS·GITHUB_WORKFLOW·AGENTS·센서 .ino의 원격 본문도 확인했다.
+- main은 3041f44 그대로 확인했다. feature/yolo의 e145fa3도 별도 유지되며 이번에 main/다른 팀원 브랜치를 변경하거나 PR 생성·병합하지 않았다.
+- 개인 저장소 원본35파일·Git 상태와 기존/준비 .ino·호스트 코드 해시는 보존했다. 센서 스탑 타이밍 실물 시험은 여전히 미진행이다.
+- 이 절은 위 공유 커밋의 실제 원격 확인 후 추가한 기록이다. 해당 기록을 담는 후속 커밋도 같은 feature/arduino에만 반영한다. 집/팀원은 main 병합 전까지 feature/arduino를 선택해 최신 문서를 확인한다.
 
 ## 6. 문제·다음 작업·결정 필요
 

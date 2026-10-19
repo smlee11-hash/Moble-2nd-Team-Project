@@ -2,6 +2,7 @@
 
 - 작성 기준: 2026-10-19 23:52 KST. 아래 커밋은 **검토한 자료의 고정 시점**이며 이후 브랜치 HEAD와 다를 수 있다.
 - 집에서 "최신 GitHub 진행 내용 확인해봐", "집에서 이어서 하자"라고 요청하면 **이 문서를 먼저 읽고 PROJECT_STATUS.md로 현재 상태를 대조한다.** 이후 범위는 PROJECT_PLAN, 결정은 DECISIONS, 상세 배경은 PROJECT_CONTEXT를 읽는다.
+- 공유 이력: [집 인계 PR #3](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/3). 실제 main 반영·최종 브랜치 수신 확인은 이 PR의 병합 상태와 마지막 원격 검증 기록에서 확인한다.
 - 이번 공유: YOLO 공동 작업·모델 분석·예전 D24 로그 대체 내용을 포함한 최신 문서와 팀원 제출물 검토 현황. 애플리케이션 기능/핀/통신/DB를 새로 확정하지 않는다.
 - 팀원의 기능 코드는 각 feature에 남아 있다. **main은 최신 공통 설계/현황·Arduino 시험·인계 문서를 포함하지만 YOLO·Flask·OpenCV/ASP.NET의 고유 소스를 아직 승인 병합한 상태가 아니다.**
 

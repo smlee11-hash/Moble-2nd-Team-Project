@@ -45,3 +45,7 @@ ID / 날짜 / 확정·제안·미정 / 변경 내용 / 사용자·팀 근거 / �
 기존 개인 저장소 기준 커밋8d089a5a3d1a5826678961ff4cc8161e6445edac의 PROJECT_CONTEXT.md, docs/PROJECT_PLAN.md·DECISIONS.md·ROLE_AND_INTERFACES.md·HANDOFF.md와 사용자 최신 팀 저장소 요청을 근거로 구성했다. 새 저장소 구축이 기존 기술/기구의 추가 검증을 뜻하지 않는다.
 
 초기 구축 실제 결과: 새 Private 생성·27파일/main+6feature 최초 푸시·추적/동일 커밋·merge commit 전용/브랜치 유지 확인. main 보호는 지원 제한으로 적용하지 않았고 초대0건이다. 최신 원격 결과는 PROJECT_STATUS와 작업 결과 보고에서 구분한다.
+
+## T08 — TOP YOLO 자료 업로드 예외 (2026-10-19)
+
+사용자가 지정한 yolo 폴더를 feature/yolo 브랜치의 vision/top_yolo/에 푸시하도록 명시 요청했다. 이번 제공 자료에 한해 데이터셋과 best.pt/best.onnx를 함께 추적한다. 일반 모델 제외 규칙은 유지하며 다른 산출물에 대한 허용으로 확대하지 않는다. 원본 내용은 보존하고 실행 환경 정리·학습/추론 검증은 별도 작업으로 남긴다.

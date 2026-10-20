@@ -1,0 +1,22 @@
+{% if not preview %}
+<section class="scope-notice" role="note"><strong>전체 이력 API 연결 준비 중</strong><p>실제 목록은 아직 제공되지 않습니다. 회차 번호를 알면 상세 조회를 사용할 수 있습니다. 날짜·품종 검색은 API 연결 후 사용할 수 있습니다.</p></section>
+<form class="filter-bar api-search" id="detail-lookup-form"><div class="filter-field"><label for="detail-passage-id">회차 번호</label><input id="detail-passage-id" type="number" min="1" max="2147483647" required placeholder="예: 1"></div><button class="button button-dark" type="submit">상세 조회</button><a class="button button-white" href="/">최신 회차 보기</a></form>
+{% endif %}
+<form class="panel history-filters" id="history-form">
+  <fieldset {% if not preview %}disabled{% endif %}>
+    <legend class="sr-only">검사 이력 검색 조건</legend>
+    <div class="filter-field"><label for="history-from">시작일 · 한국 시간</label><input id="history-from" type="date"></div>
+    <div class="filter-field"><label for="history-to">종료일 · 한국 시간</label><input id="history-to" type="date"></div>
+    <div class="filter-field"><label for="history-component">품종</label><select id="history-component"><option value="">전체 품종</option><option value="MCP3008">MCP3008</option><option value="CAMERA_MODULE">Pi 카메라 모듈</option></select></div>
+    <div class="filter-field"><label for="history-judgment">판정·상태</label><select id="history-judgment"><option value="">전체 상태</option><option value="PASS">정상</option><option value="DEFECT">불량</option><option value="HOLD">보류</option><option value="PENDING">검사 대기</option><option value="FAULT">실행 오류</option></select></div>
+    <div class="filter-field"><label for="history-id">회차 번호</label><input id="history-id" type="number" min="1" max="2147483647" step="1" placeholder="전체 회차"></div>
+    <button class="button button-dark" type="submit">검색</button><button class="button button-white" type="button" id="history-reset">초기화</button>
+  </fieldset>
+  <p class="api-hint">{{ '가상 예시 12건 안에서 검색합니다. 날짜는 한국 시간 기준, 양 끝 날짜를 포함합니다.' if preview else '실제 목록·검색 기능은 준비 중입니다. 화면에 가상 데이터를 자동으로 채우지 않습니다.' }}</p>
+  <p id="history-error" class="history-error" role="alert" hidden></p>
+</form>
+<section class="panel history-panel" aria-label="검사 이력 목록">
+  <div class="panel-heading"><div><h2>{{ '가상 검사 이력' if preview else '검사 이력 목록' }}</h2><p id="history-count" aria-live="polite">{{ '가상 예시를 불러오는 중입니다.' if preview else '전체 이력 API 연결 대기 · 실제 건수 미확인' }}</p></div><span class="api-chip">최신 회차순</span></div>
+  <div class="table-scroll"><table class="inspection-table history-table"><caption class="sr-only">회차별 품종·판정·불량 요약과 상세 보기</caption><thead><tr><th scope="col">회차 / 검사 시각</th><th scope="col">품종</th><th scope="col">판정·상태</th><th scope="col">불량 요약</th><th scope="col">이미지</th><th scope="col">상세</th></tr></thead><tbody id="history-rows"><tr><td colspan="6" class="history-empty">{{ '가상 예시를 불러오는 중입니다.' if preview else 'API가 준비되면 실제 검사 목록을 표시합니다.' }}</td></tr></tbody></table></div>
+  <div class="table-footer history-pagination"><label for="history-size">페이지당 <select id="history-size" {% if not preview %}disabled{% endif %}><option value="5">5건</option><option value="10">10건</option></select></label><span id="history-page" aria-live="polite">{{ '—' if preview else '목록 미연결' }}</span><div><button class="button button-white" type="button" id="history-prev" disabled>이전</button><button class="button button-white" type="button" id="history-next" disabled>다음</button></div></div>
+</section>

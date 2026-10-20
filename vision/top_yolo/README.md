@@ -85,3 +85,79 @@ train.py는 최상위에서 학습을 실행하는 스크립트다. 함수형 �
 - [Ultralytics 학습 인자](https://docs.ultralytics.com/modes/train/)
 - [YOLO26n 모델](https://docs.ultralytics.com/models/yolo26/)
 - [모델 내보내기](https://docs.ultralytics.com/modes/export/)
+
+## 모델 버전·클래스 순서·사용 방법
+
+### 모델 버전
+
+현재 공유한 모델은 **YOLO26n(nano) 기반 객체 탐지 모델**이다. `train.py`에서 `yolo26n.pt`를 불러와 제품의 상부 상태 4개 클래스를 학습하도록 구성했다. `best.pt`에 기록된 Ultralytics 버전은 **8.4.182**, 저장 시각은 **2026-10-19 17:13 KST**, 학습 실행명은 `top_yolo_4classes-2`다. 입력 이미지 크기 설정은 **640×640**이다.
+
+`best.pt`는 Python/Ultralytics에서 사용할 체크포인트이고, `best.onnx`는 C++ 등의 추론 환경에서 불러오기 위해 내보낸 모델이다. 현재 모델 파일의 저장소 기준 버전은 최초 업로드 커밋 `e145fa3`이다. 별도의 v1/v2 버전명은 아직 정하지 않았으므로 모델을 전달할 때 파일명과 커밋을 함께 기록한다. Ultralytics 버전은 라이브러리 버전이며 모델 파일의 개정 번호와는 다르다.
+
+### 클래스 순서
+
+`dataset/data.yaml`과 `best.pt`의 클래스 순서는 다음과 같다. Python 또는 C++에서 예측 결과의 클래스 번호를 이름으로 바꿀 때 **0부터 시작하는 이 순서를 그대로 사용**한다.
+
+| 클래스 ID | 클래스 이름 | 의미 |
+| --- | --- | --- |
+| 0 | `mcp_normal` | MCP3008 상부 정상 |
+| 1 | `mcp_missing` | MCP3008 상부 라벨 누락 |
+| 2 | `camera_normal` | 카메라 모듈 상부 정상 |
+| 3 | `camera_lens_missing` | 카메라 모듈 렌즈 누락 |
+
+`mcp_missing`은 핀 누락 클래스가 아니다. MCP 핀 검사는 별도의 SIDE 검사 대상이며, 상부 정상만으로 제품 전체 PASS를 확정하지 않는다. 현재 제출된 라벨에는 클래스 1 표본이 없으므로 클래스가 정의돼 있다는 사실과 해당 불량의 검출 성능이 검증됐다는 사실을 구분해야 한다.
+
+### Ultralytics가 없을 때 설치하기
+
+아래 명령은 **Windows PowerShell에서 저장소의 `vision/top_yolo` 폴더로 이동한 뒤** 실행하는 예시다. Python이 설치되어 있어야 하며, `.venv`가 없다면 먼저 가상환경을 만든다. 이미 해당 위치에 가상환경이 있으면 생성 명령은 생략한다.
+
+```powershell
+python -m venv .venv
+```
+
+`새 텍스트 문서 (3).txt`에 적어 둔 설치 명령은 다음과 같다. 가상환경 안의 Python으로 설치하므로 다른 Python 환경에 잘못 설치되는 것을 피할 수 있다.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install ultralytics
+```
+
+위 원본 명령은 버전을 지정하지 않는다. 공유 모델에 기록된 Ultralytics 버전으로 맞추려면 설치 명령을 다음처럼 사용한다. Python·PyTorch·CUDA 등 전체 환경의 호환성과 동일한 추론 결과까지 보장하는 고정 환경 명세는 아직 없다.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "ultralytics==8.4.182"
+.\.venv\Scripts\python.exe -c "import ultralytics; print(ultralytics.__version__)"
+```
+
+### 저장된 모델로 이미지 추론하기
+
+이미 학습한 `best.pt`를 사용하려면 `train.py`를 다시 실행할 필요 없이 다음처럼 추론 명령을 사용한다. `source`에는 확인할 이미지의 실제 경로를 넣는다. 아래 예시는 저장소의 테스트 이미지 폴더를 입력으로 사용한다.
+
+```powershell
+.\.venv\Scripts\yolo.exe predict model="best.pt" source="dataset/images/test" imgsz=640 save=True
+```
+
+예측 결과의 저장 위치는 명령 실행 후 터미널에 표시된다. 이 명령은 예측을 확인하는 용도이며 정확도 평가 완료를 뜻하지 않는다. 재학습이 필요하면 먼저 `train.py`의 `BASE_DIR`와 `dataset/data.yaml`의 `path`를 실제 작업 폴더에 맞추고, 앞서 설명한 사진·라벨 두 쌍의 분할 위치 문제도 정리한 뒤 실행한다.
+
+```powershell
+.\.venv\Scripts\python.exe train.py
+```
+
+### C++에서 사용할 ONNX로 변환하기
+
+C++용 변환은 Python 코드를 C++ 소스로 바꾸는 작업이 아니라, 학습한 `.pt` 모델을 C++ 추론 라이브러리에서 읽을 수 있는 **ONNX 형식으로 내보내는 작업**이다. `새 텍스트 문서 (3).txt`의 원본 명령은 다음과 같다.
+
+```powershell
+.\.venv\Scripts\yolo.exe export model="runs/detect/top_yolo_4classes-2/weights/best.pt" format=onnx imgsz=640
+```
+
+이 경로는 해당 학습 실행 결과가 로컬에 있을 때 사용하는 경로다. `runs` 폴더는 현재 공유 자료에 포함되지 않았으므로 **저장소에 올라간 모델을 변환하려면** `vision/top_yolo`에서 다음 명령을 사용한다.
+
+```powershell
+.\.venv\Scripts\yolo.exe export model="best.pt" format=onnx imgsz=640
+```
+
+변환에 필요한 추가 의존성 설치를 요구하면 오류/안내에 표시된 패키지를 같은 가상환경에 설치한 뒤 다시 실행한다. 결과는 입력 모델과 같은 위치의 `best.onnx`로 생성되며 기존 동명 파일이 있으면 교체될 수 있다. 저장소에는 이미 `best.onnx`가 있으므로 현재 모델을 사용하는 경우 매번 다시 변환할 필요는 없다.
+
+C++ 프로그램에서는 ONNX Runtime 같은 ONNX 추론 라이브러리로 `best.onnx`를 불러온다. C++ 추론 자체에는 Python의 Ultralytics 설치가 필요하지 않지만, C++용 런타임 설정과 이미지 전처리·출력 해석 코드는 별도로 필요하다. 입력 크기, 색상/정규화, 출력 텐서 구조, 좌표 복원 방식 및 위 클래스 순서를 실제 모델에 맞춰 확인해야 한다. 이 폴더에는 C++ 추론 구현이 포함되어 있지 않으며, 이번 README 보완에서 설치·추론·재변환·C++ 실행을 새로 시험하지는 않았다.
+
+변환 옵션의 공식 설명은 [Ultralytics Export](https://docs.ultralytics.com/modes/export/)와 [ONNX 연동 안내](https://docs.ultralytics.com/integrations/onnx/)를 참고한다.

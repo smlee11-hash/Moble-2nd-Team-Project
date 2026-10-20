@@ -3,7 +3,7 @@
 <!-- CURRENT_INTEGRATION_START -->
 ## 현재 통합본과 다음 작업
 
-우지훈 OpenCV·촬영·ASP.NET API를 검토한 범위로 공유한다. **집에서 최신 상태를 볼 때는 [HANDOFF](docs/HANDOFF.md) → [STATUS](PROJECT_STATUS.md) → [통합 후속 작업](docs/INTEGRATION_FOLLOWUPS.md)** 순서로 읽는다. 실제 main 반영 상태/공유 PR은 후속 작업 표에서 확인한다.
+우지훈 OpenCV·촬영·ASP.NET API / 양승희 MFC API 조회 화면를 검토한 범위로 공유한다. **집에서 최신 상태를 볼 때는 [HANDOFF](docs/HANDOFF.md) → [STATUS](PROJECT_STATUS.md) → [통합 후속 작업](docs/INTEGRATION_FOLLOWUPS.md)** 순서로 읽는다. 실제 main 반영 상태/공유 PR은 후속 작업 표에서 확인한다.
 
 | 위치 | 역할 | 실행 시작점 |
 | --- | --- | --- |

@@ -1,9 +1,17 @@
 # 프로젝트 진행 현황
 
-- 마지막 업데이트: 2026-10-19 23:52 KST
+- 마지막 업데이트: 2026-10-20 KST (MFC ZIP 작업 제출)
 - 현재 단계: 최신 센서 스탑 타이밍 시험 코드와 사용자가 확인한 결과를 기준으로 장비 검증·TOP YOLO 공동 작업을 진행한다. 구체적인 설정·측정값은 별도 기록한다. 예전 D24 단일 센서 로그 수정은 대체된 임시 시험본으로 현재 개발·업로드 대상에서 제외한다.
 - 진행 기준: 이 문서. [범위](docs/PROJECT_PLAN.md)·[결정](docs/DECISIONS.md)·[배경](docs/PROJECT_CONTEXT.md). 명령/측정은 [센서 시험 사용법](arduino/bench/sensor_stop_timing_test/README.md)과 [시험 계획](docs/HARDWARE_TEST_PLAN.md).
 - 협업 기준: **팀원은 자기 feature에 commit/push와 작업 보고까지, 팀장 이성민은 브랜치 검토·수정 요청/재검토·PR 생성·main 병합을 담당한다.**
+
+## MFC 새 ZIP 작업 제출 — 2026-10-20 KST
+
+- 사용자 제공 ManufacturingHMI.zip의 실제 솔루션·소스·프로젝트·리소스 47개를 `feature/mfc`의 `mfc/`에 반영한다. 기존 업로드 제거 커밋 `a423cff` 이후 새 제출이며, ZIP에 포함된 과거 저장소 복제본·빌드·IDE 파일은 제외한다.
+- 운전 화면 / 점검·설정 두 메뉴와 ASP.NET API health·DEMO/DB 검사 JSON·동일 검사 TOP/LEFT/RIGHT 정지 이미지 GET 조회가 포함된다. `CApiClient`·`CInspectionParser`·`CInspectionReader`·`ApiInspection`의 worker/검증/취소·표시 경계가 있다. 실시간 카메라 스트림이나 DB 쓰기·장치 제어 통합 완료가 아니다.
+- 이번 제출 소스로 VS 2022 / MSVC 14.44(v143) / MFC에서 Debug·Release x64 전체 재빌드를 성공했다. 빌드 프로세스의 중복 Path/PATH 환경을 정규화했으며 원본 소스·프로젝트는 변경하지 않았다. 실제 UI·API 서버·DB·카메라·Arduino·물리 장비 시험은 이번에 수행하지 않았다.
+- 서보/센서·촬영 배치·COM 소유권·API/DB/오류 계약은 기존 팀 기준과 담당자 검토가 필요하다. 타 담당 소스나 공통 인터페이스는 변경하지 않는다.
+- [MFC 실행·API 조회 안내](mfc/README.md), [제출 작업 보고·검증 한계](mfc/WORK_REPORT.md). 이번 요청은 담당 브랜치 커밋·푸시까지이며 PR·main 병합은 팀장 절차를 따른다. 아래 MFC 미제출 안내는 당시 확인 기록이다.
 
 ## 집 인계·팀원 최신 제출물 검토 — 2026-10-19 23:47 KST
 

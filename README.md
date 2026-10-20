@@ -1,5 +1,9 @@
 # Moble-2nd-Team-Project
 
+## TOP YOLO 1차 통합 기준 — 2026-10-20 19:01 KST
+
+모델·데이터·독립 C++ 검사 예제를 공유한다. [TOP 작업 보고](vision/top_yolo/WORK_REPORT.md)에서 이전 요청 반영·빌드/저장 사진 검증·남은 실제 자동 연결을 확인한다. Arduino 정상2경로 성공본은 유지한다. 실제 Git 반영 여부는 PROJECT_STATUS/공유 PR을 따른다.
+
 ## Arduino 메인 작업 정리 — 2026-10-20 17:33 KST
 
 카메라 모듈·MCP 정상품 두 경로의 메인 벤치 연동 동작을 사용자 확인했다. [이성민 Arduino 작업 보고](arduino/WORK_REPORT.md)에 업로드할 파일·현장 설정·재현 명령·검증 근거·MFC/보조 연결 작업을 정리했다. 실제 AI 대신 TEST 입력을 쓴 결과이며 팀원 기능 소스 전체 통합/저장은 별도다. Git 반영 여부는 PROJECT_STATUS를 따른다.

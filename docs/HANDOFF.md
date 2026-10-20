@@ -1,5 +1,9 @@
 # 집에서 이어서 작업할 때 먼저 읽을 문서
 
+## TOP YOLO 독립 검사 예제 통합 — 2026-10-20 19:01 KST
+
+검토한44eb2e2의 모델·데이터·수동 C++ 검사 예제를 공유한다. [TOP 작업 보고](../vision/top_yolo/WORK_REPORT.md)에 독립 빌드/저장 사진12장 결과와 사진 입력·회차 결과·공통 카메라·이미지 보존 후속 작업을 남겼다. 기존 [Arduino 정상2종](../arduino/WORK_REPORT.md)은 유지한다. 원본 feature/yolo와 다른 feature는 변경하지 않으며 실제 main 반영은 공유 PR을 기준으로 확인한다.
+
 ## GitHub에서 본인 Arduino 작업을 이어갈 때 — 2026-10-20 17:43 KST
 
 [공유 PR #4](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/4)에서 실제 병합 상태와 최종 main 커밋을 확인한 뒤 [이성민 Arduino 작업 보고](../arduino/WORK_REPORT.md) → [PROJECT_STATUS](../PROJECT_STATUS.md)를 읽는다. 본인19파일은 feature/arduino에 커밋·푸시했으며 이 문서는 해당 PR에 포함된다. main_sorting_test v1.4의 정상2경로 사용자 확인, 670/900/2500ms·PWM128·FILTER5ms·S1/S2 각도와96그룹 검증을 인계한다. 실제 AI/MFC/보조/DB 전체 통합은 별도다. 아래 과거 로컬전용/미푸시/미검증 문구를 현재 정상2경로 확인 상태로 되돌려 읽지 않는다. 다른 담당 feature는 이번 공유에서 변경하지 않는다.

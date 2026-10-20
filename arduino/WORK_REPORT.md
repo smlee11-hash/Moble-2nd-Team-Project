@@ -4,7 +4,7 @@
 - 정리 기준: 2026-10-20 17:33 KST. 소스 `MAIN_SORTING_TEST v1.4`.
 - 현재 결과: **메인 정상품 두 경로의 벤치 연동 동작을 사용자 실물 확인**. 실제 AI 대신 `TEST`로 판정 입력.
 - 병합 검토 범위: 이 보고서와 메인 시험 코드·회귀 시험·관련 공통 문서. 팀원 기능 소스와 보조 ZIP은 포함하지 않음.
-- Git 공유: 사용자 명시 승인으로 feature/arduino→PR→main 공유를 진행한다. 실제 반영 상태는 PROJECT_STATUS의 최신 공유 기록/PR을 확인해야 함.
+- Git 공유: feature/arduino 제출은 [PR #4](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/4)로 관리한다. 실제 main 반영 여부와 최종 병합 커밋은 PR 상태를 확인해야 함. 과거 로컬전용/미푸시 기록은 당시 시점이다.
 
 ## 1. 이번에 구현한 것과 확인한 것
 

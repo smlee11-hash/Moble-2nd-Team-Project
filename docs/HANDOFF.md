@@ -1,5 +1,9 @@
 # 집에서 이어서 작업할 때 먼저 읽을 문서
 
+## GitHub에서 본인 Arduino 작업을 이어갈 때 — 2026-10-20 17:43 KST
+
+[공유 PR #4](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/4)에서 실제 병합 상태와 최종 main 커밋을 확인한 뒤 [이성민 Arduino 작업 보고](../arduino/WORK_REPORT.md) → [PROJECT_STATUS](../PROJECT_STATUS.md)를 읽는다. 본인19파일은 feature/arduino에 커밋·푸시했으며 이 문서는 해당 PR에 포함된다. main_sorting_test v1.4의 정상2경로 사용자 확인, 670/900/2500ms·PWM128·FILTER5ms·S1/S2 각도와96그룹 검증을 인계한다. 실제 AI/MFC/보조/DB 전체 통합은 별도다. 아래 과거 로컬전용/미푸시/미검증 문구를 현재 정상2경로 확인 상태로 되돌려 읽지 않는다. 다른 담당 feature는 이번 공유에서 변경하지 않는다.
+
 ## 이성민 작업을 이어받을 때 — 2026-10-20 17:33 KST
 
 현재 성공본은 main_sorting_test v1.4다. [Arduino 작업 보고](../arduino/WORK_REPORT.md)에서 정상2종 재현·핀/시간·검사 요청 접점·남은 통합 작업을 먼저 확인한다. Arduino README와 벤치 README도 최신 결과 중심으로 정리했다. .ino는 현장 성공 보고 후 변경하지 않았으며 기존96그룹/Mega 검증본과 일치한다. 이번 정리는 로컬 준비이고 아직 커밋·푸시·PR·main 병합을 하지 않았다.

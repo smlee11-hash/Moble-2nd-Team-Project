@@ -1,5 +1,13 @@
 # 프로젝트 컨텍스트
 
+<!-- CURRENT_MODULE_INTEGRATION_START -->
+## 1차 모듈 공유와 실제 연결의 구분 — 2026-10-20
+
+사용자가 검토한 OpenCV/API·MFC·Flask·보조 ZIP의 순차 공유 병합을 승인했다. 현재 포함/검증·우선 수정과 미정 사항은 [통합 후속 작업](INTEGRATION_FOLLOWUPS.md), 진행은 [STATUS](../PROJECT_STATUS.md)를 따른다. PC C++ MFC/비전, Pi ASP.NET API·Flask·MySQL, MFC COM 단일 소유·Mega 유일 FSM 기준을 유지한다.
+
+기존 Arduino 정상2경로 성공본과 YOLO 독립 예제를 보존한다. 최종 Mega 펌웨어는 메인/보조 한 프로그램이며 이번 보조 단독 시험본은 통합 전 기준으로 공유한다. 실제 장비 연결/DB 저장/사진/연속 AUTO 완료·미정 정책 확정으로 해석하지 않는다. 아래 이전 단계의 미제출/미측정은 작성 당시 기록이다.
+<!-- CURRENT_MODULE_INTEGRATION_END -->
+
 ## TOP YOLO 1차 통합 범위 — 2026-10-20 19:01 KST
 
 사용자 승인으로44eb2e2의 모델·데이터·C++ 수동 검사 예제를 공유한다. 독립 빌드와 저장 사진12장 추론을 확인했고 실제 자동 연결은 후속으로 유지한다: cv::Mat 입력/결과 반환, MFC/MCU 회차 연계, 공통 카메라, 회차별 이미지/저장 실패, 실제 촬영/장비 통합. [TOP 작업 보고](../vision/top_yolo/WORK_REPORT.md)를 따른다. 모델·알고리즘·최종 공정 정책을 새로 정하지 않는다.

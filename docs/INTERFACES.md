@@ -1,5 +1,15 @@
 # 공통 인터페이스와 제어 책임
 
+<!-- CURRENT_MODULE_INTEGRATION_START -->
+## 최신 연결 기준 — 2026-10-20 순차 모듈 공유
+
+PC의 C++ MFC는 Mega COM을 단독 소유하고 PC의 C++ 촬영/YOLO/OpenCV를 호출하는 연결 기준이다. Mega가 요청한 현재 SESSION/PASSAGE/REQUEST에만 검사 결과를 돌려주며 전체 공정 전이·재출발·출력 허용은 Mega가 결정한다. 실제 호출/Serial 연결은 후속이다.
+
+검사 결과 저장·조회는 ASP.NET Core API를 거친다. Pi 최종 배치는 API·Flask 웹·MySQL이며 현재는 PC API↔Pi DB 및 Pi Flask의 조회 시험 단계다. API 조회 latest나 health를 MCU의 현재 검사 응답·DB 저장·실제 배출 확인으로 대신하지 않는다. TOP은학습Python/실행C++, MCP SIDE는C++ OpenCV다.
+
+우지훈 API v2·MFC/Flask 조회 형식은 현재 모듈 구현 계약이다. ID/시각 변환·검사 생략·복수 불량/혼합판정·장비 응답·저장 실패 정책은 후속 합의 대상이다. 아래 구형 Python COM 소유/Flask 직접DB 경로는 이전 검토 이력이다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)을 먼저 읽는다.
+<!-- CURRENT_MODULE_INTEGRATION_END -->
+
 **이 문서는 공통 의미/계약의 검토 기준이며 확정된 wire format·API·DB 스키마가 아니다.** 관련 담당자 합의 없이 형식·상태·필드 의미를 변경하지 않는다. 현재 수동 벤치 텍스트 명령을 AUTO 프로토콜로 확정하지 않는다.
 
 | 약칭 | 담당자 | 책임 |

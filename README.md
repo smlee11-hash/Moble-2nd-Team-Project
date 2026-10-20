@@ -14,6 +14,14 @@
 
 현재는 **최신 센서 스탑 타이밍 시험과 사용자 확인 결과를 기준으로 장비 검증·TOP YOLO 공동 작업을 진행하고, 팀원 제출물의 통합 차이를 검토하는 단계**다. 구체적인 타이밍 설정·측정값은 별도 기록한다. 예전D24 단일 센서 로그는 대체된 임시본이며 업로드 대기가 아니다. 정식 AUTO·MFC·AI·Flask/DB 통합이 완료된 상태가 아니다. 이 저장소는 기존 개인 프로젝트에서 필요한 자료를 선별한 새 팀 저장소이며 기존 개인 저장소의 원본·Git 이력은 변경하지 않았다.
 
+## 김승환 Flask·DB 진행 — 2026-10-20
+
+feature/flask에서 **Pi Flask → 우지훈 PC API → Pi MySQL**의 가상 회차 1 조회·웹 표시를 확인했다.
+Flask와 MySQL은 Pi에서 실행하고 API의 Pi 이전은 다음 단계다.
+[Flask 실행·현재 기능](server/flask_app/README.md) · [DB 9테이블·시험 자료](server/database/README.md) ·
+[오늘 작업·검증/남은 일](server/flask_app/docs/WORK_SUMMARY_2026-10-20.md).
+실제 검사 저장·전체 이력·통계·장비 통합 완료와 구분한다.
+
 ## 먼저 읽을 문서
 
 **집에서 이어갈 때는 [집 인계·팀원 제출 현황과 논의할 사항](docs/HANDOFF.md)을 먼저 읽는다.** main 공통 기준과 각 feature의 고유 소스, 확인/미확인 범위를 구분해 정리했다.
@@ -43,7 +51,7 @@ HOLD는 품질 불확실 제품의 자동 처분이고 FAULT는 장비·통신·
 | --- | --- | --- |
 | Windows PC | C++ MFC 운전 관리자, Python YOLO/OpenCV, USB 카메라 3대 수집 | 역할 배치 기준. 실제 앱 연결·동시 촬영 성능 검증 필요 |
 | Arduino Mega | C++·Servo, 센서·모터·서보, 전체 공정 상태 머신 | 수동 시험 코드 존재. AUTO 구현·센서 통합은 별도 |
-| Raspberry Pi 5 | Flask API·웹, DB·품질 통계·점검 알림 | 담당 역할 기준. DB 종류·API·배포 방식 미정 |
+| Raspberry Pi 5 | Flask 웹·MySQL, 최종 ASP.NET Core API 배치 예정 | feature/flask에서 Pi 웹·DB와 PC API 조회 확인. API Pi 이전·통계/알림·전체 통합은 후속 |
 
 MFC는 작업·레시피·운전 요청을 관리하고 **MCU만 전체 공정 상태 전이와 출력 허용을 결정**한다. AI나 Flask가 모터를 독립적으로 구동하지 않는다. pc_bridge는 공통 연동 영역이며 별도 서비스를 반드시 만들기로 확정한 것이 아니다.
 

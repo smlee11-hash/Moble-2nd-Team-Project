@@ -1,5 +1,9 @@
 # 집에서 이어서 작업할 때 먼저 읽을 문서
 
+## 양승희 MFC API 조회 화면를 이어볼 때 — 2026-10-20 21:18 KST
+
+API 검사/3이미지 조회 화면을 공유한다. 원본 Debug/Release·계약7건 근거를 유지하며 실제Serial은미구현, pending중STOP거부는실장비연결전수정필수다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](../PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
+
 ## 우지훈 OpenCV·촬영·ASP.NET API를 이어볼 때 — 2026-10-20 21:14 KST
 
 C++ 촬영/SIDE 검사·ASP.NET 조회/검증 API를 공유한다. 실제 YOLO 콜백·MCU 회차·저장/이미지·Pi 배포는 후속이며 새 로컬 결과 헤더는 제출되지 않았다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](../PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.

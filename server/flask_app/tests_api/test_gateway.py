@@ -127,6 +127,59 @@ def test_actual_read_contract_and_pin_details(client, server):
     assert result.headers["Cache-Control"] == "no-store"
 
 
+def test_history_and_detail_are_separate_without_fetching(client, server):
+    history = client.get('/inspections')
+    detail = client.get('/inspections/1')
+    assert 'history-rows' in history.text and 'API 연결 대기' in history.text
+    assert '<fieldset disabled>' in history.text and '9001' not in history.text
+    assert 'data-detail-id="1"' in detail.text and 'record-facts' in detail.text
+    assert not server.requests
+
+
+def test_old_history_bookmark_keeps_its_passage(client, server):
+    response = client.get('/inspections?passage_id=1')
+    assert response.status_code == 302 and response.headers['Location'] == '/inspections/1'
+    assert client.get('/inspections?passage_id=' + '9' * 5000).status_code == 400
+    assert not server.requests
+
+
+def test_preview_is_opt_in_and_cannot_override_live_errors(app, client, server):
+    app.config['UI_PREVIEW_ENABLED'] = False
+    for path in ['/preview/data', '/preview/inspections', '/preview/inspections/9001']:
+        assert client.get(path).status_code == 404
+    app.config['UI_PREVIEW_ENABLED'] = True
+    data = client.get('/preview/data').json['data']
+    assert data['source'] == 'UI_PREVIEW' and data['persisted'] is False
+    assert len(data['records']) == 12 and not server.requests
+    server.put('/api/v1/mfc/inspections/1', {'code': 'PASSAGE_NOT_FOUND'}, 404)
+    response = client.get('/api/dashboard/passages/1')
+    assert response.status_code == 404 and 'UI_PREVIEW' not in response.text
+
+
+def test_preview_keeps_module_sides_errors_and_pending_distinct(app, client, server):
+    app.config['UI_PREVIEW_ENABLED'] = True
+    records = client.get('/preview/data').json['data']['records']
+    assert all(r['source'] == 'UI_PREVIEW' and r['persisted'] is False for r in records)
+    for record in records:
+        if record['display']['component_type'] == 'CAMERA_MODULE':
+            assert all(c['status'] == 'NOT_REQUIRED' for c in record['display']['cameras'][1:])
+            assert len(record['passage']['results']) == 1
+        if record['display']['execution_status'] in ('FAULT', 'PENDING'):
+            assert record['display']['final_judgment'] is None
+            assert record['passage']['final_judgment'] is None
+    page = client.get('/preview/inspections/9002')
+    assert page.status_code == 200 and 'data-mode="preview"' in page.text
+    assert '가상 데이터 · 화면 검토용' in page.text
+    assert not server.requests
+
+
+@pytest.mark.parametrize('path', ['/inspections/0', '/inspections/2147483648', '/preview/inspections/0'])
+def test_detail_id_bounds(app, client, server, path):
+    app.config['UI_PREVIEW_ENABLED'] = True
+    assert client.get(path).status_code == 400
+    assert not server.requests
+
+
 def test_latest_uses_real_returned_id_not_a_scan(client, server):
     data = client.get("/api/dashboard/passages/latest").json["data"]
     assert data["passage"]["passage_id"] == 1

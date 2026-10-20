@@ -1,9 +1,17 @@
 # 프로젝트 진행 현황
 
-- 마지막 업데이트: 2026-10-20 12:07 KST
+- 마지막 업데이트: 2026-10-20 15:04 KST
 - 현재 단계: 최신 센서 스탑 타이밍 시험 코드와 사용자가 확인한 결과를 기준으로 장비 검증·TOP YOLO 공동 작업을 진행한다. 구체적인 설정·측정값은 별도 기록한다. 예전 D24 단일 센서 로그 수정은 대체된 임시 시험본으로 현재 개발·업로드 대상에서 제외한다.
 - 진행 기준: 이 문서. [범위](docs/PROJECT_PLAN.md)·[결정](docs/DECISIONS.md)·[배경](docs/PROJECT_CONTEXT.md). 명령/측정은 [센서 시험 사용법](arduino/bench/sensor_stop_timing_test/README.md)과 [시험 계획](docs/HARDWARE_TEST_PLAN.md).
 - 협업 기준: **팀원은 자기 feature에 commit/push와 작업 보고까지, 팀장 이성민은 브랜치 검토·수정 요청/재검토·PR 생성·main 병합을 담당한다.**
+
+## 김승환 검사 이력·상세 UI와 9테이블 점검표 — 2026-10-20 후속
+
+- 사용자 요청으로 실제 검사 이력 준비 화면 `/inspections`와 상세 `/inspections/<id>`를 분리했다. 현황의 기존 API 조회는 유지하며 없는 목록 API를 임의 호출하지 않는다.
+- 명시 설정 `UI_PREVIEW_ENABLED=true`일 때만 가상 이력/상세 경로를 제공한다.12개 예시의 기간/품종/상태/회차 검색·5/10건 페이지·검색 조건 유지, 상세3채널/원문/출처와 배출 정보 구분을 구현했다. 예시는 DB/API를 사용하지 않으며 실제 오류의 대체값이 아니다. 기본 설정은false다.
+- [변경 전후·실행 안내](server/flask_app/docs/HISTORY_UI_CHANGES_2026-10-20.md), [9테이블 점검표](server/database/TABLE_CHECKLIST_2026-10-20.md), [SELECT 점검 SQL](server/database/checks/read_only_table_checks.sql)을 작성했다. 구조의 보호 장치와 미합의 업무 규칙을 구분하며 기존 schema.sql·DB/계정·다른 담당 코드는 바꾸지 않았다.
+- 웹 회귀/경로·미리보기 분리 등54개 통과, JS 구문 검사, 브라우저 품종·판정·기간 검색/잘못된 날짜·초기화/페이지/상세·핀3/6/검색 조건 유지 확인. 실제 Pi 점검 SQL 실행·UI 배포·실제 목록/저장·실물 카메라 통합은 미실시다.
+- PC의 검토 서버는 기존5001과 구분해5002로 실행했다. 최종 예정Flask5001/API5000·기본값은 유지한다. 다음은 목록/검색 API와 저장·판정·중복/이미지 기준 합의 후 연결이며 팀장 검토/PR·main 병합 원칙을 유지한다.
 
 ## 김승환 Flask의 ASP.NET Core API 연결 전환 — 2026-10-20
 

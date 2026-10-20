@@ -6,6 +6,16 @@
 
 ## 현재 연결한 기능
 
+### 검사 이력·상세 UI 준비 — 2026-10-20 후속
+
+- `/inspections`: 전체 목록의 자리와 검색 조건을 분리했다. 실제 목록 API가 없어 목록은 준비 중이며, 번호로 `/inspections/<id>` 상세 조회는 가능하다.
+- `/inspections/<id>`: 같은 회차의 품종·작업/검사 ID·원문/종합 판정·3채널·불량 상세·출처/배출 확인 제공 여부를 표시한다.
+- **개발용 가상 화면**: `UI_PREVIEW_ENABLED=true`로 명시 실행한 경우에만 `/preview/inspections`와 `/preview/inspections/9002`를 연다. 날짜·품종·상태·회차 검색, 5/10건 페이지 이동과 검색 조건 유지를 예시12건으로 확인한다. DB/API를 호출하거나 저장하지 않는다.
+- 기본값은 `UI_PREVIEW_ENABLED=false`다. 공유 Pi의 기본 웹은 미리보기를 비활성화한다. 실제 API 장애를 가상 데이터로 대체하지 않는다. 현재 PC의 화면 검토 서버만5002를 사용하며 코드 기본값/최종 예정 Flask 포트는5001을 유지한다.
+- 예전 `exports/Flask_API_전환_2026-10-20.zip`은 이전 전환 버전이다. 이번 UI 변경은 최신 담당 브랜치 소스에 포함된다.
+
+화면의 검색 기준은 UI 검토안이며 아직 없는 서버 목록 API 계약을 확정하지 않는다. 상세한 [변경 전후](docs/HISTORY_UI_CHANGES_2026-10-20.md)와 [9테이블 점검표](../database/TABLE_CHECKLIST_2026-10-20.md)를 참고한다.
+
 - API 실행 상태와 API를 통한 DB 읽기 연결을 구분해 표시한다.
 - 최신 회차 1건 또는 실제 정수 회차 ID로 조회한다.
 - TOP/LEFT/RIGHT, 누락 핀, DB 원문 결과와 API 종합 판정을 표시한다. 재검사/복수 항목도 원문에서 모두 보존한다.
@@ -33,6 +43,7 @@ API_BASE_URL=http://127.0.0.1:5000
 API_TIMEOUT_SECONDS=5
 SERVER_HOST=127.0.0.1
 SERVER_PORT=5001
+UI_PREVIEW_ENABLED=false
 ```
 
 - Flask와 API가 같은 Pi OS에서 실행되면 위 API 주소를 사용한다. API가 먼저 실행 중이어야 실제 결과를 조회할 수 있다. API가 내려가도 웹과 연결 오류 안내는 표시된다.

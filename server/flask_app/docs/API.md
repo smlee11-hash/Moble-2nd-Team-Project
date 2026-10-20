@@ -30,3 +30,11 @@
 | 405 | Flask에 POST/PUT/PATCH/DELETE 요청. 전달/DB 저장하지 않음 |
 
 연결 상태 API의 HTTP200은 상태 확인 요청 자체가 처리됐다는 뜻이다. DB 실패 시에도 `api.ok=true,database.ok=false`일 수 있으며 UI는 두 상태를 따로 표시한다. /api/ready의200은 읽기 연결만 확인하며 검사 저장/필수 검사·스키마·이미지/배출 완료를 보장하지 않는다. 원본 예외·비밀번호·SQL은 브라우저에 전달하지 않는다.
+# 이력·상세 UI 후속 경로 — 2026-10-20
+
+- `GET /inspections`: 실제 목록 API 준비 안내와 번호별 상세 진입. 목록을 만들기 위해 ID를 순차 조회하지 않는다.
+- `GET /inspections/<id>`: 기존 `/api/dashboard/passages/<id>`를 이용하는 실제 상세 페이지.
+- `GET /inspections?passage_id=<id>`: 이전 북마크 호환용 상세 페이지 리다이렉트. 잘못된 번호는400.
+- `GET /preview/inspections`, `GET /preview/inspections/<id>`, `GET /preview/data`: `UI_PREVIEW_ENABLED=true`일 때만 활성화, 기본404. 예시 응답의 `source=UI_PREVIEW`, `persisted=false`. 실제 API/DB 호출 없음.
+
+목록 검색은 가상 화면 안에서만 실행한다. 미래의 ASP.NET Core 목록 API 경로·필터/정렬·페이지 응답은 아직 합의하지 않았으며 이번 변경에서 추가하지 않았다.

@@ -4,8 +4,13 @@
   const labels = {OK:"정상 · OK", NG:"불량 · NG", UNDECIDABLE:"판정불가", PASS:"정상", DEFECT:"불량", HOLD:"보류", PENDING:"검사 대기", COMPLETED:"검사 완료", NOT_REQUIRED:"검사 대상 아님", ERROR:"실행 오류", FAULT:"설비·실행 오류"};
   const roles = {TOP:"상부 · TOP", LEFT:"좌측 · LEFT", RIGHT:"우측 · RIGHT"};
   const components = {MCP3008:"MCP3008", CAMERA_MODULE:"Pi 카메라 모듈", RASPBERRY_PI_CAMERA_MODULE:"Pi 카메라 모듈"};
+  const defectLabels = {MCP_PIN_MISSING:"핀 누락", MCP_LABEL_MISSING:"라벨 누락", CAM_LENS_MISSING:"렌즈 누락"};
+  const preview = document.body.dataset.mode === 'preview';
+  const historyPage = document.body.dataset.history === 'true';
   let generation = 0, controller;
-  let selected = new URL(location.href).searchParams.get("passage_id") || "";
+  let selected = document.body.dataset.detailId || new URL(location.href).searchParams.get("passage_id") || "";
+  let previewRecords = [], filteredRecords = [], pageNumber = 1;
+  let activeFilters = {};
   const time = value => { const date = new Date(value); return value && Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat("ko-KR", {timeZone:"Asia/Seoul",dateStyle:"short",timeStyle:"medium"}).format(date) : "시각 미제공"; };
   const text = (id, value) => {if ($(id)) $(id).textContent = value;};
   function node(tag, value, className) {const element = document.createElement(tag);if(value!=null)element.textContent=value;if(className)element.className=className;return element;}
@@ -43,6 +48,8 @@
     text('record-meta','작업 #'+raw.work_order_id+' · '+time(raw.created_at)+' · '+(labels[view.execution_status] || view.execution_status));
     text('raw-judgment',labels[raw.final_judgment] || '최종 판정 대기');
     text('display-judgment',labels[view.final_judgment] || '종합 판정 대기');
+    const facts=[['회차 번호','#'+raw.passage_id],['작업 번호','#'+raw.work_order_id],['검사 ID',view.inspection_id],['기록 생성 시각',time(raw.created_at)],['데이터 출처',preview?'가상 UI 예시 · DB 미저장':'DB 기록 · 실제/가상 구분 미제공'],['실제 배출 확인','정보 미제공']];
+    $('record-facts').replaceChildren(...facts.map(([label,value])=>{const item=node('div');item.append(node('dt',label),node('dd',value));return item;}));
     const cards=[...view.cameras].sort((a,b)=>['TOP','LEFT','RIGHT'].indexOf(a.camera_role)-['TOP','LEFT','RIGHT'].indexOf(b.camera_role));
     $('camera-grid').replaceChildren(...cards.map(cameraCard));
     const rows=raw.results.map(result=>{
@@ -67,8 +74,18 @@
   async function refresh() {
     const current=++generation;controller?.abort();controller=new AbortController();const signal=controller.signal;
     $('refresh-button').disabled=true;
-    const tasks=[connection(signal,current)];
-    if(document.body.dataset.records==='true'){
+    if(preview&&!historyPage)clearRecord('가상 예시를 불러오고 있습니다.');
+    const tasks=preview?[]:[connection(signal,current)];
+    if (preview) tasks.push((async()=>{try{
+      const data=await api('/preview/data',signal);if(current!==generation)return;
+      if(data.source!=='UI_PREVIEW'||data.persisted!==false||!Array.isArray(data.records))throw new Error('가상 예시 형식을 확인해 주세요.');
+      previewRecords=data.records;
+      if(historyPage){applyFilters(false);return;}
+      clearRecord('가상 예시를 불러오고 있습니다.');
+      const record=previewRecords.find(item=>String(item.passage.passage_id)===selected);
+      if(record)showRecord(record);else clearRecord('해당 번호의 가상 예시가 없습니다. 실제 API나 다른 회차로 대체하지 않습니다.','empty');
+    }catch(error){if(error.name==='AbortError'||current!==generation)return;if(historyPage){$('history-rows').replaceChildren(emptyRow(error.message));text('history-count','가상 예시 조회 실패');filteredRecords=[];renderPagination();}else clearRecord(error.message,'error');}})());
+    if(!preview && document.body.dataset.records==='true'){
       clearRecord('검사 기록을 불러오고 있습니다.');
       if(selected && (!/^[1-9][0-9]*$/.test(selected)||Number(selected)>2147483647)){
         clearRecord('회차 번호는 1~2147483647의 정수로 입력하세요.','error');
@@ -78,11 +95,60 @@
     }
     await Promise.allSettled(tasks);if(current===generation){$('refresh-button').disabled=false;text('checked-at','마지막 요청 · '+time(new Date().toISOString()));}
   }
+  function emptyRow(message){const row=node('tr'),cell=node('td',message,'history-empty');cell.colSpan=6;row.append(cell);return row;}
+  function recordState(record){return record.display.execution_status==='FAULT'?'FAULT':record.display.final_judgment||'PENDING';}
+  function localDay(stamp){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(stamp));}
+  const filterIds={from:'history-from',to:'history-to',component:'history-component',judgment:'history-judgment',id:'history-id'};
+  function storeFilters(){
+    const params=new URLSearchParams();for(const [key,value] of Object.entries(activeFilters))if(value)params.set(key,value);
+    params.set('page',String(pageNumber));params.set('size',$('history-size').value);
+    history.replaceState(null,'',location.pathname+'?'+params.toString());
+  }
+  function applyFilters(resetPage=true){
+    if(!preview||!historyPage)return;
+    const values=Object.fromEntries(Object.entries(filterIds).map(([key,id])=>[key,$(id).value.trim()]));
+    let message='';if(values.from&&values.to&&values.from>values.to)message='시작일은 종료일보다 늦을 수 없습니다.';
+    if(values.id&&(!/^[1-9][0-9]*$/.test(values.id)||Number(values.id)>2147483647))message='회차 번호는 1~2147483647의 정수로 입력하세요.';
+    $('history-error').hidden=!message;text('history-error',message);if(message)return;
+    activeFilters=values;if(resetPage)pageNumber=1;
+    filteredRecords=previewRecords.filter(record=>{
+      const day=localDay(record.passage.created_at);
+      return (!values.from||day>=values.from)&&(!values.to||day<=values.to)&&(!values.component||record.display.component_type===values.component)&&(!values.judgment||recordState(record)===values.judgment)&&(!values.id||String(record.passage.passage_id)===values.id);
+    });renderHistory();
+  }
+  function renderPagination(){
+    const size=Number($('history-size').value),pages=Math.max(1,Math.ceil(filteredRecords.length/size));pageNumber=Math.max(1,Math.min(pageNumber,pages));
+    text('history-page',filteredRecords.length?pageNumber+' / '+pages+' 페이지':'검색 결과 없음');$('history-prev').disabled=pageNumber<=1;$('history-next').disabled=pageNumber>=pages;
+  }
+  function renderHistory(){
+    renderPagination();storeFilters();const size=Number($('history-size').value),start=(pageNumber-1)*size;
+    const rows=filteredRecords.slice(start,start+size).map(record=>{
+      const raw=record.passage,view=record.display,row=node('tr'),identity=node('td');identity.append(node('strong','#'+raw.passage_id),node('small',time(raw.created_at),'history-time'));row.append(identity,node('td',components[raw.component_type]||raw.component_type));
+      const state=recordState(record),status=node('td');status.append(node('span',labels[state]||state,'api-chip '+state));row.append(status);
+      const defects=[...new Set(view.cameras.flatMap(camera=>camera.defect_codes))];
+      const summary=defects.length?defects.map(code=>defectLabels[code]||code).join(' · '):state==='PASS'?'불량 없음':state==='FAULT'?'실행 오류 · 품질 판정 미확정':state==='PENDING'?'필수 검사 결과 대기':'품질 판정 보류';
+      row.append(node('td',summary),node('td','미준비','history-muted'));
+      const action=node('td'),link=node('a','상세 보기 →','text-link');link.href='/preview/inspections/'+raw.passage_id+location.search;link.setAttribute('aria-label','가상 회차 '+raw.passage_id+' 상세 보기');action.append(link);row.append(action);return row;
+    });
+    $('history-rows').replaceChildren(...(rows.length?rows:[emptyRow('검색 조건에 맞는 가상 예시가 없습니다. 조건을 바꾸거나 초기화해 주세요.')]));
+    text('history-count','검색 결과 '+filteredRecords.length+'건 / 가상 예시 '+previewRecords.length+'건 · 실제 생산 실적 아님');
+  }
   function select(value) {
     selected=value;const url=new URL(location.href);if(value)url.searchParams.set('passage_id',value);else url.searchParams.delete('passage_id');history.replaceState(null,'',url);refresh();
   }
   $('lookup-form')?.addEventListener('submit',event=>{event.preventDefault();select($('passage-id').value.trim());});
   $('latest-button')?.addEventListener('click',()=>{$('passage-id').value='';select('');});
+  $('detail-lookup-form')?.addEventListener('submit',event=>{event.preventDefault();const value=$('detail-passage-id').value.trim();if(/^[1-9][0-9]*$/.test(value)&&Number(value)<=2147483647)location.assign('/inspections/'+value);});
+  if(preview&&historyPage){
+    const params=new URLSearchParams(location.search);
+    for(const [key,id] of Object.entries(filterIds))$(id).value=params.get(key)||'';
+    $('history-size').value=params.get('size')==='10'?'10':'5';const requestedPage=Number(params.get('page'));pageNumber=Number.isSafeInteger(requestedPage)&&requestedPage>0?requestedPage:1;
+    $('history-form').addEventListener('submit',event=>{event.preventDefault();applyFilters();});
+    $('history-reset').addEventListener('click',()=>{$('history-form').reset();applyFilters();});
+    $('history-size').addEventListener('change',()=>{pageNumber=1;renderHistory();});
+    $('history-prev').addEventListener('click',()=>{pageNumber--;renderHistory();});$('history-next').addEventListener('click',()=>{pageNumber++;renderHistory();});
+  }
+  if(preview&&$('history-back'))$('history-back').href='/preview/inspections'+location.search;
   $('refresh-button').addEventListener('click',refresh);
   const setMenu=open=>{$('sidebar').classList.toggle('open',open);$('mobile-scrim').hidden=!open;$('menu-button').setAttribute('aria-expanded',String(open));};
   $('menu-button').addEventListener('click',()=>setMenu(!$('sidebar').classList.contains('open')));$('mobile-scrim').addEventListener('click',()=>setMenu(false));

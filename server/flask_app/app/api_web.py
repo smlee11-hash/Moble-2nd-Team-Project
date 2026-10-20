@@ -1,5 +1,5 @@
 """Web routes call only implemented ASP.NET Core read endpoints."""
-from flask import Blueprint, Response, current_app, jsonify, render_template
+from flask import Blueprint, Response, abort, current_app, jsonify, redirect, render_template, request, url_for
 from werkzeug.exceptions import MethodNotAllowed
 
 from .api_client import bad_contract, identifier, validate_bundle
@@ -24,7 +24,50 @@ def client():
 @web.get("/")
 @web.get("/<any(operations,inspections,analytics,alerts,equipment,criteria):page>")
 def page(page="overview"):
-    return render_template("api_dashboard.html", page=page, pages=PAGES, pending=PENDING.get(page))
+    if page == "inspections" and request.args.get("passage_id"):
+        value = request.args["passage_id"]
+        if len(value) > 10 or not value.isascii() or not value.isdecimal() or not 1 <= int(value) <= 2147483647:
+            abort(400)
+        return redirect(url_for("api_web.detail", passage_id=int(value)))
+    return render_page(page, history=page == "inspections")
+
+
+def render_page(page, history=False, detail_id=None, preview=False):
+    return render_template("api_dashboard.html", page=page, pages=PAGES, pending=PENDING.get(page),
+                           history=history, detail_id=detail_id, preview=preview,
+                           preview_enabled=current_app.config["UI_PREVIEW_ENABLED"],
+                           title="검사 상세" if detail_id is not None else PAGES[page])
+
+
+@web.get("/inspections/<int:passage_id>")
+def detail(passage_id):
+    identifier(passage_id)
+    return render_page("inspections", detail_id=passage_id)
+
+
+def require_preview():
+    if not current_app.config["UI_PREVIEW_ENABLED"]:
+        abort(404)
+
+
+@web.get("/preview/inspections")
+def preview_history():
+    require_preview()
+    return render_page("inspections", history=True, preview=True)
+
+
+@web.get("/preview/inspections/<int:passage_id>")
+def preview_detail(passage_id):
+    require_preview()
+    identifier(passage_id)
+    return render_page("inspections", detail_id=passage_id, preview=True)
+
+
+@web.get("/preview/data")
+def preview_data():
+    require_preview()
+    from .preview_data import records
+    return jsonify(data={"source": "UI_PREVIEW", "persisted": False, "records": records()})
 
 
 @web.get("/api/health")

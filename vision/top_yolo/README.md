@@ -119,27 +119,6 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install ultralytics
 ```
 
-위 원본 명령은 버전을 지정하지 않는다. 공유 모델에 기록된 Ultralytics 버전으로 맞추려면 설치 명령을 다음처럼 사용한다. Python·PyTorch·CUDA 등 전체 환경의 호환성과 동일한 추론 결과까지 보장하는 고정 환경 명세는 아직 없다.
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install "ultralytics==8.4.182"
-.\.venv\Scripts\python.exe -c "import ultralytics; print(ultralytics.__version__)"
-```
-
-### 저장된 모델로 이미지 추론하기
-
-이미 학습한 `best.pt`를 사용하려면 `train.py`를 다시 실행할 필요 없이 다음처럼 추론 명령을 사용한다. `source`에는 확인할 이미지의 실제 경로를 넣는다. 아래 예시는 저장소의 테스트 이미지 폴더를 입력으로 사용한다.
-
-```powershell
-.\.venv\Scripts\yolo.exe predict model="best.pt" source="dataset/images/test" imgsz=640 save=True
-```
-
-예측 결과의 저장 위치는 명령 실행 후 터미널에 표시된다. 이 명령은 예측을 확인하는 용도이며 정확도 평가 완료를 뜻하지 않는다. 재학습이 필요하면 먼저 `train.py`의 `BASE_DIR`와 `dataset/data.yaml`의 `path`를 실제 작업 폴더에 맞춘 뒤 실행한다. 사진·라벨 두 쌍의 분할 위치는 수정했으며, 현재 사진120장과 라벨120개의 분할별 파일명 대응을 확인했다.
-
-```powershell
-.\.venv\Scripts\python.exe train.py
-```
-
 ### C++에서 사용할 ONNX로 변환하기
 
 C++용 변환은 Python 코드를 C++ 소스로 바꾸는 작업이 아니라, 학습한 `.pt` 모델을 C++ 추론 라이브러리에서 읽을 수 있는 **ONNX 형식으로 내보내는 작업**이다. `새 텍스트 문서 (3).txt`의 원본 명령은 다음과 같다.

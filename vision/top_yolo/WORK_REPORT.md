@@ -3,7 +3,7 @@
 - 담당: 홍석민·이성민 공동. 원본 제출 feature/yolo=44eb2e2.
 - 정리 시각: 2026-10-20 19:01 KST. 원본 코드·모델·데이터는 변경하지 않았다.
 - 현재 범위: **모델·데이터·독립 수동 C++ 검사 예제**. 실제 자동 검사 호출은 후속 작업이다.
-- Git 공유/최종 main 반영 여부는 PROJECT_STATUS와 공유 PR의 실제 상태를 확인한다.
+- Git 공유: [PR #5](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/5)로 제출한다. 실제 main 반영 여부와 최종 병합 커밋은 PR 상태를 확인한다.
 
 ## 이전 요청 반영
 

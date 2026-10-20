@@ -1,5 +1,9 @@
 # 집에서 이어서 작업할 때 먼저 읽을 문서
 
+## YOLO 통합본을 GitHub에서 이어볼 때 — 2026-10-20 19:05 KST
+
+[공유 PR #5](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/5)에서 실제 main 반영 상태/병합 커밋을 확인하고 [TOP 공동 작업 보고](../vision/top_yolo/WORK_REPORT.md)를 읽는다. 모델·데이터·수동 C++ 예제를 공유하며 자동 연결은 명시한 후속 작업이다. 기존 [Arduino 정상2종 기준](../arduino/WORK_REPORT.md)과 두 담당의 작업 기록을 함께 보존했다. 원본 feature/yolo에는 쓰지 않고 통합 브랜치에서 제출했다. 아래 이력의 미공유/미구현 설명을 현재 공유 범위 전체의 상태로 읽지 않는다.
+
 ## TOP YOLO 독립 검사 예제 통합 — 2026-10-20 19:01 KST
 
 검토한44eb2e2의 모델·데이터·수동 C++ 검사 예제를 공유한다. [TOP 작업 보고](../vision/top_yolo/WORK_REPORT.md)에 독립 빌드/저장 사진12장 결과와 사진 입력·회차 결과·공통 카메라·이미지 보존 후속 작업을 남겼다. 기존 [Arduino 정상2종](../arduino/WORK_REPORT.md)은 유지한다. 원본 feature/yolo와 다른 feature는 변경하지 않으며 실제 main 반영은 공유 PR을 기준으로 확인한다.

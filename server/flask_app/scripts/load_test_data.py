@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from sqlalchemy import DateTime, func
-from app import create_app
+from app.database_tools import create_database_tool_app
 from app.extensions import db
 from app.schema import BUSINESS_TABLES, validate_schema
 
@@ -51,7 +51,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", type=Path, default=ROOT.parent / "database" / "seed_test_data.json")
     args = parser.parse_args()
-    app = create_app()
+    app = create_database_tool_app()
     with app.app_context():
         try:
             result = load_test_data(args.data)

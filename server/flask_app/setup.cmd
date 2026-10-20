@@ -1,9 +1,6 @@
 @echo off
 cd /d "%~dp0"
-if not exist ".venv\Scripts\python.exe" (
-    echo Project Python environment is missing. See docs\SETUP.md.
-    pause
-    exit /b 1
-)
-".venv\Scripts\python.exe" -X utf8 scripts\setup_database.py
+if not exist ".env" copy ".env.example" ".env" >nul
+echo Configure API_BASE_URL in .env. No MySQL setup or credentials are needed for Flask.
+echo Install requirements.txt, then run start.cmd. See README.md.
 pause

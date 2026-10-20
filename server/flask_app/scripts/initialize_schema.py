@@ -5,12 +5,12 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app import create_app
+from app.database_tools import create_database_tool_app
 from app.schema import initialize_schema
 
 
 def main():
-    app = create_app()
+    app = create_database_tool_app()
     with app.app_context():
         print("Schema:", initialize_schema())
     return 0

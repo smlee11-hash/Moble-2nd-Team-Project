@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.engine import Engine, make_url
 
-from app import create_app
+from app.database_tools import create_database_tool_app
 from app.extensions import db
 from app.schema import initialize_schema
 
@@ -27,7 +27,7 @@ def app(tmp_path_factory):
             raise RuntimeError("MYSQL_TEST_URL must use localhost:3307/inspection_test_*; no existing DB is cleared.")
     else:
         test_url = "sqlite:///" + (tmp_path_factory.mktemp("db") / "test.sqlite").as_posix()
-    application = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": test_url,
+    application = create_database_tool_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": test_url,
         "MONITOR_SETTINGS_PATH": str(tmp_path_factory.mktemp("settings") / "limits.json")})
     with application.app_context():
         initialize_schema()

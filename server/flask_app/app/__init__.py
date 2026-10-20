@@ -1,55 +1,44 @@
+"""Read-only Flask web; no database engine, credentials or write API loaded."""
 from flask import Flask, jsonify
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.exceptions import HTTPException
-
+from .api_client import ApiClient
 from .config import get_config
-from .extensions import db
 from .validation import ApiError
 
 
 def create_app(test_config=None):
     app = Flask(__name__)
-    # 브라우저에서 주소 끝에 /를 붙여 입력해도 같은 API·웹 화면을 연다.
     app.url_map.strict_slashes = False
     app.json.ensure_ascii = False
     app.config.from_mapping(get_config())
     if test_config:
         app.config.update(test_config)
-    db.init_app(app)
-    from . import models  # noqa: F401 — 마이그레이션에 모델을 등록한다.
-    from .api import api
-    app.register_blueprint(api)
-    from .dashboard import web, dashboard_api
-    from .management import management_api
+    app.extensions["inspection_api"] = ApiClient(app.config["API_BASE_URL"], app.config["API_TIMEOUT_SECONDS"], web_port=app.config["SERVER_PORT"])
+    from .api_web import web
     app.register_blueprint(web)
-    app.register_blueprint(dashboard_api)
-    app.register_blueprint(management_api)
 
     @app.errorhandler(ApiError)
-    def validation_error(error):
-        db.session.rollback()
+    def api_error(error):
         return jsonify(error={"code": error.code, "message": error.message}), error.status
-
-    @app.errorhandler(IntegrityError)
-    def integrity_error(error):
-        db.session.rollback()
-        return jsonify(error={"code": "DATA_CONFLICT", "message": "중복 식별자 또는 데이터 관계를 확인해 주세요."}), 409
-
-    @app.errorhandler(SQLAlchemyError)
-    def database_error(error):
-        db.session.rollback()
-        # 연결 문자열과 요청 데이터가 포함될 수 있는 원본 예외는 응답/로그에 노출하지 않는다.
-        app.logger.error("Database operation failed: %s", type(error).__name__)
-        return jsonify(error={"code": "DATABASE_UNAVAILABLE", "message": "DB 접속 설정 및 마이그레이션 적용 상태를 확인해 주세요."}), 503
 
     @app.errorhandler(HTTPException)
     def http_error(error):
-        return jsonify(error={"code": error.name.upper().replace(" ", "_"), "message": error.description}), error.code
+        messages = {404: "요청한 화면이나 주소가 없습니다.", 405: "현재 웹은 조회만 지원합니다. 저장은 API 담당 기능입니다."}
+        response = jsonify(error={"code": error.name.upper().replace(" ", "_"), "message": messages.get(error.code, "요청을 처리하지 못했습니다.")})
+        response.status_code = error.code
+        if error.code == 405:
+            response.headers["Allow"] = ", ".join(error.valid_methods or ["GET"])
+        return response
 
     @app.errorhandler(Exception)
     def unexpected_error(error):
-        db.session.rollback()
-        app.logger.error("Unexpected error: %s", type(error).__name__)
-        return jsonify(error={"code": "INTERNAL_ERROR", "message": "서버 내부 오류가 발생했습니다."}), 500
+        app.logger.error("Web request failed: %s", type(error).__name__)
+        return jsonify(error={"code": "INTERNAL_ERROR", "message": "화면 요청을 처리하지 못했습니다."}), 500
+
+    @app.after_request
+    def no_cached_results(response):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
 
     return app

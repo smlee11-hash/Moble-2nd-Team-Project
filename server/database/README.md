@@ -2,6 +2,10 @@
 
 기존 개인 구현에서 선별한 **MySQL 초안**입니다. 현재 팀 공통 문서의 DB 선택·wire format 미정 상태를 팀 전체 확정으로 변경하지 않습니다. [호환성 검토](../flask_app/TEAM_COMPATIBILITY.md)에서 코드·상태·ID 차이를 확인한 뒤 실제 검사 프로그램과 연결해야 합니다.
 
+**2026-10-20 사용자 확인:** Pi의 Docker MySQL8.4.11·127.0.0.1:3306·component_inspection에 기존 SQL로9테이블·105컬럼을 생성했습니다. SELECT 전용 inspection_test와 가상 MCP3008 회차1(TOP OK·LEFT 핀3/6 누락NG·RIGHT OK·최종NG), 총7행을 TCP 조회로 확인한 사용자 실행 결과가 있습니다. 아래 공유 JSON20행을 Pi에 적재한 것은 아닙니다. 초기화·샘플 로더를 기존 데이터에 반복 적용하지 않습니다.
+
+Flask의 기본 웹은 ASP.NET Core API만 호출하도록 전환했습니다. DB 접근은 API가 담당하고 Flask 설정에는 API HTTP 주소만 둡니다. 스키마·검사 저장 계약이나 테이블 자체는 이번 웹 전환에서 변경하지 않았습니다.
+
 ## 포함 파일
 
 | 파일 | 내용 |
@@ -21,7 +25,7 @@
 
 `schema.sql`은 **빈 DB 신규 생성용**입니다. 기존 데이터가 있는 PC DB에 다시 실행하지 않습니다. SQL에는 `CREATE DATABASE IF NOT EXISTS component_inspection`과 `USE component_inspection`이 들어 있습니다. 테이블은 덮어쓰지 않으므로 이미 있으면 생성 오류가 납니다.
 
-MySQL 8.2에서 구조 가져오기를 검증했습니다. Pi의 실제 OS와 MySQL 버전은 확인 후 진행합니다. MariaDB나 구버전 MySQL로 임의 변경하지 않습니다.
+PC 격리 MySQL8.2에서 검증했고 Pi의 실제 MySQL8.4.11에서도 구조 가져오기 성공을 사용자 출력으로 확인했습니다. API 전체 기능·Pi 웹 배포/실물 통합을 검증한 것은 아닙니다. MariaDB나 구버전 MySQL로 임의 변경하지 않습니다.
 
 Workbench에서는 먼저 MySQL 서버에 연결한 뒤 파일을 열고, 빈 시험 DB인지 확인한 후 전체 실행합니다. 실행 후 Tables를 새로고침해 9개인지 확인합니다.
 
@@ -31,11 +35,11 @@ Workbench에서는 먼저 MySQL 서버에 연결한 뒤 파일을 열고, 빈 �
 mysql -u YOUR_ADMIN_USER -p < schema.sql
 ```
 
-앱용 MySQL 계정·비밀번호는 각 실행 환경에서 별도로 만들고 `../flask_app/.env`에만 기록합니다. 계정 생성·권한 부여 방법은 Pi의 실제 MySQL 인증 설정과 함께 확인합니다. 실제 비밀번호를 SQL이나 저장소에 넣지 않습니다.
+API용 DB 계정·비밀번호는 API 담당자의 로컬 접속 설정에만 입력합니다. Flask의 `.env`에는 DB 자격 증명을 넣을 필요가 없습니다. 실제 비밀번호를 SQL이나 저장소에 넣지 않습니다.
 
 ## 작은 가상 데이터 적재
 
-Flask 실행 환경과 `.env` 설정을 준비한 뒤 `server/flask_app/`에서 실행합니다.
+이 작업은 웹 시작과 분리된 **DB 관리자용 도구**입니다. 별도 관리자 환경에 `server/flask_app/requirements-database-tools.txt`를 설치하고 해당 도구에만 DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD 환경변수를 설정한 뒤 `server/flask_app/`에서 명시적으로 실행합니다. API 조회 계정에는 INSERT 권한이 없으며 웹에서 이 도구를 실행하지 않습니다.
 
 ```bash
 python scripts/load_test_data.py

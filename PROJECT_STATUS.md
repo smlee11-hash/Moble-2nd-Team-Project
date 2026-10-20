@@ -1,9 +1,18 @@
 # 프로젝트 진행 현황
 
-- 마지막 업데이트: 2026-10-19 23:52 KST
+- 마지막 업데이트: 2026-10-20 12:07 KST
 - 현재 단계: 최신 센서 스탑 타이밍 시험 코드와 사용자가 확인한 결과를 기준으로 장비 검증·TOP YOLO 공동 작업을 진행한다. 구체적인 설정·측정값은 별도 기록한다. 예전 D24 단일 센서 로그 수정은 대체된 임시 시험본으로 현재 개발·업로드 대상에서 제외한다.
 - 진행 기준: 이 문서. [범위](docs/PROJECT_PLAN.md)·[결정](docs/DECISIONS.md)·[배경](docs/PROJECT_CONTEXT.md). 명령/측정은 [센서 시험 사용법](arduino/bench/sensor_stop_timing_test/README.md)과 [시험 계획](docs/HARDWARE_TEST_PLAN.md).
 - 협업 기준: **팀원은 자기 feature에 commit/push와 작업 보고까지, 팀장 이성민은 브랜치 검토·수정 요청/재검토·PR 생성·main 병합을 담당한다.**
+
+## 김승환 Flask의 ASP.NET Core API 연결 전환 — 2026-10-20
+
+- 사용자 최신 구성에 맞춰 기본 Flask 웹의 직접DB 접근·자격 증명·초기화/적재를 제거하고 API GET 조회 전용으로 전환했다. API5000·Flask5001로 분리했다. [실행 안내](server/flask_app/README.md)·[작업 보고](server/flask_app/WORK_REPORT.md).
+- 기준 계약은 feature/opencv a86aff1693563e3e6d9ff78ba2704a733d03a02e의 server/api다. 최신/지정 회차·3채널·핀 번호·API 이미지 GET을 연결하고 원문DB 판정과 MFC 표시 판정을 분리했다. NOT_REQUIRED/PENDING/오류·복수 결과 HOLD를 정상으로 바꾸지 않는다.
+- API 미제공인 전체 이력/통계·알림·설비·기준은 연동 준비 중으로 표시한다. [API 담당자 후속 항목](server/flask_app/API_INTEGRATION.md)은 필요한 기능 목록이며 공통 경로/DB 계약을 임의 확정하지 않았다. 실패 시 DB/DEMO로 우회하지 않는다.
+- HTTP 테스트47개·DB 패키지 차단 상태 웹 시작·기존 도구의 임시MySQL55개 회귀를 통과했다. 실제 담당 API 코드 사본을 빌드하고 별도 SELECT 계정 MySQL→ASP.NET Core→Flask HTTP와 브라우저3채널/핀3·6·없는 회차 오류까지 확인했다. 검증은 PC의 임시MySQL8.2이며 Pi8.4 실기 배포/MFC 성공과 구분한다.
+- Pi DB 준비는 사용자 실행 출력으로 MySQL8.4.11·127.0.0.1:3306·9테이블105컬럼·inspection_test SELECT·가상MCP 회차1/총7행을 확인했다. 이번 웹 전환에서 기존 DB·계정·회차를 변경하지 않았다.
+- 다음은 담당자의 실제 API/Pi DB 조회 시험 후 Flask를 Pi5001에 적용해 같은 회차1을 확인하는 것이다. 전체 기능 API·이미지·저장/인증·실물 부하는 미완료다. 실제 반영 브랜치는 feature/flask이며 main/다른 담당 코드·공통 INTERFACES는 수정하지 않는다.
 
 ## 집 인계·팀원 최신 제출물 검토 — 2026-10-19 23:47 KST
 

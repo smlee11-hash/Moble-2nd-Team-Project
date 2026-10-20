@@ -1,71 +1,53 @@
 {
   "info": {
-    "name": "Component Inspection - Draft MVP",
-    "description": "Hardware-free flow: order -> passage -> inspection -> external finalization -> statistics. Start the local server first. Each execution of Create work order starts a new demo run.",
+    "name": "Flask web via ASP.NET Core - read only",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    {"key": "base_url", "value": "http://127.0.0.1:5000"},
-    {"key": "run_id", "value": ""},
-    {"key": "work_order_id", "value": ""},
-    {"key": "passage_id", "value": ""},
-    {"key": "inspection_id", "value": ""}
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5001"
+    },
+    {
+      "key": "passageId",
+      "value": "1"
+    }
   ],
   "item": [
     {
-      "name": "01 - Database readiness",
-      "request": {"method": "GET", "url": "{{base_url}}/api/ready"}
-    },
-    {
-      "name": "02 - Component and defect catalog",
-      "request": {"method": "GET", "url": "{{base_url}}/api/catalog"}
-    },
-    {
-      "name": "03 - Create work order",
-      "event": [
-        {"listen": "prerequest", "script": {"type": "text/javascript", "exec": ["pm.collectionVariables.set('run_id', pm.variables.replaceIn('{{$guid}}')); "]}},
-        {"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Created', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set('work_order_id', pm.response.json().data.id);"]}}
-      ],
+      "name": "Web health",
       "request": {
-        "method": "POST",
-        "url": "{{base_url}}/api/work-orders",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "body": {"mode": "raw", "raw": "{\n  \"request_id\": \"{{run_id}}-order\",\n  \"name\": \"Postman MCP3008 demo\"\n}", "options": {"raw": {"language": "json"}}}
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health"
       }
     },
     {
-      "name": "04 - Create passage",
-      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Success', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));", "if (pm.response.code < 300) pm.collectionVariables.set('passage_id', pm.response.json().data.id);"]}}],
+      "name": "API DB read readiness",
       "request": {
-        "method": "POST", "url": "{{base_url}}/api/passages",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "body": {"mode": "raw", "raw": "{\n  \"request_id\": \"{{run_id}}-passage\",\n  \"work_order_id\": {{work_order_id}},\n  \"component_type\": \"MCP3008\"\n}", "options": {"raw": {"language": "json"}}}
+        "method": "GET",
+        "url": "{{baseUrl}}/api/ready"
       }
     },
     {
-      "name": "05 - Create inspection with two defects",
-      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Success', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));", "if (pm.response.code < 300) pm.collectionVariables.set('inspection_id', pm.response.json().data.id);"]}}],
+      "name": "Separate API and DB status",
       "request": {
-        "method": "POST", "url": "{{base_url}}/api/inspections",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "body": {"mode": "raw", "raw": "{\n  \"request_id\": \"{{run_id}}-inspection\",\n  \"passage_id\": {{passage_id}},\n  \"position\": \"LEFT\",\n  \"inspection_item\": \"PIN_CHECK\",\n  \"judgment\": \"NG\",\n  \"criteria_version\": \"draft-v1\",\n  \"source\": \"POSTMAN_SIMULATOR\",\n  \"inspected_at\": \"2026-10-16T10:00:00+09:00\",\n  \"defects\": [\n    {\"defect_type\": \"PIN_MISSING\", \"pin_number\": 3},\n    {\"defect_type\": \"PIN_MISSING\", \"pin_number\": 5}\n  ]\n}", "options": {"raw": {"language": "json"}}}
+        "method": "GET",
+        "url": "{{baseUrl}}/api/dashboard/connection"
       }
     },
     {
-      "name": "06 - Record external final judgment",
+      "name": "Latest database passage",
       "request": {
-        "method": "POST", "url": "{{base_url}}/api/passages/{{passage_id}}/finalization",
-        "header": [{"key": "Content-Type", "value": "application/json"}],
-        "body": {"mode": "raw", "raw": "{\n  \"request_id\": \"{{run_id}}-final\",\n  \"final_judgment\": \"NG\",\n  \"policy_version\": \"demo-manual-v1\",\n  \"source\": \"POSTMAN_SIMULATOR\"\n}", "options": {"raw": {"language": "json"}}}
+        "method": "GET",
+        "url": "{{baseUrl}}/api/dashboard/passages/latest"
       }
     },
     {
-      "name": "07 - Read saved inspection",
-      "request": {"method": "GET", "url": "{{base_url}}/api/inspections/{{inspection_id}}"}
-    },
-    {
-      "name": "08 - Statistics for this work order",
-      "request": {"method": "GET", "url": "{{base_url}}/api/statistics?work_order_id={{work_order_id}}&undecidable_policy=exclude"}
+      "name": "Database passage by ID",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/dashboard/passages/{{passageId}}"
+      }
     }
   ]
 }

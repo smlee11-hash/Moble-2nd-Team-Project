@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 우지훈 OpenCV·촬영·ASP.NET API | 1e573e90777b | [PR #6](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/6) |
 | 양승희 MFC API 조회 화면 | ec41e42a6b10 | [PR #7](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/7) |
-| 김승환 Flask 조회 웹·DB 자료 | 4a084d46c2b8 | 공유 PR 준비 |
+| 김승환 Flask 조회 웹·DB 자료 | 4a084d46c2b8 | [PR #8](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/8) |
 
 ## 유지할 기준
 

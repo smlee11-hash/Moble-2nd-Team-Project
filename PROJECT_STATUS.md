@@ -1,5 +1,12 @@
 # 프로젝트 진행 현황
 
+## 김승환 Flask 조회 웹·DB 자료 순차 공유 — 2026-10-20 21:20 KST
+
+- 사용자 승인에 따라 검토 고정본을 통합 브랜치에서 PR/merge commit으로 공유한다. 실제 main 반영 상태/병합 커밋은 공유 PR에서 확인한다.
+- ASP.NET API만 사용하는 조회 웹·기존MySQL자료를 공유한다. 담당자Pi조회/브라우저성공 보고와 독립 구문검증을 구분하며 전체목록/통계/알림·저장/사진은후속이다.
+- 원본 feature·기존Arduino/YOLO성공본·담당알고리즘/설정은유지한다. 검사 생략/혼합판정/물리배출 정책은확정하지않는다. 장비/DB 실행·새패키지 설치를하지않았다.
+- 현재 범위/검증·수정 요청은 [통합 후속 작업](docs/INTEGRATION_FOLLOWUPS.md)과고정검토표를따른다. 아래미공유/미완료문구는작성당시이력이다.
+
 ## 양승희 MFC API 조회 화면 순차 공유 — 2026-10-20 21:18 KST
 
 - 사용자 승인에 따라 검토 고정본을 통합 브랜치에서 PR/merge commit으로 공유한다. 실제 main 반영 상태/병합 커밋은 공유 PR에서 확인한다.
@@ -410,5 +417,50 @@ main의3aa88f8 기준 문서·시험 준비를 수신하며 위245개 업로드 
 - 이번 제출 소스로 VS 2022 / MSVC 14.44(v143) / MFC에서 Debug·Release x64 전체 재빌드를 성공했다. 빌드 프로세스의 중복 Path/PATH 환경을 정규화했으며 원본 소스·프로젝트는 변경하지 않았다. 실제 UI·API 서버·DB·카메라·Arduino·물리 장비 시험은 이번에 수행하지 않았다.
 - 서보/센서·촬영 배치·COM 소유권·API/DB/오류 계약은 기존 팀 기준과 담당자 검토가 필요하다. 타 담당 소스나 공통 인터페이스는 변경하지 않는다.
 - [MFC 실행·API 조회 안내](mfc/README.md), [제출 작업 보고·검증 한계](mfc/WORK_REPORT.md). 이번 요청은 담당 브랜치 커밋·푸시까지이며 PR·main 병합은 팀장 절차를 따른다. 아래 MFC 미제출 안내는 당시 확인 기록이다.
+
+</details>
+
+<details>
+<summary>Flask 담당 제출 기록 — 각 작성 시점의 이력</summary>
+
+## 김승환 오늘 작업 공유 정리 — 2026-10-20 18:27 KST
+
+- 사용자 요청으로 최신 main(5e75577)을 feature/flask에 정상 merge했다. STATUS 충돌은 메인 벤치 보고와 Flask 조회 결과를 모두 보존해 해결했다. 다른 담당 소스는 main 수신본 그대로이며 main/다른 feature에 push하지 않는다.
+- 담당 Flask/DB README를 실제 Pi 배포·PC API 연결 성공 상태로 수정하고 [오늘 작업 요약](server/flask_app/docs/WORK_SUMMARY_2026-10-20.md)·[Pi 실행/담당자 인계](server/flask_app/docs/PI_RUNBOOK_2026-10-20.md)를 추가했다. 루트 README는 담당 현황 링크와 Pi 행만 보완했다.
+- 기존 Pi 배포 전용 API 주소 변경 도구와 가상 7행의 보호 로더/SQL을 담당 폴더에 공유한다. 현재 Pi DB에는 이미 자료가 있으므로 재적재하지 않으며 이번 Git 정리에서 도구를 Pi에 실행하지 않았다.
+- 실제 .env/백업·비밀번호·가상환경·운영 DB·로컬 배포 ZIP을 제외한다. 이번 업로드는 Pi 실행 소스 갱신·스키마/데이터/권한 변경·API Pi 배포를 수행하지 않는다.
+- 검증과 미완료 범위는 담당 작업 보고/시험 결과를 따른다. 다음은 담당자와 API Pi 배포·재시험, 저장/이미지/목록 계약 연결과 자동 실행 준비다. Git 공유는 담당 feature commit/push·보고까지다.
+
+## 김승환 Pi Flask–우지훈 PC API 조회 연동 확인 — 2026-10-20 18:13 KST
+
+- 사용자 실행으로 Pi Flask의API 주소를 `http://192.168.0.101:5000`으로 적용했다. Pi Flask5001→PC API5000→Pi MySQL의 회차1 조회에 성공했다. API 자체의Pi 배포는 아직 아니다.
+- 에이전트가 실제Pi HTTP 연결/지정·최신 조회/미리보기404 및 브라우저 연결됨2개·MCP3008·TOP PASS/LEFT DEFECT(핀3,6)/RIGHT PASS·최종NG/DEFECT를 독립 확인했다. [시험 결과](server/flask_app/docs/PI_PC_API_READ_TEST_2026-10-20.md).
+- `.env`는 백업 후API_BASE_URL만 변경했고 해당Flask만 재시작했다. DB/스키마/데이터/권한과 소스 코드는 변경하지 않았다. 회차1은 기존가상DB 시험자료이며실제검출/저장/배출 시험과 구분한다.
+- 다음은 API의Pi 배포 후 내부주소로 재시험, 실제검사 저장·이미지·전체이력 계약/연결, 서비스자동실행 준비다. 현재PC API와기존DB 접속경로는 유지하며MFC·장비통합/전체조회기능 완료로 보지 않는다. 아래 이전미완료 표시는 각작업 당시 기록이다.
+
+## 김승환 검사 이력·상세 UI와 9테이블 점검표 — 2026-10-20 후속
+
+- 사용자 요청으로 실제 검사 이력 준비 화면 `/inspections`와 상세 `/inspections/<id>`를 분리했다. 현황의 기존 API 조회는 유지하며 없는 목록 API를 임의 호출하지 않는다.
+- 명시 설정 `UI_PREVIEW_ENABLED=true`일 때만 가상 이력/상세 경로를 제공한다.12개 예시의 기간/품종/상태/회차 검색·5/10건 페이지·검색 조건 유지, 상세3채널/원문/출처와 배출 정보 구분을 구현했다. 예시는 DB/API를 사용하지 않으며 실제 오류의 대체값이 아니다. 기본 설정은false다.
+- [변경 전후·실행 안내](server/flask_app/docs/HISTORY_UI_CHANGES_2026-10-20.md), [9테이블 점검표](server/database/TABLE_CHECKLIST_2026-10-20.md), [SELECT 점검 SQL](server/database/checks/read_only_table_checks.sql)을 작성했다. 구조의 보호 장치와 미합의 업무 규칙을 구분하며 기존 schema.sql·DB/계정·다른 담당 코드는 바꾸지 않았다.
+- 웹 회귀/경로·미리보기 분리 등54개 통과, JS 구문 검사, 브라우저 품종·판정·기간 검색/잘못된 날짜·초기화/페이지/상세·핀3/6/검색 조건 유지 확인. 실제 Pi 점검 SQL 실행·UI 배포·실제 목록/저장·실물 카메라 통합은 미실시다.
+- PC의 검토 서버는 기존5001과 구분해5002로 실행했다. 최종 예정Flask5001/API5000·기본값은 유지한다. 다음은 목록/검색 API와 저장·판정·중복/이미지 기준 합의 후 연결이며 팀장 검토/PR·main 병합 원칙을 유지한다.
+
+## 김승환 Flask의 ASP.NET Core API 연결 전환 — 2026-10-20
+
+- 사용자 최신 구성에 맞춰 기본 Flask 웹의 직접DB 접근·자격 증명·초기화/적재를 제거하고 API GET 조회 전용으로 전환했다. API5000·Flask5001로 분리했다. [실행 안내](server/flask_app/README.md)·[작업 보고](server/flask_app/WORK_REPORT.md).
+- 기준 계약은 feature/opencv a86aff1693563e3e6d9ff78ba2704a733d03a02e의 server/api다. 최신/지정 회차·3채널·핀 번호·API 이미지 GET을 연결하고 원문DB 판정과 MFC 표시 판정을 분리했다. NOT_REQUIRED/PENDING/오류·복수 결과 HOLD를 정상으로 바꾸지 않는다.
+- API 미제공인 전체 이력/통계·알림·설비·기준은 연동 준비 중으로 표시한다. [API 담당자 후속 항목](server/flask_app/API_INTEGRATION.md)은 필요한 기능 목록이며 공통 경로/DB 계약을 임의 확정하지 않았다. 실패 시 DB/DEMO로 우회하지 않는다.
+- HTTP 테스트47개·DB 패키지 차단 상태 웹 시작·기존 도구의 임시MySQL55개 회귀를 통과했다. 실제 담당 API 코드 사본을 빌드하고 별도 SELECT 계정 MySQL→ASP.NET Core→Flask HTTP와 브라우저3채널/핀3·6·없는 회차 오류까지 확인했다. 검증은 PC의 임시MySQL8.2이며 Pi8.4 실기 배포/MFC 성공과 구분한다.
+- Pi DB 준비는 사용자 실행 출력으로 MySQL8.4.11·127.0.0.1:3306·9테이블105컬럼·inspection_test SELECT·가상MCP 회차1/총7행을 확인했다. 이번 웹 전환에서 기존 DB·계정·회차를 변경하지 않았다.
+- 다음은 담당자의 실제 API/Pi DB 조회 시험 후 Flask를 Pi5001에 적용해 같은 회차1을 확인하는 것이다. 전체 기능 API·이미지·저장/인증·실물 부하는 미완료다. 실제 반영 브랜치는 feature/flask이며 main/다른 담당 코드·공통 INTERFACES는 수정하지 않는다.
+
+## 김승환 Flask·MySQL 초안 공유 — 2026-10-19 22:44 KST
+
+- 사용자 요청으로 기존 개인 구현을 선별해 `feature/flask`의 [Flask 앱](server/flask_app/README.md)과 [DB](server/database/README.md)에 반영했다. 웹/API·의존성·비밀값 없는 설정·실행 안내·테스트와 9개 테이블 SQL·ERD·가상 데이터 20행을 포함한다. 기존 개인 DB 9개·924행과 원본은 보존했다.
+- 현재 팀 폴더에서 SQLite 53 passed/2 skipped, 별도 MySQL 8.2.0에서 55 passed, 임시 Waitress HTTP 저장·최종 판정·통계 시험을 확인했다. 실제 Pi·장비/MFC 통합·실물 정확도·처리량은 미검증이다.
+- 카메라 모듈 fixture는 TOP만 기록해 미실행 측면을 PASS로 채우지 않았다. 다만 명시적인 NOT_REQUIRED 실행 상태, TOP 누락 불량 수신·코드/판정/6경로·필수 검사·회차 ID 등 기존 구현과 공통 의미의 차이가 남아 있다. [호환성·검토 요청](server/flask_app/TEAM_COMPATIBILITY.md)에 분리했고 공통 계약·다른 담당 코드는 변경하지 않았다.
+- 이 브랜치의 MySQL·API는 담당자의 기존 초안 공유이며 팀 전체 DB/프로토콜 최종 확정이 아니다. 우선 PC↔Pi 연결과 기존 Flask 웹/DB 확인, ASP.NET Core 사용 여부는 팀원 협의 후 결정한다.
+- [작업 보고](server/flask_app/WORK_REPORT.md)에 실행·검증/미검증·영향을 기록했다. 담당 브랜치 commit/push 대상이며 PR 생성·main 병합은 팀장이 담당한다. 최종 원격 SHA는 실제 push 후 작업 종료 결과로 확인한다.
 
 </details>

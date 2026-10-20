@@ -1,5 +1,7 @@
 # 김승환 Flask API 연결 전환 보고
 
+> **후속 실제 연동 확인 — 2026-10-20 18:13 KST:** Pi Flask5001→우지훈 PC API192.168.0.101:5000→Pi MySQL의 회차1 조회와 실제브라우저 표시를 확인했다. `.env` 백업/API주소만 변경하고 해당Flask를 재시작했으며 DB/권한/소스 변경은 없다. API의Pi 배포·실제검사 저장·이미지/전체이력·MFC/장비통합과 구분한다. [실제 시험 결과](docs/PI_PC_API_READ_TEST_2026-10-20.md). 아래는 이전 구현/검증 기록이다.
+
 2026-10-20 12:07 KST / feature/flask / 시작 기준 f126b63.
 
 사용자는 Pi의 Flask·PC MFC/검사 프로그램이 ASP.NET Core API를 사용하고, DB 접근은 ASP.NET Core만 담당하도록 정했다. 우지훈 담당자의 조회 연결 시험과 병행해 Flask를 API 연결로 전환하도록 명시 요청했다.

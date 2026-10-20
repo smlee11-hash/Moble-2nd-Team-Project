@@ -1,9 +1,16 @@
 # 프로젝트 진행 현황
 
-- 마지막 업데이트: 2026-10-20 15:04 KST
+- 마지막 업데이트: 2026-10-20 18:13 KST
 - 현재 단계: 최신 센서 스탑 타이밍 시험 코드와 사용자가 확인한 결과를 기준으로 장비 검증·TOP YOLO 공동 작업을 진행한다. 구체적인 설정·측정값은 별도 기록한다. 예전 D24 단일 센서 로그 수정은 대체된 임시 시험본으로 현재 개발·업로드 대상에서 제외한다.
 - 진행 기준: 이 문서. [범위](docs/PROJECT_PLAN.md)·[결정](docs/DECISIONS.md)·[배경](docs/PROJECT_CONTEXT.md). 명령/측정은 [센서 시험 사용법](arduino/bench/sensor_stop_timing_test/README.md)과 [시험 계획](docs/HARDWARE_TEST_PLAN.md).
 - 협업 기준: **팀원은 자기 feature에 commit/push와 작업 보고까지, 팀장 이성민은 브랜치 검토·수정 요청/재검토·PR 생성·main 병합을 담당한다.**
+
+## 김승환 Pi Flask–우지훈 PC API 조회 연동 확인 — 2026-10-20 18:13 KST
+
+- 사용자 실행으로 Pi Flask의API 주소를 `http://192.168.0.101:5000`으로 적용했다. Pi Flask5001→PC API5000→Pi MySQL의 회차1 조회에 성공했다. API 자체의Pi 배포는 아직 아니다.
+- 에이전트가 실제Pi HTTP 연결/지정·최신 조회/미리보기404 및 브라우저 연결됨2개·MCP3008·TOP PASS/LEFT DEFECT(핀3,6)/RIGHT PASS·최종NG/DEFECT를 독립 확인했다. [시험 결과](server/flask_app/docs/PI_PC_API_READ_TEST_2026-10-20.md).
+- `.env`는 백업 후API_BASE_URL만 변경했고 해당Flask만 재시작했다. DB/스키마/데이터/권한과 소스 코드는 변경하지 않았다. 회차1은 기존가상DB 시험자료이며실제검출/저장/배출 시험과 구분한다.
+- 다음은 API의Pi 배포 후 내부주소로 재시험, 실제검사 저장·이미지·전체이력 계약/연결, 서비스자동실행 준비다. 현재PC API와기존DB 접속경로는 유지하며MFC·장비통합/전체조회기능 완료로 보지 않는다. 아래 이전미완료 표시는 각작업 당시 기록이다.
 
 ## 김승환 검사 이력·상세 UI와 9테이블 점검표 — 2026-10-20 후속
 

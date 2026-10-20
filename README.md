@@ -1,5 +1,9 @@
 # Moble-2nd-Team-Project
 
+## Arduino 메인 작업 정리 — 2026-10-20 17:33 KST
+
+카메라 모듈·MCP 정상품 두 경로의 메인 벤치 연동 동작을 사용자 확인했다. [이성민 Arduino 작업 보고](arduino/WORK_REPORT.md)에 업로드할 파일·현장 설정·재현 명령·검증 근거·MFC/보조 연결 작업을 정리했다. 실제 AI 대신 TEST 입력을 쓴 결과이며 팀원 기능 소스 전체 통합/저장은 별도다. Git 반영 여부는 PROJECT_STATUS를 따른다.
+
 **집에서 이어서 작업할 때 먼저 읽을 문서: [docs/HANDOFF.md](docs/HANDOFF.md)**
 
 "최신 GitHub 진행 내용 확인해봐"라고 요청하면 HANDOFF → PROJECT_STATUS 순서로 현재 팀원 제출물·문제·논의할 사항을 확인한다.

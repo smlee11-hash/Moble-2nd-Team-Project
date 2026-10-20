@@ -1,5 +1,25 @@
 # 집에서 이어서 작업할 때 먼저 읽을 문서
 
+## 이성민 작업을 이어받을 때 — 2026-10-20 17:33 KST
+
+현재 성공본은 main_sorting_test v1.4다. [Arduino 작업 보고](../arduino/WORK_REPORT.md)에서 정상2종 재현·핀/시간·검사 요청 접점·남은 통합 작업을 먼저 확인한다. Arduino README와 벤치 README도 최신 결과 중심으로 정리했다. .ino는 현장 성공 보고 후 변경하지 않았으며 기존96그룹/Mega 검증본과 일치한다. 이번 정리는 로컬 준비이고 아직 커밋·푸시·PR·main 병합을 하지 않았다.
+
+## 최신 실물 결과 — 2026-10-20 17:20 KST
+
+사용자가 메인 정상품 두 경로(카메라 TOP→S1, MCP TOP→SIDE→추가2500ms→S2)의 START/정상 판정 입력 벤치 시험이 모두 잘 동작했다고 확인했다. 상세는 PROJECT_STATUS.md와 HARDWARE_TEST_LOG.md의 최신 절을 읽는다. 이전 수동 교정 이력과 구분하며 두 정상품을 다시 시험 전 상태로 되돌리지 않는다. 실제 AI/MFC/불량·HOLD 보조/DB 전체 통합과 반복 성능은 별도다. 이번 기록은 로컬 문서에만 반영했고 커밋·푸시는 하지 않았다.
+
+## 로컬 최신 보완 — 2026-10-20 17:11 KST
+
+main_sorting_test v1.4에 센서 감지/CLEAR 필터 통일과 START 조건별 진단을 반영했다. 현재 FILTER5ms·빈 상태100ms이며 과거 FILTER1ms 실물 이력은 보존한다. Mega 컴파일·호스트96그룹만 완료했고 업로드/실물 반복·Git 커밋/푸시는 미수행이다. 집에서 GitHub를 볼 때 이 로컬 수정이 이미 반영됐다고 가정하지 않는다. 상세는 PROJECT_STATUS와 메인 시험 README를 확인한다.
+
+## 로컬 코드 갱신 v1.3 — 2026-10-20 16:50 KST
+
+메인 시험의 초기값을 코드 상단 USER SETTINGS로 옮겼다. HOME1/HOME2 → 준비 확인 → START로 BENCH 정상 시험을 수행하며 SET/SESSION 재입력을 생략한다. [STATUS](../PROJECT_STATUS.md)와 팀 main_sorting_test 사용법을 확인한다. Mega/호스트86그룹만 검증했고 새 펌웨어 실물/원격 반영은 하지 않았다. 앞선 교정값/수거 확인은 유지한다.
+
+## 로컬 최신 현장값 — 2026-10-20 16:33 KST
+
+메인 정상2경로의 상자 수거를 사용자 확인했다. TOP670/SIDE900/추가2500ms, S1 180→0·S2 0→180, V1/V2=220, PWM128·FILTER1ms다. [현재 STATUS](../PROJECT_STATUS.md)·[교정값](HARDWARE_LAYOUT.md)·[실물 기록](HARDWARE_TEST_LOG.md)을 먼저 읽는다. 이번 새 기록은 **로컬 저장만 했고 아직 GitHub에 푸시하지 않았다.** 아래 고정 커밋/이전 미측정 문구는 해당 시점 기록이다.
+
 - 작성 기준: 2026-10-19 23:52 KST. 아래 커밋은 **검토한 자료의 고정 시점**이며 이후 브랜치 HEAD와 다를 수 있다.
 - 집에서 "최신 GitHub 진행 내용 확인해봐", "집에서 이어서 하자"라고 요청하면 **이 문서를 먼저 읽고 PROJECT_STATUS.md로 현재 상태를 대조한다.** 이후 범위는 PROJECT_PLAN, 결정은 DECISIONS, 상세 배경은 PROJECT_CONTEXT를 읽는다.
 - 공유 이력: [집 인계 PR #3](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/3). 실제 main 반영·최종 브랜치 수신 확인은 이 PR의 병합 상태와 마지막 원격 검증 기록에서 확인한다.

@@ -1,5 +1,17 @@
 # 팀 프로젝트 작업 지침
 
+<!-- CURRENT_MODULE_INTEGRATION_START -->
+## 최신 사용자 위임과 작업 기준 — 2026-10-20
+
+사용자가 검토 후 OpenCV/API → MFC → Flask → 조민경 ZIP 시험본의 순차 PR·merge commit 병합을 명시 승인했다. 이 통합에 한해 팀장 업무를 대행하며 원본 feature는 보존한다. 승인 범위는 검토된 모듈 공유와 후속 작업 기록이다. 실제 장비 업로드/구동·DB 변경·미정 정책 확정·팀원 메시지·강제 푸시·브랜치 삭제는 포함하지 않는다.
+
+- 현재 포함 범위/검증과 다음 작업은 docs/INTEGRATION_FOLLOWUPS.md와 PROJECT_STATUS.md가 기준이다. 아래 과거 미제출/실물 미확인 문구를 최신 보고보다 우선하지 않는다.
+- PC는 C++ MFC·C++ YOLO/OpenCV/USB수집, Python은 YOLO 학습이다. Pi는 ASP.NET Core API·Flask 조회 웹·MySQL 배치 방향이며 API는 현재 PC 시험, Pi 이전은 후속이다. 응용프로그램의 DB 접근은 API를 거친다.
+- MFC의 Mega USB Serial 단일 소유를 연결 기준으로 유지한다. 실제 COM·비전 호출·MCU 회차 연결은 미완료다. Mega 한 대가 전체 FSM/출력 허용을 담당한다.
+- 최종 펌웨어는 메인+보조가 합쳐진 한 프로그램이다. 이번 ZIP은 별도 시험본이며 기존 성공본을 대체하지 않는다. 초기화·이름 중복·실패 상태 반환 정리 후 연결한다.
+- MFC 정지 우선 처리, 실제 검사/저장/이미지/목록·통계·알림, 보조 비움/전달은 후속이다. API v2의 생략/혼합판정 등 초안을 최종 공통 계약으로 승격하지 않는다.
+<!-- CURRENT_MODULE_INTEGRATION_END -->
+
 ## 집에서 최신 GitHub 상태를 요청할 때
 
 - 사용자가 "최신 GitHub 진행 내용 확인해봐", "집에서 이어서 진행하자", "집에서 읽을 문서"라고 요청하면 **docs/HANDOFF.md를 먼저 읽고 PROJECT_STATUS.md와 대조한다.** 이후 README·PLAN·DECISIONS·CONTEXT와 링크된 담당 브랜치/고정 커밋·WORK_REPORT/통합 검토를 확인한다.

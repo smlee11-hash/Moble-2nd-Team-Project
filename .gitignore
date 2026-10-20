@@ -92,3 +92,13 @@ tmp/
 .setup-local/
 .DS_Store
 Thumbs.db
+
+# C++ camera captures and ASP.NET local runtime (feature/opencv 2026-10-19)
+**/bin/
+**/obj/
+**/appsettings.Local.json
+vision/side_opencv/MCP3008_현장검사/
+vision/side_opencv/MCP3008_측면데이터/
+vision/side_opencv/TOP_촬영/
+vision/side_opencv/*_기록*.csv
+

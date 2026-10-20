@@ -1,4 +1,0 @@
-# These are C++ domain headers, not generated/trained model files.
-# Keep this exception scoped to the MFC source directory on Windows.
-!ManufacturingHMI/Models/
-!ManufacturingHMI/Models/*.h

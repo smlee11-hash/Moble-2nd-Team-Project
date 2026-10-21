@@ -1,2 +1,0 @@
-.\.venv\Scripts\python.exe -m pip install ultralytics
-.\.venv\Scripts\yolo.exe export model="runs/detect/top_yolo_4classes-2/weights/best.pt" format=onnx imgsz=640

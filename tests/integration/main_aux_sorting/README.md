@@ -35,3 +35,13 @@ cl /nologo /std:c++17 /EHsc /W4 /utf-8 /D_CRT_SECURE_NO_WARNINGS /I tests\bench\
 ```
 
 게시 전 검증본에서 기존96그룹·통합47그룹 및 재현/대조3그룹을 모두 재실행해 통과했다. 재현3그룹의 PASS는 알려진 결함 조건을 재현한 결과이며 해결 완료가 아니다.
+
+
+## 기존 메인 회귀 시험 실행
+
+같은 x64 Native Tools Command Prompt에서 저장소 루트 기준:
+
+```bat
+cl /nologo /std:c++17 /EHsc /W4 /utf-8 /D_CRT_SECURE_NO_WARNINGS /I tests\bench\main_sorting\stubs /Fe:"%TEMP%\main_sort_host.exe" /Fo:"%TEMP%\main_sort_host.obj" tests\bench\main_sorting\test.cpp
+"%TEMP%\main_sort_host.exe"
+```

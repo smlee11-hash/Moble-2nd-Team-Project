@@ -1,7 +1,0 @@
-﻿<Project>
-  <PropertyGroup>
-    <!-- 자동 생성 파일은 공통 build 아래에서 관리한다. -->
-    <BaseOutputPath>$(MSBuildThisFileDirectory)..\..\build\server\bin\</BaseOutputPath>
-    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\build\server\obj\</BaseIntermediateOutputPath>
-  </PropertyGroup>
-</Project>

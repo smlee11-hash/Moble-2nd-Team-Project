@@ -1,5 +1,32 @@
 # Moble-2nd-Team-Project
 
+<!-- CURRENT_INTEGRATION_START -->
+## 현재 통합본과 다음 작업
+
+우지훈 OpenCV·촬영·ASP.NET API / 양승희 MFC API 조회 화면 / 김승환 Flask 조회 웹·DB 자료 / 조민경 보조 단독 시험·함수 연결 준비본를 검토한 범위로 공유한다. **집에서 최신 상태를 볼 때는 [HANDOFF](docs/HANDOFF.md) → [STATUS](PROJECT_STATUS.md) → [통합 후속 작업](docs/INTEGRATION_FOLLOWUPS.md)** 순서로 읽는다. 실제 main 반영 상태/공유 PR은 후속 작업 표에서 확인한다.
+
+| 위치 | 역할 | 실행 시작점 |
+| --- | --- | --- |
+| PC | C++ MFC 관리자·C++ YOLO/OpenCV·3 USB수집, Python은YOLO학습 | 각 mfc/vision README |
+| Mega1대 | 메인/보조 장비와 유일한 전체 공정 FSM | arduino/WORK_REPORT.md. 보조 단독 시험은 통합 전 자료 |
+| Pi5 | ASP.NET Core API·Flask 조회 웹·MySQL 최종 배치 | 현재 API는PC 시험, Pi 이전은후속. API5000/Flask5001 |
+
+현재 메인 정상2경로 현장 확인과 YOLO 독립 예제는 유지한다. 모듈을 공유한 상태이며 실제 검사→MCU→보조→DB 저장의 전체 AUTO가 완료된 상태는 아니다. MFC STOP 우선 처리·실COM/검사 호출·보조 단일 펌웨어 결합·API 저장/이미지·목록/통계/알림은 후속이다. 역할과 미정 정책은 임의 변경하지 않는다.
+
+팀원은 담당 feature에서 commit/push·작업 보고까지, 팀장 이성민은 검토·수정 요청·PR/merge commit 병합을 담당한다. 이번 순차 병합은 사용자의 명시 위임으로 진행한다. 원본 feature와 현장 성공본은 보존하며 강제 푸시·장비 실행은 하지 않는다.
+<!-- CURRENT_INTEGRATION_END -->
+
+<details>
+<summary>이전 시점의 안내·공유 이력 원문</summary>
+
+## TOP YOLO 1차 통합 기준 — 2026-10-20 19:01 KST
+
+모델·데이터·독립 C++ 검사 예제를 공유한다. [TOP 작업 보고](vision/top_yolo/WORK_REPORT.md)에서 이전 요청 반영·빌드/저장 사진 검증·남은 실제 자동 연결을 확인한다. Arduino 정상2경로 성공본은 유지한다. 실제 Git 반영 여부는 PROJECT_STATUS/공유 PR을 따른다.
+
+## Arduino 메인 작업 정리 — 2026-10-20 17:33 KST
+
+카메라 모듈·MCP 정상품 두 경로의 메인 벤치 연동 동작을 사용자 확인했다. [이성민 Arduino 작업 보고](arduino/WORK_REPORT.md)에 업로드할 파일·현장 설정·재현 명령·검증 근거·MFC/보조 연결 작업을 정리했다. 실제 AI 대신 TEST 입력을 쓴 결과이며 팀원 기능 소스 전체 통합/저장은 별도다. Git 반영 여부는 PROJECT_STATUS를 따른다.
+
 **집에서 이어서 작업할 때 먼저 읽을 문서: [docs/HANDOFF.md](docs/HANDOFF.md)**
 
 "최신 GitHub 진행 내용 확인해봐"라고 요청하면 HANDOFF → PROJECT_STATUS 순서로 현재 팀원 제출물·문제·논의할 사항을 확인한다.
@@ -9,6 +36,14 @@
 작업자가 MCP3008 또는 Raspberry Pi 카메라 모듈을 한 개씩 투입하면, 센서 감지 이후 검사·이송·분류를 자동 수행하고 검사 결과와 설비 동작을 같은 회차로 기록하는 시스템을 개발한다. AI 판정이 실제 검사 단계와 장비 동작에 반영되는 것이 목표다.
 
 현재는 **최신 센서 스탑 타이밍 시험과 사용자 확인 결과를 기준으로 장비 검증·TOP YOLO 공동 작업을 진행하고, 팀원 제출물의 통합 차이를 검토하는 단계**다. 구체적인 타이밍 설정·측정값은 별도 기록한다. 예전D24 단일 센서 로그는 대체된 임시본이며 업로드 대기가 아니다. 정식 AUTO·MFC·AI·Flask/DB 통합이 완료된 상태가 아니다. 이 저장소는 기존 개인 프로젝트에서 필요한 자료를 선별한 새 팀 저장소이며 기존 개인 저장소의 원본·Git 이력은 변경하지 않았다.
+
+## 김승환 Flask·DB 진행 — 2026-10-20
+
+feature/flask에서 **Pi Flask → 우지훈 PC API → Pi MySQL**의 가상 회차 1 조회·웹 표시를 확인했다.
+Flask와 MySQL은 Pi에서 실행하고 API의 Pi 이전은 다음 단계다.
+[Flask 실행·현재 기능](server/flask_app/README.md) · [DB 9테이블·시험 자료](server/database/README.md) ·
+[오늘 작업·검증/남은 일](server/flask_app/docs/WORK_SUMMARY_2026-10-20.md).
+실제 검사 저장·전체 이력·통계·장비 통합 완료와 구분한다.
 
 ## 먼저 읽을 문서
 
@@ -39,7 +74,7 @@ HOLD는 품질 불확실 제품의 자동 처분이고 FAULT는 장비·통신·
 | --- | --- | --- |
 | Windows PC | C++ MFC 운전 관리자, Python YOLO/OpenCV, USB 카메라 3대 수집 | 역할 배치 기준. 실제 앱 연결·동시 촬영 성능 검증 필요 |
 | Arduino Mega | C++·Servo, 센서·모터·서보, 전체 공정 상태 머신 | 수동 시험 코드 존재. AUTO 구현·센서 통합은 별도 |
-| Raspberry Pi 5 | Flask API·웹, DB·품질 통계·점검 알림 | 담당 역할 기준. DB 종류·API·배포 방식 미정 |
+| Raspberry Pi 5 | Flask 웹·MySQL, 최종 ASP.NET Core API 배치 예정 | feature/flask에서 Pi 웹·DB와 PC API 조회 확인. API Pi 이전·통계/알림·전체 통합은 후속 |
 
 MFC는 작업·레시피·운전 요청을 관리하고 **MCU만 전체 공정 상태 전이와 출력 허용을 결정**한다. AI나 Flask가 모터를 독립적으로 구동하지 않는다. pc_bridge는 공통 연동 영역이며 별도 서비스를 반드시 만들기로 확정한 것이 아니다.
 
@@ -98,6 +133,7 @@ pc_bridge/ 담당자는 관련 담당자가 합의한 뒤 지정한다. docs/INT
 
 TOP YOLO 원본은 feature/yolo, 새 Flask 웹/API·MySQL9테이블 초안은 feature/flask, C++ 측면/상부 수집·ASP.NET API 제출물은 feature/opencv에 있다. 이번 main은 코드 구조·학습 기록·담당 검증 보고·팀 규약 차이와 직접 소스 링크를 [HANDOFF](docs/HANDOFF.md)에 공유한다. 팀원 고유 기능의 main 병합 승인과 공통 문서 최신화는 구분한다. 미제출 작업은 담당자의 개인 진행이 없다고 단정하지 않는다.
 
+</details>
 
 ## 2026-10-21 C++ 메모리 검사·API 실행본
 

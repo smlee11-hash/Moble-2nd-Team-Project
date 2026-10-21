@@ -1,5 +1,53 @@
 # 집에서 이어서 작업할 때 먼저 읽을 문서
 
+## 조민경 보조 단독 시험·함수 연결 준비본를 이어볼 때 — 2026-10-20 21:22 KST
+
+ZIP원본4파일을별도보조시험폴더로공유한다. Mega/Uno·호스트15그룹근거이며 현재main성공본을대체하지않는다. 초기화/중복함수/실패반환을정리해최종한Mega펌웨어로합치는작업은후속이다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](../PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
+
+## 김승환 Flask 조회 웹·DB 자료를 이어볼 때 — 2026-10-20 21:20 KST
+
+ASP.NET API만 사용하는 조회 웹·기존MySQL자료를 공유한다. 담당자Pi조회/브라우저성공 보고와 독립 구문검증을 구분하며 전체목록/통계/알림·저장/사진은후속이다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](../PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
+
+## 양승희 MFC API 조회 화면를 이어볼 때 — 2026-10-20 21:18 KST
+
+API 검사/3이미지 조회 화면을 공유한다. 원본 Debug/Release·계약7건 근거를 유지하며 실제Serial은미구현, pending중STOP거부는실장비연결전수정필수다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](../PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
+
+## 우지훈 OpenCV·촬영·ASP.NET API를 이어볼 때 — 2026-10-20 21:14 KST
+
+C++ 촬영/SIDE 검사·ASP.NET 조회/검증 API를 공유한다. 실제 YOLO 콜백·MCU 회차·저장/이미지·Pi 배포는 후속이며 새 로컬 결과 헤더는 제출되지 않았다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](../PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
+
+## YOLO 통합본을 GitHub에서 이어볼 때 — 2026-10-20 19:05 KST
+
+[공유 PR #5](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/5)에서 실제 main 반영 상태/병합 커밋을 확인하고 [TOP 공동 작업 보고](../vision/top_yolo/WORK_REPORT.md)를 읽는다. 모델·데이터·수동 C++ 예제를 공유하며 자동 연결은 명시한 후속 작업이다. 기존 [Arduino 정상2종 기준](../arduino/WORK_REPORT.md)과 두 담당의 작업 기록을 함께 보존했다. 원본 feature/yolo에는 쓰지 않고 통합 브랜치에서 제출했다. 아래 이력의 미공유/미구현 설명을 현재 공유 범위 전체의 상태로 읽지 않는다.
+
+## TOP YOLO 독립 검사 예제 통합 — 2026-10-20 19:01 KST
+
+검토한44eb2e2의 모델·데이터·수동 C++ 검사 예제를 공유한다. [TOP 작업 보고](../vision/top_yolo/WORK_REPORT.md)에 독립 빌드/저장 사진12장 결과와 사진 입력·회차 결과·공통 카메라·이미지 보존 후속 작업을 남겼다. 기존 [Arduino 정상2종](../arduino/WORK_REPORT.md)은 유지한다. 원본 feature/yolo와 다른 feature는 변경하지 않으며 실제 main 반영은 공유 PR을 기준으로 확인한다.
+
+## GitHub에서 본인 Arduino 작업을 이어갈 때 — 2026-10-20 17:43 KST
+
+[공유 PR #4](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/4)에서 실제 병합 상태와 최종 main 커밋을 확인한 뒤 [이성민 Arduino 작업 보고](../arduino/WORK_REPORT.md) → [PROJECT_STATUS](../PROJECT_STATUS.md)를 읽는다. 본인19파일은 feature/arduino에 커밋·푸시했으며 이 문서는 해당 PR에 포함된다. main_sorting_test v1.4의 정상2경로 사용자 확인, 670/900/2500ms·PWM128·FILTER5ms·S1/S2 각도와96그룹 검증을 인계한다. 실제 AI/MFC/보조/DB 전체 통합은 별도다. 아래 과거 로컬전용/미푸시/미검증 문구를 현재 정상2경로 확인 상태로 되돌려 읽지 않는다. 다른 담당 feature는 이번 공유에서 변경하지 않는다.
+
+## 이성민 작업을 이어받을 때 — 2026-10-20 17:33 KST
+
+현재 성공본은 main_sorting_test v1.4다. [Arduino 작업 보고](../arduino/WORK_REPORT.md)에서 정상2종 재현·핀/시간·검사 요청 접점·남은 통합 작업을 먼저 확인한다. Arduino README와 벤치 README도 최신 결과 중심으로 정리했다. .ino는 현장 성공 보고 후 변경하지 않았으며 기존96그룹/Mega 검증본과 일치한다. 이번 정리는 로컬 준비이고 아직 커밋·푸시·PR·main 병합을 하지 않았다.
+
+## 최신 실물 결과 — 2026-10-20 17:20 KST
+
+사용자가 메인 정상품 두 경로(카메라 TOP→S1, MCP TOP→SIDE→추가2500ms→S2)의 START/정상 판정 입력 벤치 시험이 모두 잘 동작했다고 확인했다. 상세는 PROJECT_STATUS.md와 HARDWARE_TEST_LOG.md의 최신 절을 읽는다. 이전 수동 교정 이력과 구분하며 두 정상품을 다시 시험 전 상태로 되돌리지 않는다. 실제 AI/MFC/불량·HOLD 보조/DB 전체 통합과 반복 성능은 별도다. 이번 기록은 로컬 문서에만 반영했고 커밋·푸시는 하지 않았다.
+
+## 로컬 최신 보완 — 2026-10-20 17:11 KST
+
+main_sorting_test v1.4에 센서 감지/CLEAR 필터 통일과 START 조건별 진단을 반영했다. 현재 FILTER5ms·빈 상태100ms이며 과거 FILTER1ms 실물 이력은 보존한다. Mega 컴파일·호스트96그룹만 완료했고 업로드/실물 반복·Git 커밋/푸시는 미수행이다. 집에서 GitHub를 볼 때 이 로컬 수정이 이미 반영됐다고 가정하지 않는다. 상세는 PROJECT_STATUS와 메인 시험 README를 확인한다.
+
+## 로컬 코드 갱신 v1.3 — 2026-10-20 16:50 KST
+
+메인 시험의 초기값을 코드 상단 USER SETTINGS로 옮겼다. HOME1/HOME2 → 준비 확인 → START로 BENCH 정상 시험을 수행하며 SET/SESSION 재입력을 생략한다. [STATUS](../PROJECT_STATUS.md)와 팀 main_sorting_test 사용법을 확인한다. Mega/호스트86그룹만 검증했고 새 펌웨어 실물/원격 반영은 하지 않았다. 앞선 교정값/수거 확인은 유지한다.
+
+## 로컬 최신 현장값 — 2026-10-20 16:33 KST
+
+메인 정상2경로의 상자 수거를 사용자 확인했다. TOP670/SIDE900/추가2500ms, S1 180→0·S2 0→180, V1/V2=220, PWM128·FILTER1ms다. [현재 STATUS](../PROJECT_STATUS.md)·[교정값](HARDWARE_LAYOUT.md)·[실물 기록](HARDWARE_TEST_LOG.md)을 먼저 읽는다. 이번 새 기록은 **로컬 저장만 했고 아직 GitHub에 푸시하지 않았다.** 아래 고정 커밋/이전 미측정 문구는 해당 시점 기록이다.
+
 - 작성 기준: 2026-10-19 23:52 KST. 아래 커밋은 **검토한 자료의 고정 시점**이며 이후 브랜치 HEAD와 다를 수 있다.
 - 집에서 "최신 GitHub 진행 내용 확인해봐", "집에서 이어서 하자"라고 요청하면 **이 문서를 먼저 읽고 PROJECT_STATUS.md로 현재 상태를 대조한다.** 이후 범위는 PROJECT_PLAN, 결정은 DECISIONS, 상세 배경은 PROJECT_CONTEXT를 읽는다.
 - 공유 이력: [집 인계 PR #3](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/3). 실제 main 반영·최종 브랜치 수신 확인은 이 PR의 병합 상태와 마지막 원격 검증 기록에서 확인한다.

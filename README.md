@@ -16,6 +16,16 @@
 팀원은 담당 feature에서 commit/push·작업 보고까지, 팀장 이성민은 검토·수정 요청·PR/merge commit 병합을 담당한다. 이번 순차 병합은 사용자의 명시 위임으로 진행한다. 원본 feature와 현장 성공본은 보존하며 강제 푸시·장비 실행은 하지 않는다.
 <!-- CURRENT_INTEGRATION_END -->
 
+## 김승환 Flask·DB 진행 — 2026-10-21
+
+feature/flask에 심플한 모니터링 UI·메뉴와 날짜별 가상 CSV를 준비했다.
+Pi에는 `inspection_api`와 요청한 7개 테이블 권한을 준비했고, 실제 점검에서 기존9테이블·105컬럼·데이터·권한의 이상 후보가 없었다.
+[오늘 변경·검증/남은 일](server/flask_app/docs/WORK_SUMMARY_2026-10-21.md) ·
+[Flask 실행·미리보기/실제 화면 구분](server/flask_app/README.md) ·
+[DB 계정·실제 점검 결과](server/database/README.md).
+10/20의 **Pi Flask → PC API → Pi DB 회차1 조회 성공**과 구분한다.
+최신 UI의 Pi 반영·실제 이력 CSV·새 계정으로 실제 검사 저장/이미지 공동 시험은 남아 있으며 최종 Pi 통합 배포는 최종 점검 무렵 진행한다.
+
 <details>
 <summary>이전 시점의 안내·공유 이력 원문</summary>
 
@@ -37,15 +47,13 @@
 
 현재는 **최신 센서 스탑 타이밍 시험과 사용자 확인 결과를 기준으로 장비 검증·TOP YOLO 공동 작업을 진행하고, 팀원 제출물의 통합 차이를 검토하는 단계**다. 구체적인 타이밍 설정·측정값은 별도 기록한다. 예전D24 단일 센서 로그는 대체된 임시본이며 업로드 대기가 아니다. 정식 AUTO·MFC·AI·Flask/DB 통합이 완료된 상태가 아니다. 이 저장소는 기존 개인 프로젝트에서 필요한 자료를 선별한 새 팀 저장소이며 기존 개인 저장소의 원본·Git 이력은 변경하지 않았다.
 
-## 김승환 Flask·DB 진행 — 2026-10-21
+## 김승환 Flask·DB 진행 — 2026-10-20
 
-feature/flask에 심플한 모니터링 UI·메뉴와 날짜별 가상 CSV를 준비했다.
-Pi에는 `inspection_api`와 요청한 7개 테이블 권한을 준비했고, 실제 점검에서 기존9테이블·105컬럼·데이터·권한의 이상 후보가 없었다.
-[오늘 변경·검증/남은 일](server/flask_app/docs/WORK_SUMMARY_2026-10-21.md) ·
-[Flask 실행·미리보기/실제 화면 구분](server/flask_app/README.md) ·
-[DB 계정·실제 점검 결과](server/database/README.md).
-10/20의 **Pi Flask → PC API → Pi DB 회차1 조회 성공**과 구분한다.
-최신 UI의 Pi 반영·실제 이력 CSV·새 계정으로 실제 검사 저장/이미지 공동 시험은 남아 있으며 최종 Pi 통합 배포는 최종 점검 무렵 진행한다.
+feature/flask에서 **Pi Flask → 우지훈 PC API → Pi MySQL**의 가상 회차 1 조회·웹 표시를 확인했다.
+Flask와 MySQL은 Pi에서 실행하고 API의 Pi 이전은 다음 단계다.
+[Flask 실행·현재 기능](server/flask_app/README.md) · [DB 9테이블·시험 자료](server/database/README.md) ·
+[오늘 작업·검증/남은 일](server/flask_app/docs/WORK_SUMMARY_2026-10-20.md).
+실제 검사 저장·전체 이력·통계·장비 통합 완료와 구분한다.
 
 ## 먼저 읽을 문서
 

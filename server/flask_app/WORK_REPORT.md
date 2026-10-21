@@ -11,7 +11,16 @@
 - 실제 이력·CSV·새 계정 저장/재전송·이미지·MFC/장비 공동 시험은 별도다. API 담당자의 fefa284 저장 구현 게시를 확인했지만 이번에 그 기능 브랜치를 병합/수정하거나 저장 시험을 대신 수행하지 않았다.
 - 실제 .env/백업·비밀번호·운영 DB·원본 로그·로컬 CSV·배포 ZIP·가상환경은 제외하고 계정 준비/점검 요약과 동일한 조회 전용 도구만 공유한다.
 
-아래 UI/CSV의 'Git 공유 미수행'은 당시 로컬 검토 이력이다. 이번 공유 전 최종 검증 결과는 후속 절에 기록한다.
+아래 UI/CSV의 'Git 공유 미수행'은 당시 로컬 검토 이력이다.
+
+### 공유 전 최종 검증 — 2026-10-21 14:39 KST
+
+- 원격 `feature/flask`·`main`의 `5095e91`을 정상 merge로 수신했다. 충돌한 STATUS/DECISIONS는 팀 통합 기록과 오늘 Flask/DB 기록을 모두 보존했다. PR 생성·main/타 feature push는 수행하지 않는다.
+- 병합 후 기본 웹 시험: **65 passed, 30.79초**. 로컬 HTTP 시험 서버만 사용했으며 SQLite/MySQL 접속·실제 저장 시험은 없다.
+- `node --check` 통과. 변경 25파일의 로컬 Markdown 링크 170개·충돌 표시·비밀값 패턴·개인 PC 경로·제외 산출물 점검을 통과했다.
+- 실제 Pi에서 실행한 점검 도구와 공유 `run.sh`·`check.sql`의 바이트가 동일하다. 스크립트/SQL은 Windows clone에서도 LF를 유지하도록 해당 폴더의 .gitattributes를 추가했다.
+- 기존 schema.sql과 API·vision·MFC·Arduino·sorting 소스는 수신한 origin/main과 동일하다. 공통 README/STATUS/DECISIONS는 본인 담당 현황만 보완했다.
+- 실제 .env/계정 파일·운영 DB·원본 로그·로컬 CSV/스크린샷·배포 ZIP은 커밋에 포함하지 않았다. 이 공유 검증에서 Pi DB 명령·새 배포·저장 API 시험은 실행하지 않았다.
 
 ## 2026-10-21 CSV 후속
 

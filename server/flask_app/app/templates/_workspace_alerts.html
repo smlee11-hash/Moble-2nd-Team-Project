@@ -1,0 +1,25 @@
+<div class="workspace-content" data-workspace="alerts">
+  <form class="panel history-filters workspace-filters"><fieldset disabled><legend class="sr-only">알림 조회 조건 · 연동 대기</legend>
+    <div class="filter-field"><label for="alerts-from">시작일 · 한국 시간</label><input id="alerts-from" type="date"></div>
+    <div class="filter-field"><label for="alerts-to">종료일 · 한국 시간</label><input id="alerts-to" type="date"></div>
+    <div class="filter-field"><label for="alerts-status">처리 상태</label><select id="alerts-status"><option>전체 상태</option><option>발생 · OPEN</option><option>확인 · ACKNOWLEDGED</option><option>해제 · RESOLVED</option></select></div>
+    <div class="filter-actions"><button class="button button-dark" type="button">알림 조회</button></div>
+  </fieldset></form>
+  <div class="metrics workspace-metrics">{% for label in ['발생 중인 알림', '확인한 알림', '해제한 알림'] %}<article class="metric"><div class="metric-label">{{ label }}</div><div class="api-status">—</div><p class="api-hint">알림 데이터 미수신</p></article>{% endfor %}</div>
+  <section class="panel workspace-section"><div class="panel-heading"><div><h2>알림 목록</h2><p>집계 근거와 처리 상태를 함께 확인합니다.</p></div><span class="api-chip">연동 대기</span></div>
+    <div class="table-scroll"><table class="inspection-table"><caption class="sr-only">발생 알림과 처리 상태</caption><thead><tr><th>발생 시각</th><th>등급</th><th>제목</th><th>집계 근거</th><th>처리 상태</th><th>상세</th></tr></thead><tbody><tr><td colspan="6" class="history-empty">알림 데이터 연동 전입니다. 알림이 0건이라는 뜻은 아닙니다.</td></tr></tbody></table></div>
+  </section>
+  <div class="workspace-grid">
+    <section class="panel workspace-section"><div class="panel-heading"><div><h2>선택한 알림</h2><p>목록이 연결된 후 알림을 선택할 수 있습니다.</p></div></div><dl class="workspace-facts">{% for label in ['알림 번호', '점검 안내', '유효 제품 / 불량 제품', '불량률 / 임계값', '집계 구간', '최근 처리 시각'] %}<div><dt>{{ label }}</dt><dd>—</dd></div>{% endfor %}</dl></section>
+    <section class="panel workspace-section"><div class="panel-heading"><div><h2>확인·조치 기록</h2><p>입력·전송 기능은 연동 후 사용할 수 있습니다.</p></div></div>
+      <form class="workspace-form"><fieldset disabled><legend class="sr-only">알림 조치 · 연동 대기</legend>
+        <div class="filter-field"><label for="alert-action">조치 종류</label><select id="alert-action"><option value="">알림 선택 필요</option><option value="ACKNOWLEDGE">읽음 확인</option><option value="NOTE">점검 메모</option><option value="RESOLVE">해제</option></select></div>
+        <div class="filter-field"><label for="alert-actor">조치자</label><input id="alert-actor" maxlength="64" placeholder="조치자 확인 방식 협의 필요"></div>
+        <div class="filter-field"><label for="alert-note">조치 내용</label><textarea id="alert-note" rows="3" maxlength="1000" placeholder="점검·조치 내용을 기록합니다."></textarea></div>
+        <button class="button button-dark" type="button">조치 기록</button>
+      </fieldset></form>
+    </section>
+  </div>
+  <section class="panel workspace-section"><div class="panel-heading"><div><h2>조치 이력</h2><p>알림 확인과 문제 해결을 구분해서 보존합니다.</p></div></div><div class="table-scroll"><table class="inspection-table"><caption class="sr-only">선택한 알림의 조치 이력</caption><thead><tr><th>처리 시각</th><th>조치 종류</th><th>조치자</th><th>내용</th></tr></thead><tbody><tr><td colspan="4" class="history-empty">알림 선택·조치 이력 연결 대기</td></tr></tbody></table></div></section>
+  <p class="api-hint workspace-footnote">읽음 확인은 불량률 초기화·검사 이력 삭제·장비 재시작이 아닙니다. 현재 이 화면에서 조치 요청을 전송하지 않습니다.</p>
+</div>

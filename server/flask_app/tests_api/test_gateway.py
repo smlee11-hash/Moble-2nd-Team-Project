@@ -111,7 +111,8 @@ def test_pages_do_not_query_database_or_api(client, server, path):
     assert "가상 데이터 불러오기" not in response.text
     assert not server.requests
     if path not in ("/", "/inspections"):
-        assert "연동 준비 중" in response.text
+        assert "지원 범위와 연동 대기 기능" in response.text
+        assert "가상 데이터로 대신 표시하지 않습니다." in response.text
 
 
 def test_actual_read_contract_and_pin_details(client, server):
@@ -211,7 +212,7 @@ def test_missing_record_is_404_without_demo_fallback(client, server, code):
 
 @pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
 def test_writes_are_not_forwarded(client, server, method):
-    for path in ("/api/passages", "/api/dashboard/demo", "/api/dashboard/monitoring/scenario", "/api/dashboard/alerts/1/actions"):
+    for path in ("/api/passages", "/api/dashboard/demo", "/api/dashboard/monitoring/scenario", "/api/dashboard/alerts/1/actions", "/api/dashboard/work-orders/current", "/api/dashboard/work-orders/12"):
         response = getattr(client, method)(path, json={})
         assert response.status_code == 405 and response.headers["Allow"] == "GET"
     assert not server.requests
@@ -229,7 +230,7 @@ def test_bad_ids_do_not_call_upstream(client, server, pid):
     assert not server.requests
 
 
-@pytest.mark.parametrize("change", ["demo", "wrong_id", "wrong_component", "missing_role", "unknown_state", "unsafe_image", "wrong_image_id", "bad_defect", "bad_pin"])
+@pytest.mark.parametrize("change", ["demo", "wrong_id", "wrong_component", "missing_role", "unknown_state", "unsafe_image", "wrong_image_id", "bad_defect", "bad_pin", "bad_criteria_version"])
 def test_bad_or_mixed_contract_is_rejected(client, server, change):
     display, raw = view(), passage()
     if change == "demo": display["data_source"] = "DEMO"
@@ -241,6 +242,7 @@ def test_bad_or_mixed_contract_is_rejected(client, server, change):
     if change == "wrong_image_id": display["cameras"][0]["image_url"] = "/api/v1/mfc/images/2"
     if change == "bad_defect": raw["results"][1]["defects"][0]["defect_id"] = 0
     if change == "bad_pin": display["cameras"][1]["missing_pin_numbers"] = [True]
+    if change == "bad_criteria_version": raw["results"][0]["criteria_version"] = 42
     server.put("/api/v1/mfc/inspections/1", display)
     server.put("/api/v1/passages/1", raw)
     assert client.get("/api/dashboard/passages/1").status_code == 502
@@ -424,3 +426,73 @@ def test_csv_uses_kst_midnight_boundaries_and_safe_excel_cells():
     source[0]["source"] = "DATABASE"
     with pytest.raises(ValueError):
         preview_day_csv(source, date(2026, 10, 20))
+
+
+def work_order():
+    """Test-only HTTP contract, never loaded by an operational page."""
+    return {"work_order_id": 12, "name": "HTTP contract test", "recipe_version": None,
+            "status": "RUNNING", "started_at": "2026-10-21T01:00:00+00:00", "ended_at": None,
+            "created_at": "2026-10-21T01:00:00+00:00"}
+
+
+@pytest.mark.parametrize('suffix', ['current', '12'])
+def test_work_order_reads_use_published_endpoint(client, server, suffix):
+    value = work_order()
+    value['private_extra'] = 'do-not-forward'
+    server.put('/api/v1/work-orders/' + suffix, value)
+    response = client.get('/api/dashboard/work-orders/' + suffix)
+    assert response.status_code == 200
+    assert response.json['data'] == {'work_order': work_order(), 'scope': 'WORK_ORDER_READ', 'device_state_available': False}
+    assert server.requests == [('GET', '/api/v1/work-orders/' + suffix)]
+    assert 'do-not-forward' not in response.text
+
+
+@pytest.mark.parametrize('code,status', [('NO_RUNNING_WORK_ORDER',404), ('WORK_ORDER_NOT_FOUND',404), ('MULTIPLE_RUNNING_WORK_ORDERS',409)])
+def test_work_order_empty_or_conflict_is_not_demo(client, server, code, status):
+    server.put('/api/v1/work-orders/current', {'code': code, 'message': 'secret'}, status)
+    response = client.get('/api/dashboard/work-orders/current')
+    assert response.status_code == status and response.json['error']['code'] == code
+    assert 'secret' not in response.text and 'work_order' not in response.json
+    assert len(server.requests) == 1
+
+
+def test_old_api_without_work_orders_is_explicitly_pending(client, server):
+    server.put('/api/v1/work-orders/current', b'', 404, mime='text/plain')
+    response = client.get('/api/dashboard/work-orders/current')
+    assert response.status_code == 501 and response.json['error']['code'] == 'WORK_ORDER_API_PENDING'
+
+
+@pytest.mark.parametrize('field,value', [('work_order_id',13), ('work_order_id',True), ('status','NORMAL'),
+    ('name',None), ('recipe_version',42), ('created_at','not-time'), ('started_at','2026-10-21T01:00:00'),
+    ('ended_at','2026-10-20T01:00:00Z')])
+def test_mismatched_work_order_contract_is_rejected(client, server, field, value):
+    record = work_order(); record[field] = value
+    server.put('/api/v1/work-orders/12', record)
+    assert client.get('/api/dashboard/work-orders/12').status_code == 502
+
+
+def test_current_work_order_must_be_running_and_invalid_id_is_not_forwarded(client, server):
+    value = work_order(); value['status'] = 'COMPLETED'
+    server.put('/api/v1/work-orders/current', value)
+    assert client.get('/api/dashboard/work-orders/current').status_code == 502
+    server.requests.clear()
+    for value in [0,2147483648]:
+        assert client.get(f'/api/dashboard/work-orders/{value}').status_code == 400
+    assert not server.requests
+
+
+@pytest.mark.parametrize('page,control', [('operations','work-order-form'),('analytics','workspace-defects'),
+    ('criteria','workspace-versions'),('equipment','service-diagnostics'),('alerts','alert-note')])
+def test_workspaces_have_distinct_controls_and_no_fixture_data(client, server, page, control):
+    from html.parser import HTMLParser
+    class Ids(HTMLParser):
+        def __init__(self):
+            super().__init__(); self.ids=[]
+        def handle_starttag(self, tag, attrs):
+            value=dict(attrs).get('id')
+            if value: self.ids.append(value)
+    response = client.get('/'+page)
+    ids=Ids(); ids.feed(response.text)
+    assert control in ids.ids and len(ids.ids)==len(set(ids.ids))
+    assert 'UI_PREVIEW' not in response.text and '9002' not in response.text
+    assert not server.requests

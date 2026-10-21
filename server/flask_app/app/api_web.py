@@ -2,18 +2,18 @@
 from flask import Blueprint, Response, abort, current_app, jsonify, redirect, render_template, request, url_for
 from werkzeug.exceptions import MethodNotAllowed
 
-from .api_client import bad_contract, identifier, validate_bundle
+from .api_client import bad_contract, identifier, validate_bundle, validate_work_order
 from .validation import ApiError
 
 web = Blueprint("api_web", __name__)
 PAGES = {"overview": "검사 현황", "operations": "공정 모니터링", "inspections": "검사 이력",
          "analytics": "불량 분석", "alerts": "알림·조치", "equipment": "설비 이벤트", "criteria": "검사 기준"}
 PENDING = {
-    "operations": "공정·온습도·모터·센서 상태를 제공하는 API가 준비되면 연결합니다.",
-    "analytics": "전체 회차·불량 통계 API가 준비되면 연결합니다. 단일 회차를 전체 통계로 집계하지 않습니다.",
-    "alerts": "알림 조회·조치 저장 API가 준비되면 연결합니다.",
-    "equipment": "설비 이벤트 목록 API가 준비되면 연결합니다.",
-    "criteria": "검사 기준·규칙 조회 API가 준비되면 연결합니다.",
+    "operations": "현재 작업·작업 번호 조회를 제공합니다. 공정 단계·센서·구동부 상태는 연동 전이며 작업 상태로 장비 동작을 추정하지 않습니다.",
+    "analytics": "실제 DB의 지정 회차 불량 분석을 제공합니다. 기간 전체 집계는 연동 전이며 회차 분석과 전체 통계를 구분합니다.",
+    "alerts": "알림과 확인·조치 이력을 확인하는 화면입니다. 데이터 조회와 조치 전송은 연동 전입니다.",
+    "equipment": "설비에서 발생한 이벤트를 확인하는 화면입니다. 이벤트 데이터 연동 전입니다.",
+    "criteria": "지정 회차의 검사 항목·적용 기준 버전을 조회합니다. 알림 규칙 조회·설정 저장은 연동 전입니다.",
 }
 
 
@@ -155,6 +155,21 @@ def passage(passage_id):
 def image(result_id):
     content, mime = client().get_image(result_id)
     return Response(content, content_type=mime)
+
+
+@web.get("/api/dashboard/work-orders/current")
+def current_work_order():
+    result = validate_work_order(client().get_json("/api/v1/work-orders/current"))
+    if result["status"] != "RUNNING":
+        bad_contract()
+    return jsonify(data={"work_order": result, "scope": "WORK_ORDER_READ", "device_state_available": False})
+
+
+@web.get("/api/dashboard/work-orders/<int:work_order_id>")
+def work_order(work_order_id):
+    identifier(work_order_id)
+    result = validate_work_order(client().get_json(f"/api/v1/work-orders/{work_order_id}"), expected_id=work_order_id)
+    return jsonify(data={"work_order": result, "scope": "WORK_ORDER_READ", "device_state_available": False})
 
 
 @web.route("/api/<path:unused>", methods=["POST", "PUT", "PATCH", "DELETE"])

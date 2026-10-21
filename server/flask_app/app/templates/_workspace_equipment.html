@@ -1,0 +1,20 @@
+<div class="workspace-content" data-workspace="equipment">
+  <section class="panel workspace-section"><div class="panel-heading"><div><h2>서비스 연결 진단</h2><p>기존 상태 확인 API의 실제 응답입니다. 설비 이벤트·모터·센서 상태를 뜻하지 않습니다.</p></div><button class="button button-white" type="button" id="diagnostic-refresh">연결 재확인</button></div>
+    <dl class="workspace-facts" id="service-diagnostics"><div><dt>진단 결과</dt><dd>확인 중</dd></div></dl>
+  </section>
+  <form class="panel history-filters workspace-filters"><fieldset disabled><legend class="sr-only">설비 이벤트 조회 조건 · 연동 대기</legend>
+    <div class="filter-field"><label for="equipment-from">시작일 · 한국 시간</label><input id="equipment-from" type="date"></div>
+    <div class="filter-field"><label for="equipment-to">종료일 · 한국 시간</label><input id="equipment-to" type="date"></div>
+    <div class="filter-field"><label for="equipment-device">장치</label><select id="equipment-device"><option>장치 목록 미수신</option></select></div>
+    <div class="filter-field"><label for="equipment-level">등급</label><select id="equipment-level"><option>전체 등급</option><option>INFO</option><option>WARNING</option><option>ERROR</option></select></div>
+    <div class="filter-actions"><button class="button button-dark" type="button">이벤트 조회</button></div>
+  </fieldset></form>
+  <section class="panel workspace-section"><div class="panel-heading"><div><h2>설비 이벤트 목록</h2><p>장비·통신·공정 이벤트입니다. 제품 품질 불량과 구분합니다.</p></div><span class="api-chip">수신 건수 미확인</span></div>
+    <div class="table-scroll"><table class="inspection-table"><caption class="sr-only">장치별 발생 이벤트</caption><thead><tr><th>발생 시각</th><th>장치</th><th>이벤트 종류</th><th>등급</th><th>공정 단계</th><th>메시지</th></tr></thead><tbody><tr><td colspan="6" class="history-empty">설비 이벤트 연동 전입니다. 오류가 없다는 뜻은 아닙니다.</td></tr></tbody></table></div>
+  </section>
+  <section class="panel workspace-section"><div class="panel-heading"><div><h2>선택한 이벤트 상세</h2><p>이벤트 발생 당시의 값이며 현재 장치 상태와 다를 수 있습니다.</p></div></div>
+    <dl class="workspace-facts">{% for label in ['이벤트 번호', '오류 코드', '기록 출처', '센서 상태', '모터 상태', '서보 상태'] %}<div><dt>{{ label }}</dt><dd>—</dd></div>{% endfor %}</dl>
+  </section>
+  <div class="workspace-pagination"><span>이벤트 목록 연결 대기</span><button type="button" class="button button-white" disabled>이전</button><button type="button" class="button button-white" disabled>다음</button></div>
+  <p class="api-hint workspace-footnote">이벤트를 읽는 것으로 장비 오류가 해제되지는 않습니다. 장비 제어·복구는 MFC와 MCU의 상태 확인 절차를 따릅니다.</p>
+</div>

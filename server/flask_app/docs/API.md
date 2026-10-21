@@ -1,5 +1,13 @@
 # Flask 웹의 조회 API
 
+## 2026-10-21 작업 조회 후속
+
+Flask `GET /api/dashboard/work-orders/current`와 `GET /api/dashboard/work-orders/{id}`는 fefa284의 같은 접미 경로 `/api/v1/work-orders/...`만 호출한다. 응답은 `{data:{work_order:<검증된 7개 DTO 필드>,scope:"WORK_ORDER_READ",device_state_available:false}}`다. 현재 작업 없음404, 작업 중복409, 구버전의 코드 없는 일반404는 기능 대기501, 잘못된 DTO는502다. POST/PUT/PATCH/DELETE는 여전히405다.
+
+분석/기준 탭은 기존 `/api/dashboard/passages/...`를 사용한다. 서비스 진단은 기존 connection 응답을 사용한다. 기간 집계·알림·이벤트·규칙 설정용 API를 새로 확정하지 않았다. [탭별 기능과 실제 연결 확인](WORKSPACE_FUNCTIONS_2026-10-21.md).
+
+아래는 기존 회차 연결 계약이다.
+
 2026-10-20. Flask는 MySQL에 직접 접속하지 않는 HTTP GET 클라이언트다. 기존 Flask 저장/통계 API는 기본 앱에서 제공하지 않는다.
 
 검토 기준: feature/opencv 커밋 `a86aff1693563e3e6d9ff78ba2704a733d03a02e`의 Controllers·PassageResponse·MfcInspectionResponse·Program.cs. ASP.NET Core는 snake_case, 최상위 DTO 객체를 반환하며 Flask는 브라우저 응답에 `{ "data": ... }`를 사용한다. 실패는 `{ "error": { "code": ..., "message": ... } }`다.

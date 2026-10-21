@@ -3,6 +3,7 @@ import json
 import math
 import re
 import socket
+from datetime import datetime
 from http.client import HTTPException as TransportError
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -26,6 +27,10 @@ class ApiClient:
         "DATABASE_UNAVAILABLE": "API 서버의 DB 연결·권한·테이블 상태를 확인해 주세요.",
         "INVALID_PASSAGE_ID": "회차 번호는 양의 정수여야 합니다.",
         "INVALID_RESULT_ID": "검사 결과 번호는 양의 정수여야 합니다.",
+        "INVALID_WORK_ORDER_ID": "작업 번호는 양의 정수여야 합니다.",
+        "NO_RUNNING_WORK_ORDER": "진행 중인 작업 기록이 없습니다. 장비의 정지 여부를 뜻하지는 않습니다.",
+        "WORK_ORDER_NOT_FOUND": "해당 작업 번호가 없습니다.",
+        "MULTIPLE_RUNNING_WORK_ORDERS": "진행 중 작업이 여러 개입니다. 작업을 임의 선택하지 말고 담당자에게 확인해 주세요.",
     }
 
     def __init__(self, base_url, timeout=5, web_port=5001):
@@ -67,8 +72,10 @@ class ApiClient:
                 code = None
             finally:
                 error.close()
-            if error.code in (400, 404) and code in self.ERROR_MESSAGES:
+            if error.code in (400, 404, 409) and code in self.ERROR_MESSAGES:
                 raise ApiError(self.ERROR_MESSAGES[code], error.code, code) from None
+            if error.code == 404 and code is None and path.startswith("/api/v1/work-orders/"):
+                raise ApiError("접속한 API 버전에 작업 조회 기능이 없습니다. 작업 관리 API가 포함된 버전인지 확인해 주세요.", 501, "WORK_ORDER_API_PENDING") from None
             if error.code in (401, 403):
                 raise ApiError("API 서버의 접근 권한을 확인해 주세요.", error.code, "API_ACCESS_DENIED") from None
             if error.code == 503:
@@ -111,7 +118,39 @@ def identifier(value):
 
 
 def bad_contract():
-    raise ApiError("API의 검사 결과 형식이 현재 웹 계약과 다릅니다.", 502, "API_BAD_RESPONSE")
+    raise ApiError("API 응답 형식이 현재 웹 계약과 다릅니다.", 502, "API_BAD_RESPONSE")
+
+
+def validate_work_order(value, expected_id=None):
+    """The published C# WorkOrderResponse; never infers a physical device state."""
+    try:
+        wid = identifier(value["work_order_id"])
+        if expected_id is not None and wid != expected_id:
+            bad_contract()
+        if value["status"] not in ("RUNNING", "COMPLETED", "CANCELLED"):
+            bad_contract()
+        if not isinstance(value["name"], str) or not 1 <= len(value["name"]) <= 100:
+            bad_contract()
+        recipe = value["recipe_version"]
+        if recipe is not None and (not isinstance(recipe, str) or len(recipe) > 64):
+            bad_contract()
+        stamps = {}
+        for key in ("started_at", "ended_at", "created_at"):
+            stamp = value[key]
+            if key == "ended_at" and stamp is None:
+                stamps[key] = None
+                continue
+            if not isinstance(stamp, str):
+                bad_contract()
+            parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                bad_contract()
+            stamps[key] = parsed
+        if stamps["ended_at"] is not None and stamps["ended_at"] < stamps["started_at"]:
+            bad_contract()
+        return {key: value[key] for key in ("work_order_id", "name", "recipe_version", "status", "started_at", "ended_at", "created_at")}
+    except (KeyError, TypeError, ValueError, ApiError):
+        bad_contract()
 
 
 def validate_bundle(passage, view, expected_id=None):
@@ -142,6 +181,8 @@ def validate_bundle(passage, view, expected_id=None):
                 bad_contract()
             result_ids.add(rid)
             if not isinstance(result["inspection_item"], str) or not isinstance(result["defects"], list):
+                bad_contract()
+            if result.get("criteria_version") is not None and not isinstance(result["criteria_version"], str):
                 bad_contract()
             for defect in result["defects"]:
                 identifier(defect["defect_id"])

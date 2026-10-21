@@ -9,11 +9,57 @@
   const historyPage = document.body.dataset.history === 'true';
   let generation = 0, controller;
   let selected = document.body.dataset.detailId || new URL(location.href).searchParams.get("passage_id") || "";
+  const workspacePassage = Boolean($('workspace-lookup-form'));
+  let workspaceRequested = Boolean(selected);
+  let workOrderId = new URL(location.href).searchParams.get('work_order_id') || '';
   let previewRecords = [], filteredRecords = [], pageNumber = 1;
   let activeFilters = {};
   const time = value => { const date = new Date(value); return value && Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat("ko-KR", {timeZone:"Asia/Seoul",dateStyle:"short",timeStyle:"medium"}).format(date) : "시각 미제공"; };
   const text = (id, value) => {if ($(id)) $(id).textContent = value;};
   function node(tag, value, className) {const element = document.createElement(tag);if(value!=null)element.textContent=value;if(className)element.className=className;return element;}
+  const validId = value => /^[1-9][0-9]*$/.test(value) && Number(value)<=2147483647;
+  function facts(id, values) {
+    $(id)?.replaceChildren(...values.map(([label,value])=>{const item=node('div');item.append(node('dt',label),node('dd',value));return item;}));
+  }
+  function tableRows(id, values, columns, empty) {
+    const rows=values.map(values=>{const row=node('tr');for(const value of values)row.append(node('td',value));return row;});
+    if(!rows.length){const row=node('tr'),cell=node('td',empty,'history-empty');cell.colSpan=columns;row.append(cell);rows.push(row);}
+    $(id)?.replaceChildren(...rows);
+  }
+  function workspaceMessage(message, error=false) {
+    $('workspace-record').hidden=true;
+    for(const id of ['workspace-cameras','workspace-defects','workspace-versions'])$(id)?.replaceChildren();
+    const link=$('workspace-detail');link.removeAttribute('href');
+    text('workspace-title','—');text('workspace-meta','—');
+    text('workspace-message',message);$('workspace-message').hidden=false;$('workspace-message').className='scope-notice'+(error?' error':'');
+  }
+  async function loadWorkspacePassage(signal,current) {
+    workspaceMessage('검사 기록을 조회하고 있습니다.');
+    if(selected&&!validId(selected)){workspaceMessage('회차 번호는 1~2147483647의 정수로 입력하세요.',true);return;}
+    try {
+      const data=await api('/api/dashboard/passages/'+(selected||'latest'),signal);if(current!==generation)return;
+      const raw=data.passage,view=data.display;
+      text('workspace-title','회차 #'+raw.passage_id+' · '+(components[raw.component_type]||raw.component_type));
+      text('workspace-meta','작업 #'+raw.work_order_id+' · '+time(raw.created_at)+' · DB 판정: '+(labels[raw.final_judgment]||'미확정')+' · 표시 판정: '+(labels[view.final_judgment]||'미확정')+' · '+(labels[view.execution_status]||view.execution_status));
+      tableRows('workspace-cameras',[...view.cameras].sort((a,b)=>['TOP','LEFT','RIGHT'].indexOf(a.camera_role)-['TOP','LEFT','RIGHT'].indexOf(b.camera_role)).map(c=>[roles[c.camera_role],labels[c.status]||c.status,c.defect_codes.join(' · ')||'제공 코드 없음',c.missing_pin_numbers.join(', ')||'제공 번호 없음',c.reason||'—']),5,'카메라 결과 미제공');
+      const defectRows=raw.results.flatMap(r=>r.defects.map(d=>['#'+r.result_id+' / '+r.position,r.inspection_item,labels[r.judgment]||r.judgment,d.defect_type,(d.location||'위치 미제공')+(d.pin_number!=null?' / 핀 '+d.pin_number:'')]));
+      tableRows('workspace-defects',defectRows,5,'이 회차에 저장된 불량 상세가 없습니다. 검사 완료·정상 여부는 위 판정을 확인하세요.');
+      tableRows('workspace-versions',raw.results.map(r=>['#'+r.result_id+' / '+r.position,r.inspection_item,typeof r.criteria_version==='string'&&r.criteria_version?r.criteria_version:'버전 미제공',labels[r.judgment]||r.judgment,time(r.inspected_at)]),5,'저장된 검사 항목이 없습니다.');
+      $('workspace-detail').href='/inspections/'+raw.passage_id;
+      $('workspace-message').hidden=true;$('workspace-record').hidden=false;
+    }catch(error){if(error.name==='AbortError'||current!==generation)return;workspaceMessage(error.message,true);}
+  }
+  async function loadWorkOrder(signal,current) {
+    $('work-order-facts').hidden=true;$('work-order-facts').replaceChildren();
+    text('work-order-message','작업 기록을 조회하고 있습니다.');$('work-order-message').hidden=false;$('work-order-message').className='scope-notice';
+    if(workOrderId&&!validId(workOrderId)){text('work-order-message','작업 번호는 1~2147483647의 정수로 입력하세요.');return;}
+    try {
+      const data=await api('/api/dashboard/work-orders/'+(workOrderId||'current'),signal);if(current!==generation)return;
+      const w=data.work_order,status={RUNNING:'진행 중 · DB 작업 기록',COMPLETED:'완료 · DB 작업 기록',CANCELLED:'취소 · DB 작업 기록'};
+      facts('work-order-facts',[['작업 번호','#'+w.work_order_id],['작업명',w.name],['레시피 버전',w.recipe_version||'미제공'],['작업 상태',status[w.status]],['시작 시각',time(w.started_at)],['종료 시각',w.ended_at?time(w.ended_at):'종료 시각 미기록'],['생성 시각',time(w.created_at)],['장비 운전 상태','미수신 · 작업 상태로 추정하지 않음']]);
+      $('work-order-message').hidden=true;$('work-order-facts').hidden=false;
+    }catch(error){if(error.name==='AbortError'||current!==generation)return;text('work-order-message',error.message);$('work-order-message').className='scope-notice error';}
+  }
   async function api(path, signal) {
     const response = await fetch(path, {signal,cache:"no-store",headers:{Accept:"application/json"}});
     let body;
@@ -65,6 +111,7 @@
   }
   async function connection(signal, current) {
     for(const id of ['api','db']){text('connection-'+id,'확인 중');$('connection-'+id).className='api-status';}
+    facts('service-diagnostics',[['진단 결과','확인 중 · 이전 결과는 표시하지 않습니다.']]);
     try {
       const data=await api('/api/dashboard/connection',signal);if(current!==generation)return;
       for(const [key,id] of [['api','api'],['database','db']]){
@@ -72,7 +119,14 @@
         text('connection-'+id+'-note',state.ok?(key==='api'?'서버 실행 응답 확인':'읽기 연결 확인 · 저장 준비와 별개'):state.error.message);
       }
       text('api-state',data.api.ok?'API 서버 연결됨':'API 연결 확인 필요');$('api-dot').style.background=data.api.ok?'#398568':'#c56355';
-    } catch(error) {if(error.name==='AbortError'||current!==generation)return;for(const id of ['api','db']){text('connection-'+id,'확인 실패');text('connection-'+id+'-note',error.message);$('connection-'+id).className='api-status error';}text('api-state','연결 확인 실패');}
+      facts('service-diagnostics',[
+        ['API 실행 응답',data.api.ok?'확인됨':data.api.error.message],
+        ['MySQL 읽기 연결',data.database.ok?'확인됨':data.database.error.message],
+        ['스키마 검증',data.database.ok?(data.database.data.schema_verified===true?'API에서 확인됨':'API 검증 미확인'):'연결 실패로 확인 불가'],
+        ['검사 저장 준비',data.database.ok?(data.database.data.ready_for_inspections===true?'API 보고값: 준비됨 · 실제 저장 시험과 별개':'API 준비 미확인'):'연결 실패로 확인 불가'],
+        ['장비·센서 상태','미수신 · 서비스 연결로 정상 판정하지 않음'],['확인 시각',time(new Date().toISOString())]
+      ]);
+    } catch(error) {if(error.name==='AbortError'||current!==generation)return;for(const id of ['api','db']){text('connection-'+id,'확인 실패');text('connection-'+id+'-note',error.message);$('connection-'+id).className='api-status error';}text('api-state','연결 확인 실패');facts('service-diagnostics',[['진단 실패',error.message]]);}
   }
   async function refresh() {
     const current=++generation;controller?.abort();controller=new AbortController();const signal=controller.signal;
@@ -80,6 +134,8 @@
     if(preview&&historyPage)$('history-csv').disabled=true;
     if(preview&&!historyPage)clearRecord('가상 예시를 불러오고 있습니다.');
     const tasks=preview?[]:[connection(signal,current)];
+    if(!preview&&$('work-order-form'))tasks.push(loadWorkOrder(signal,current));
+    if(!preview&&workspacePassage&&workspaceRequested)tasks.push(loadWorkspacePassage(signal,current));
     if (preview) tasks.push((async()=>{try{
       const data=await api('/preview/data',signal);if(current!==generation)return;
       if(data.source!=='UI_PREVIEW'||data.persisted!==false||!Array.isArray(data.records))throw new Error('가상 예시 형식을 확인해 주세요.');
@@ -138,8 +194,14 @@
     text('history-count','검색 결과 '+filteredRecords.length+'건 / 가상 예시 '+previewRecords.length+'건 · 실제 생산 실적 아님');
   }
   function select(value) {
-    selected=value;const url=new URL(location.href);if(value)url.searchParams.set('passage_id',value);else url.searchParams.delete('passage_id');history.replaceState(null,'',url);refresh();
+    selected=value;workspaceRequested=true;const url=new URL(location.href);if(value)url.searchParams.set('passage_id',value);else url.searchParams.delete('passage_id');history.replaceState(null,'',url);refresh();
   }
+  $('workspace-lookup-form')?.addEventListener('submit',event=>{event.preventDefault();select($('workspace-passage-id').value.trim());});
+  $('workspace-latest')?.addEventListener('click',()=>{$('workspace-passage-id').value='';select('');});
+  function selectWorkOrder(value){workOrderId=value;const url=new URL(location.href);if(value)url.searchParams.set('work_order_id',value);else url.searchParams.delete('work_order_id');history.replaceState(null,'',url);refresh();}
+  $('work-order-form')?.addEventListener('submit',event=>{event.preventDefault();selectWorkOrder($('work-order-id').value.trim());});
+  $('work-order-current')?.addEventListener('click',()=>{$('work-order-id').value='';selectWorkOrder('');});
+  $('diagnostic-refresh')?.addEventListener('click',refresh);
   $('lookup-form')?.addEventListener('submit',event=>{event.preventDefault();select($('passage-id').value.trim());});
   $('latest-button')?.addEventListener('click',()=>{$('passage-id').value='';select('');});
   $('detail-lookup-form')?.addEventListener('submit',event=>{event.preventDefault();const value=$('detail-passage-id').value.trim();if(/^[1-9][0-9]*$/.test(value)&&Number(value)<=2147483647)location.assign('/inspections/'+value);});
@@ -198,6 +260,8 @@
   mobileLayout.addEventListener('change',()=>setMenu(false,false));
   setMenu(false,false);
   if($('passage-id'))$('passage-id').value=selected;
+  if($('workspace-passage-id'))$('workspace-passage-id').value=selected;
+  if($('work-order-id'))$('work-order-id').value=workOrderId;
   text('today-label',new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'long'}).format(new Date()));
   refresh();
 })();

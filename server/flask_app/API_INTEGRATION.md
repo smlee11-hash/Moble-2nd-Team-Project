@@ -2,6 +2,8 @@
 
 ## 2026-10-21 후속 상태
 
+후속 탭에서는 fefa284에 이미 있는 `GET /api/v1/work-orders/current`, `GET /api/v1/work-orders/{id}`를 연결했다. 불량 분석·기준 버전은 기존 회차 DTO를 재사용하고, 설비 탭 진단은 기존 health 응답만 사용한다. [탭별 지원·대기 범위](docs/WORKSPACE_FUNCTIONS_2026-10-21.md). 새 서버 경로·제어·직접 DB 접근을 추가하지 않는다. 아래 표의 집계/알림/현재 장비 설정 미제공과 구분한다. 이번 후속 기능의 Pi 반영은 아직이다.
+
 Flask UI·가상 CSV, API용 DB 계정 준비와 실제 Pi 점검은 [오늘 요약](docs/WORK_SUMMARY_2026-10-21.md)을 따른다.
 공유 전 원격 조회에서 API 담당자의 [fefa284 저장·작업 관리 구현](https://github.com/smlee11-hash/Moble-2nd-Team-Project/commit/fefa284) 게시를 확인했다.
 최신 저장 API가 없다고 판단하지 않으며, 아래 a86aff1·검증 전용 설명은 당시 Flask GET 연결의 기준 이력이다.

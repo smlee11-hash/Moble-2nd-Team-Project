@@ -19,9 +19,9 @@
     {% for key, symbol in [('overview','grid'),('inspections','list')] %}
     <a href="{{ '/preview/inspections' if preview and key == 'inspections' else '/' if key == 'overview' else '/' + key }}" class="nav-link {{ 'active' if page == key else '' }}" {% if page == key %}aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ pages[key] }}</span></a>
     {% endfor %}
-    <div class="nav-label">연동 준비</div>
+    <div class="nav-label">업무 조회</div>
     {% for key, symbol in [('operations','activity'),('analytics','chart'),('alerts','bell'),('equipment','box'),('criteria','sliders')] %}
-    <a href="/{{ key }}" class="nav-link {{ 'active' if page == key else '' }}" {% if page == key %}aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ pages[key] }}</span><small class="nav-state">준비 중</small></a>
+    <a href="/{{ key }}" class="nav-link {{ 'active' if page == key else '' }}" {% if page == key %}aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ pages[key] }}</span><small class="nav-state">{{ '연동 대기' if key == 'alerts' else '일부 지원' }}</small></a>
     {% endfor %}
   </nav>
   <div class="sidebar-bottom">
@@ -40,11 +40,12 @@
     <div class="metrics api-connection" aria-label="연결 상태">
       <article class="metric"><div class="metric-label">API 서버</div><div class="api-status" id="connection-api">확인 중</div><p class="api-hint" id="connection-api-note">서버 응답을 확인합니다.</p></article>
       <article class="metric"><div class="metric-label">DB 읽기 연결</div><div class="api-status" id="connection-db">확인 중</div><p class="api-hint" id="connection-db-note">API 서버를 통해 확인합니다.</p></article>
-      <article class="metric"><div class="metric-label">현재 지원 범위</div><div class="api-status">회차 조회</div><p class="api-hint">연결 성공은 검사 저장·실물 배출 완료를 뜻하지 않습니다.</p></article>
+      <article class="metric"><div class="metric-label">현재 지원 범위</div><div class="api-status">{{ '일부 조회' if pending and page != 'alerts' else '연동 대기' if page == 'alerts' else '회차 조회' }}</div><p class="api-hint">{{ '서버 연결 상태와 아래 업무 데이터의 수신 여부는 별개입니다.' if pending else '연결 성공은 검사 저장·실물 배출 완료를 뜻하지 않습니다.' }}</p></article>
     </div>
     {% endif %}
     {% if pending %}
-    <section class="panel api-pending"><span class="api-pending-icon">{{ icon('clock') }}</span><h2>연동 준비 중</h2><p>{{ pending }}</p><a class="button button-white" href="/inspections">검사 회차 조회하기</a></section>
+    <section class="scope-notice workspace-notice" role="note"><strong>지원 범위와 연동 대기 기능</strong><p>{{ pending }}</p><p>‘—’는 미수신이며 0건·정상·정지를 의미하지 않습니다. 필요한 API가 없는 기능은 비활성입니다. 가상 데이터로 대신 표시하지 않습니다.</p></section>
+    {% include '_workspace_' + page + '.html' %}
     {% elif history %}
     {% include '_history_panel.html' %}
     {% else %}

@@ -85,3 +85,18 @@ train.py는 최상위에서 학습을 실행하는 스크립트다. 함수형 �
 - [Ultralytics 학습 인자](https://docs.ultralytics.com/modes/train/)
 - [YOLO26n 모델](https://docs.ultralytics.com/models/yolo26/)
 - [모델 내보내기](https://docs.ultralytics.com/modes/export/)
+
+
+## 2026-10-21 C++ 메모리 검사·API 실행본
+
+사용자 제공 최신 소스 opencv_memory_api와 실행본 YOLO_메모리_API를 추가했습니다.
+촬영 프레임 → TOP YOLO → MCP 좌우 핀 검사 → 결과 취합 → API 전송이며 작업 번호는 제품 시작 시 고정합니다.
+실행본 전체를 C:\검사프로그램에 복사하고 START_AUTO.bat로 실행합니다.
+
+- automation_config.yml: 실제 COM/baud, 서버 작업 번호, API 주소·validate/store, configured를 확인합니다.
+- camera_config.ini: 실제 TOP/LEFT/RIGHT 장치 번호를 맞춥니다.
+- yolo_config.yml: 제공 모델은 models/best.onnx와 기존 클래스 설정을 유지합니다.
+- 검증 성공은 DB 저장이 아닙니다. Arduino 통신 합의·저장 API 활성화가 필요하고 MFC 작업 번호 자동 공유는 아직 없습니다.
+- 기존 운영본 갱신 시 설정 3개와 upload_outbox를 보존합니다.
+
+자세한 설정표·실행 순서·재전송·Visual Studio 방법은 [실행본 README](YOLO_메모리_API/README.md), 소스는 [opencv_memory_api](opencv_memory_api)를 확인하세요.

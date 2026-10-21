@@ -1,0 +1,92 @@
+--- original/inspect_images.cpp
++++ updated/inspect_images.cpp
+@@ -3,6 +3,7 @@
+ #include <Windows.h>
+ #include "side_inspection/app.h"
+ #include "camera_capture/top_capture.h"
++#include "automatic/auto_runner.h"
+ #include <opencv2/core/utils/logger.hpp>
+ #include <iostream>
+ #include <exception>
+@@ -16,6 +17,9 @@
+     utils::logging::setLogLevel(utils::logging::LOG_LEVEL_WARNING);
+     try {
+         cout << "검사 버전: " << INSPECTION_VERSION << '\n';
++        if (argc == 2 && string(argv[1]) == "--retry-uploads") return run_automatic(false, true);
++        if (argc == 2 && string(argv[1]) == "--auto") return run_automatic();
++        if (argc == 2 && string(argv[1]) == "--auto-demo") return run_automatic(true);
+         cout << CHIP_NAME << " 측면 핀 검사 / 좌우 각각 " << PINS_PER_SIDE << "핀 / 총 " << PINS_PER_SIDE * 2 << "핀\n";
+         if (argc == 2 && string(argv[1]) == "--top") return run_top_camera();
+         if (argc == 2 && string(argv[1]) == "--check-left") return check_side_images(false);
+--- original/CMakeLists.txt
++++ updated/CMakeLists.txt
+@@ -2,8 +2,14 @@
+ project(ic_side_inspection LANGUAGES CXX)
+ 
+ # 실습 폴더 대신 프로젝트 안에 복사한 OpenCV를 사용한다.
+-set(OpenCV_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/opencv")
+-find_package(OpenCV REQUIRED COMPONENTS core imgcodecs highgui imgproc videoio)
++if(NOT OpenCV_DIR)
++    set(OpenCV_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/opencv")
++endif()
++find_package(OpenCV REQUIRED COMPONENTS core imgcodecs highgui imgproc videoio dnn)
++set(AUTOMATIC_SOURCES
++    automatic/yolo_top_inspector.cpp automatic/payload.cpp automatic/inspection_controller.cpp
++    automatic/submission.cpp automatic/outbox.cpp automatic/upload_service.cpp
++    automatic/http_result_client.cpp automatic/serial_board.cpp automatic/camera_frames.cpp automatic/auto_runner.cpp)
+ 
+ # 검사 실행 파일을 만들고 C++17 표준을 사용한다.
+ add_executable(inspect_images
+@@ -16,6 +22,7 @@
+     camera_capture/top_capture.h
+     camera_capture/top_camera.cpp
+     camera_capture/top_delivery.cpp
++    ${AUTOMATIC_SOURCES}
+ )
+ # Visual Studio에서 폴더별로 소스를 찾아볼 수 있게 정리한다.
+ source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES
+@@ -32,7 +39,7 @@
+ # Visual Studio에서 실제 실행할 시작 프로젝트를 지정한다.
+ set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT inspect_images)
+ target_include_directories(inspect_images SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
+-target_link_libraries(inspect_images PRIVATE ${OpenCV_LIBS})
++target_link_libraries(inspect_images PRIVATE ${OpenCV_LIBS} winhttp ole32 bcrypt)
+ 
+ # 한글 소스 파일을 UTF-8로 읽고 컴파일 경고 수준을 설정한다.
+ if(MSVC)
+@@ -49,3 +56,35 @@
+         VERBATIM
+     )
+ endif()
++
++include(CTest)
++if(BUILD_TESTING)
++    get_target_property(test_sources inspect_images SOURCES)
++    list(REMOVE_ITEM test_sources inspect_images.cpp)
++    add_executable(memory_tests tests/memory_tests.cpp ${test_sources})
++    target_compile_features(memory_tests PRIVATE cxx_std_17)
++    target_include_directories(memory_tests SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
++    target_link_libraries(memory_tests PRIVATE ${OpenCV_LIBS} winhttp ole32 bcrypt)
++    if(MSVC)
++        target_compile_options(memory_tests PRIVATE /utf-8 /W4)
++    endif()
++    if(WIN32 AND TARGET opencv_world)
++        add_custom_command(TARGET memory_tests POST_BUILD COMMAND "${CMAKE_COMMAND}" -E copy_if_different
++            "$<TARGET_FILE:opencv_world>" "$<TARGET_FILE_DIR:memory_tests>" VERBATIM)
++    endif()
++    add_test(NAME memory_contract COMMAND memory_tests)
++endif()
++if(BUILD_TESTING)
++    add_executable(upload_tests tests/upload_tests.cpp ${test_sources})
++    target_compile_features(upload_tests PRIVATE cxx_std_17)
++    target_include_directories(upload_tests SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
++    target_link_libraries(upload_tests PRIVATE ${OpenCV_LIBS} winhttp ole32 bcrypt)
++    if(MSVC)
++        target_compile_options(upload_tests PRIVATE /utf-8 /W4)
++    endif()
++    if(WIN32 AND TARGET opencv_world)
++        add_custom_command(TARGET upload_tests POST_BUILD COMMAND "${CMAKE_COMMAND}" -E copy_if_different
++            "$<TARGET_FILE:opencv_world>" "$<TARGET_FILE_DIR:upload_tests>" VERBATIM)
++    endif()
++    add_test(NAME upload_contract COMMAND upload_tests)
++endif()

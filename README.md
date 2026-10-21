@@ -97,3 +97,18 @@ pc_bridge/ 담당자는 관련 담당자가 합의한 뒤 지정한다. docs/INT
 ## 집에서 확인할 팀원 작업
 
 TOP YOLO 원본은 feature/yolo, 새 Flask 웹/API·MySQL9테이블 초안은 feature/flask, C++ 측면/상부 수집·ASP.NET API 제출물은 feature/opencv에 있다. 이번 main은 코드 구조·학습 기록·담당 검증 보고·팀 규약 차이와 직접 소스 링크를 [HANDOFF](docs/HANDOFF.md)에 공유한다. 팀원 고유 기능의 main 병합 승인과 공통 문서 최신화는 구분한다. 미제출 작업은 담당자의 개인 진행이 없다고 단정하지 않는다.
+
+
+## 2026-10-21 C++ 메모리 검사·API 실행본
+
+사용자 제공 최신 소스 opencv_memory_api와 실행본 YOLO_메모리_API를 추가했습니다.
+촬영 프레임 → TOP YOLO → MCP 좌우 핀 검사 → 결과 취합 → API 전송이며 작업 번호는 제품 시작 시 고정합니다.
+실행본 전체를 C:\검사프로그램에 복사하고 START_AUTO.bat로 실행합니다.
+
+- automation_config.yml: 실제 COM/baud, 서버 작업 번호, API 주소·validate/store, configured를 확인합니다.
+- camera_config.ini: 실제 TOP/LEFT/RIGHT 장치 번호를 맞춥니다.
+- yolo_config.yml: 제공 모델은 models/best.onnx와 기존 클래스 설정을 유지합니다.
+- 검증 성공은 DB 저장이 아닙니다. Arduino 통신 합의·저장 API 활성화가 필요하고 MFC 작업 번호 자동 공유는 아직 없습니다.
+- 기존 운영본 갱신 시 설정 3개와 upload_outbox를 보존합니다.
+
+자세한 설정표·실행 순서·재전송·Visual Studio 방법은 [실행본 README](vision/top_yolo/YOLO_메모리_API/README.md), 소스는 [opencv_memory_api](vision/top_yolo/opencv_memory_api)를 확인하세요.

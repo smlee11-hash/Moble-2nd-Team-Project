@@ -1,0 +1,18 @@
+%YAML:1.0
+---
+# Arduino 프로토콜 확정 후 1. 재전송(--retry-uploads)은 이 값과 무관.
+configured: 0
+station_id: "station01"
+serial_port: ""
+baud: 115200
+settle_ms: 2500
+stop_timeout_ms: 10000
+# 실제 서버/DB의 작업 번호를 확인 후 입력. 임의로 1을 넣지 않는다.
+work_order_id: 0
+api_mode: "validate"
+api_url: "http://192.168.0.101:5000/api/v1/inspection-submissions/validate"
+# Pi 이전 시 192.168.0.204:5000. 실제 저장 주소는 서버 구현 후 mode=store와 함께 변경.
+api_timeout_ms: 30000
+outbox_dir: "upload_outbox"
+token_env: ""
+allow_http: 1

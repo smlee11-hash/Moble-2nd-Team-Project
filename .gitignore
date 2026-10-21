@@ -92,3 +92,13 @@ tmp/
 .setup-local/
 .DS_Store
 Thumbs.db
+
+
+# Explicit user-requested portable package, 2026-10-21 only.
+!/vision/top_yolo/YOLO_메모리_API/*.exe
+!/vision/top_yolo/YOLO_메모리_API/*.dll
+!/vision/top_yolo/YOLO_메모리_API/models/
+!/vision/top_yolo/YOLO_메모리_API/models/best.onnx
+!/vision/top_yolo/opencv_memory_api/models/
+!/vision/top_yolo/opencv_memory_api/models/best.onnx
+/vision/top_yolo/**/upload_outbox/

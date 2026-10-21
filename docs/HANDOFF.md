@@ -1,5 +1,11 @@
 # 집에서 이어서 작업할 때 먼저 읽을 문서
 
+## arduino_test 인계 우선 읽기 — 2026-10-21 15:59 KST
+
+[Arduino전용인계](../ARDUINO_TEST_HANDOFF.md) → [현재STATUS](../PROJECT_STATUS.md) → [실제시험결과](ARDUINO_TEST_RESULTS_20261021.md) → [전체시험표](INT02_HARDWARE_TEST_GUIDE.md) 순서다. 현재실물에는INT-02 v0.1이업로드됐고, S1배출중단·센서가드충돌문제는미해결이다. 기존메인단독성공과이번통합본수거완료를혼동하지않는다.
+
+이브랜치에한해Arduino시험코드·문서만선별게시한다. 원래MFC인계본b9f61ba/feature/mfc와구분하며해당소스변경을가져오지않았다. 사용자요청은새arduino_test 브랜치공유이고main/다른feature변경·자동실물구동은아니다. 아래옛읽기기준보다이절을우선한다.
+
 ## 조민경 보조 단독 시험·함수 연결 준비본를 이어볼 때 — 2026-10-20 21:22 KST
 
 ZIP원본4파일을별도보조시험폴더로공유한다. Mega/Uno·호스트15그룹근거이며 현재main성공본을대체하지않는다. 초기화/중복함수/실패반환을정리해최종한Mega펌웨어로합치는작업은후속이다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](../PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.

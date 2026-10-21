@@ -1,5 +1,13 @@
 # Moble-2nd-Team-Project
 
+## arduino_test — Arduino 통합 시험 인계
+
+갱신: 2026-10-21 15:59 KST. **통합 펌웨어는 실물 업로드/부팅/조회까지 확인했지만, 정상 배출은 미완료이며 서보 중도 정지 문제가 남아 있다.**
+
+먼저 [ARDUINO_TEST_HANDOFF.md](ARDUINO_TEST_HANDOFF.md)를 읽는다. [실제 결과/원문](docs/ARDUINO_TEST_RESULTS_20261021.md) → [전체 시험표](docs/INT02_HARDWARE_TEST_GUIDE.md) → [통합 코드 사용법](arduino/integration/main_aux_sorting/README.md) 순서다.
+
+이 브랜치는 main5095e91에서 Arduino 코드·시험·인계 문서만 선별했다. 메인·보조 원본과 보정값을 그대로 보존한다. MFC b9f61ba 변경은 이 브랜치에 포함하지 않았고, main/다른 feature를 수정하거나 PR/병합하지 않는다. 아래 공통 문서의 예전 미통합/미시험 설명은 각 작성 시점 이력이며 현재 Arduino 시험 상태는 위 인계 파일을 우선한다.
+
 <!-- CURRENT_INTEGRATION_START -->
 ## 현재 통합본과 다음 작업
 

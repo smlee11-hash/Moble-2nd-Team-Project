@@ -24,7 +24,9 @@ Pi에는 `inspection_api`와 요청한 7개 테이블 권한을 준비했고, �
 [Flask 실행·미리보기/실제 화면 구분](server/flask_app/README.md) ·
 [DB 계정·실제 점검 결과](server/database/README.md).
 10/20의 **Pi Flask → PC API → Pi DB 회차1 조회 성공**과 구분한다.
-최신 UI의 Pi 반영·실제 이력 CSV·새 계정으로 실제 검사 저장/이미지 공동 시험은 남아 있으며 최종 Pi 통합 배포는 최종 점검 무렵 진행한다.
+최신 UI는 Pi `~/flask_web_eac8b09`에 실제 적용했고 PC에서 HTML·정적 파일 일치·가상 경로404를 확인했다.
+[현재 Pi 배포 결과](server/flask_app/docs/PI_UI_DEPLOYMENT_2026-10-21.md). Pi 실행본에는 가상 데이터/미리보기 CSV 모듈을 배포하지 않았다.
+실제 이력 CSV는 날짜별 목록 API와 Flask 연결이 남아 있고, 새 계정으로 실제 검사 저장/이미지 공동 시험·API Pi 이전·최종 통합은 후속이다.
 
 <details>
 <summary>이전 시점의 안내·공유 이력 원문</summary>

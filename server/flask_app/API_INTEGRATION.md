@@ -6,6 +6,7 @@ Flask UI·가상 CSV, API용 DB 계정 준비와 실제 Pi 점검은 [오늘 요
 공유 전 원격 조회에서 API 담당자의 [fefa284 저장·작업 관리 구현](https://github.com/smlee11-hash/Moble-2nd-Team-Project/commit/fefa284) 게시를 확인했다.
 최신 저장 API가 없다고 판단하지 않으며, 아래 a86aff1·검증 전용 설명은 당시 Flask GET 연결의 기준 이력이다.
 새 계정으로 실제 Pi 저장·재전송·이미지·Flask 대조는 별도 시험한다. 실제 전체 이력·CSV는 아직 Flask에 연결하지 않았다.
+최신 UI의 Pi 적용은 [10/21 배포 결과](docs/PI_UI_DEPLOYMENT_2026-10-21.md)에서 확인했다. 실제 이력 CSV는 날짜별 목록 API를 API 담당자가 준비한 뒤 Flask의 실제 목록·내보내기에 연결한다. 이번 UI 배포는 해당 목록/저장 기능을 새로 구현한 작업이 아니다.
 
 2026-10-20. 사용자 요청은 Flask도 ASP.NET Core API만 사용하고 DB 접근은 ASP.NET Core가 담당하는 구성으로의 전환이다. 기존9테이블·Pi 조회계정·시험회차1은 유지한다.
 

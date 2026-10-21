@@ -31,6 +31,8 @@ public:
     JobRecipe job;
     COperatorManagement operations;
     CurrentInspectionState currentInspection;
+    // UI-thread ownership switch. The PC adapter and callback worker are exclusive.
+    bool pcInspectionOwner = false;
     ProductionSummary production;
     std::deque<CString> events;
     bool apiConnected = false;
@@ -43,6 +45,11 @@ public:
     CString serverBaseUrl; // Loaded from the operator's saved connection setting.
     CString userWebBaseUrl; // Flask user web is a separate, currently unconfigured address.
     std::shared_ptr<const ApiInspectionSnapshot> apiInspection;
+    // Local inspection evidence remains separate from DB query snapshots.
+    std::shared_ptr<const ApiInspectionSnapshot> liveVision;
+    bool liveVisionStale=false;
+    std::uint64_t liveVisionSequence=0;
+    CString liveStorageText;
     bool apiPolling = false, apiRequestBusy = false, apiInspectionStale = false;
     CString apiHealthText = L"미연결", apiReadError, apiResultText, apiLastResultAt;
     std::uint64_t apiGeneration = 0, apiRequestSequence = 0, apiInspectionSequence = 0;

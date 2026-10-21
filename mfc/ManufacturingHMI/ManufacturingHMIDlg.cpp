@@ -217,6 +217,10 @@ void CManufacturingHMIDlg::OnStop()
 }
 void CManufacturingHMIDlg::SetInspectionHandler(CInspectionWorker::Handler handler, unsigned timeoutMs)
 {
+    if(m_data.pcInspectionOwner) {
+        m_data.Log(L"[검사 연결] PC 통합 검사 사용 중 · 중복 콜백 등록 거부");
+        return;
+    }
     m_inspectionHandler=std::move(handler);m_inspectionTimeoutMs=timeoutMs;
     if(m_inspectionWorker) m_inspectionWorker->SetHandler(m_inspectionHandler,timeoutMs);
 }
@@ -308,14 +312,20 @@ void CManufacturingHMIDlg::OnTimer(UINT_PTR id)
         static_cast<CConfigDlg*>(m_pages[1].get())->PumpSerial();
         m_liveFrames->DrainTo(m_data);
         m_commands.Tick(GetTickCount64());
-        if(m_inspectionWorker) {
-            m_inspectionWorker->Pump(m_data.machine);
-            m_data.currentInspection=m_inspectionWorker->State();
-        }
+        PumpInspection();
         DrainApiEvents();
         Refresh();
     }
     CDialogEx::OnTimer(id);
+}
+void CManufacturingHMIDlg::PumpInspection()
+{
+    // The adapter already pumps in PumpSerial. Never run a second inspection
+    // or overwrite its current-passage snapshot with WAITING_PROVIDER.
+    if(m_inspectionWorker && !m_data.pcInspectionOwner) {
+        m_inspectionWorker->Pump(m_data.machine);
+        m_data.currentInspection=m_inspectionWorker->State();
+    }
 }
 void CManufacturingHMIDlg::OnSize(UINT type,int x,int y) {CDialogEx::OnSize(type,x,y);Arrange();}
 void CManufacturingHMIDlg::OnGetMinMaxInfo(MINMAXINFO* info) {CDialogEx::OnGetMinMaxInfo(info);info->ptMinTrackSize=CPoint(1280,800);}

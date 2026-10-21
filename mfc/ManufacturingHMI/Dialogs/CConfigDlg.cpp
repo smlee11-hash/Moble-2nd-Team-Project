@@ -7,6 +7,9 @@
 #include "../Core/CDataManager.h"
 #include "../Core/CCommandManager.h"
 #include "../Communication/CMegaBenchProtocol.h"
+#ifdef MOBLE_PC_INTEGRATION
+#include "../Core/CVisionIntegration.h"
+#endif
 
 BEGIN_MESSAGE_MAP(CConfigDlg, CHmiPage)
     ON_BN_CLICKED(McuConnect, &CConfigDlg::OnMcuConnect)
@@ -23,6 +26,9 @@ CConfigDlg::CConfigDlg(CDataManager& data, CCommandManager& commands, CWnd* pare
     : CHmiPage(IDD_CONFIG_DLG, data, commands, parent)
 {
     m_commands.SetSerialSender([this](const CString& line) { return m_serial.SendLine(line); });
+#ifdef MOBLE_PC_INTEGRATION
+    if(!m_data.simulation)m_vision=std::make_unique<CVisionIntegration>(m_data,m_serial);
+#endif
 }
 
 CConfigDlg::~CConfigDlg()
@@ -259,7 +265,10 @@ LRESULT CConfigDlg::OnManualChanged(WPARAM, LPARAM)
 
 void CConfigDlg::CloseSerial()
 {
-    const bool wasConnected = m_data.machine.connected;
+#ifdef MOBLE_PC_INTEGRATION
+    if(m_vision)m_vision->Cancel();
+#endif
+    const bool wasConnected=m_data.machine.connected;
     m_serial.Disconnect();
     if (wasConnected) m_data.SetSerialLink(false, m_serial.Generation());
 }
@@ -275,8 +284,9 @@ void CConfigDlg::PumpSerial()
         {
             m_data.ApplyMegaMessage(ParseMegaBenchLine(event.text), event.generation, now);
             const auto& machine = m_data.machine;
-            m_mcuFeedback.Format(L"SESSION=%s PASSAGE=%u REQUEST=%u · 수신만 / AI 미실행",
-                machine.mcuSession.GetString(), machine.mcuPassage, machine.mcuRequest);
+            m_mcuFeedback.Format(L"SESSION=%s PASSAGE=%u REQUEST=%u · %s",
+                machine.mcuSession.GetString(), machine.mcuPassage, machine.mcuRequest,
+                m_data.pcInspectionOwner ? L"PC 검사 연결 · 결과/MCU 접수 별도" : L"수신만 / AI 미실행");
         }
         m_commands.ObserveSerialEvent(event);
         if (event.kind == SerialEvent::Kind::Error)
@@ -291,6 +301,9 @@ void CConfigDlg::PumpSerial()
         m_mcuFeedback = m_serial.LastError();
     }
     m_data.ExpireSerialStatus(now);
+#ifdef MOBLE_PC_INTEGRATION
+    if(m_vision)m_vision->Pump();
+#endif
     if (m_serial.IsConnected() && !m_commands.IsPending() &&
         (m_lastSerialPoll == 0 || now - m_lastSerialPoll >= 1000))
     {

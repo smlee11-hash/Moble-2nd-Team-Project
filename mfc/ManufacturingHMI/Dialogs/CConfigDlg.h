@@ -4,6 +4,9 @@
 #include "../Communication/CApiClient.h"
 
 class CManualDlg;
+#ifdef MOBLE_PC_INTEGRATION
+class CVisionIntegration;
+#endif
 class CJobRecipeDlg;
 class CAlarmDlg;
 
@@ -34,6 +37,9 @@ private:
     CString m_mcuFeedback = L"COM 포트 연결 대기";
     CString m_apiFeedback;
     CSerialManager m_serial;
+#ifdef MOBLE_PC_INTEGRATION
+    std::unique_ptr<CVisionIntegration> m_vision;
+#endif
     std::unique_ptr<CManualDlg> m_manual;
     std::unique_ptr<CJobRecipeDlg> m_jobDialog;
     std::unique_ptr<CAlarmDlg> m_alarmDialog;

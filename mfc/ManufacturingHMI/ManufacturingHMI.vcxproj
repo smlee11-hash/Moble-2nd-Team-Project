@@ -261,6 +261,11 @@
   <ItemGroup>
     <Image Include="res\ManufacturingHMI.ico" />
   </ItemGroup>
+  <ItemGroup Condition="'$(EnablePcIntegration)'=='true' And '$(Platform)'=='x64'">
+    <ClCompile Include="Core\CVisionIntegration.cpp" />
+    <ClInclude Include="Core\CVisionIntegration.h" />
+  </ItemGroup>
+  <Import Project="..\..\integration\pc\MfcIntegration.props" Condition="'$(EnablePcIntegration)'=='true' And '$(Platform)'=='x64'" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

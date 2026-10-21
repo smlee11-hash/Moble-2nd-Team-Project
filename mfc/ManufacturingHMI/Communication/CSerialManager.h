@@ -8,6 +8,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "CMegaBenchProtocol.h"
 struct SerialFrames {
     // Raw bounded lines; framing does not validate JSON or Mega text.
     std::vector<std::string> lines;
@@ -51,6 +52,9 @@ public:
     // Stage-1 whitelist: STATUS, HELP, STOP/!. No movement/results injection.
     bool SendLine(const CString&);
     bool SendPriorityStop();
+    // Typed stage results only; general SendLine still rejects motion/results.
+    void ArmInspection(const MegaRequestContext&);
+    bool SendInspectionResult(const MegaRequestContext&,const std::string&);
     std::vector<SerialEvent> DrainEvents();
     std::uint64_t Generation() const { return m_generation; }
     CString LastError() const;
@@ -68,6 +72,9 @@ private:
     std::atomic<std::uint64_t> m_generation{0};
     std::atomic<size_t> m_framingErrors{0};
     bool m_stopQueued=false;
+    bool m_resultStopLatched=false;
+    MegaRequestContext m_resultContext;
+    std::string m_resultLine;
     CString m_lastError;
     void Run(std::uint64_t);
     void Push(SerialEvent);

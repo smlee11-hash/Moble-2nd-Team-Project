@@ -189,6 +189,7 @@ void CMonitoringDlg::Refresh()
         else if (camera->imageState == L"ERROR") detail = camera->imageError.IsEmpty() ? CString(L"이미지 수신 실패") : camera->imageError;
         else if (image->HasLoadedImage()) detail = local ? L"현재 회차 검사 이미지" : snapshot->dataSource == L"DEMO" ? L"DEMO · 시험 이미지 수신 / 디코딩 완료" : L"검사 정지 이미지 수신 / 디코딩 완료";
         else detail = L"이미지 다운로드 대기";
+        if(local)detail=L"PC 직접 검사 · "+detail;
         SetText(CameraProcessFirst + i, detail);
     }
     CString judgment = snapshot ? ApiJudgmentLabel(*snapshot) : CString(L"—");
@@ -214,6 +215,10 @@ void CMonitoringDlg::Refresh()
     CString receipt = !m_data.apiReadError.IsEmpty() ? m_data.apiReadError :
         !m_data.apiResultText.IsEmpty() ? m_data.apiResultText : m_data.apiHealthText;
     SetText(StorageReceipt, receipt);
+    if(local && m_data.pcInspectionOwner){
+        SetText(SaveLocal,L"메모리 검사 이미지");SetText(SendServer,L"별도 전송 작업");
+        SetText(SaveDatabase,m_data.liveStorageText);SetText(StorageReceipt,L"조회 이력과 PC 검사 결과를 구분 · 생산 수량 자동 증가 없음");
+    }
 
     const auto& machine = m_data.machine;
     const bool known = machine.connected && machine.fresh;

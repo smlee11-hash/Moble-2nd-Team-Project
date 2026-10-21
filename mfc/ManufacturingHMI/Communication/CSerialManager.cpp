@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "CSerialManager.h"
 #include <algorithm>
+#include <sstream>
 
 CJsonLinesFramer::CJsonLinesFramer(size_t maxLineBytes)
     : m_limit((std::max)(size_t(1), (std::min)(maxLineBytes, size_t(1024 * 1024)))) {}
@@ -113,7 +114,8 @@ void CSerialManager::Disconnect() {
     if(m_worker.joinable())m_worker.join();
     m_channel->Close();m_framer.Reset();++m_generation;
     std::lock_guard<std::mutex> lock(m_mutex);
-    m_queries.clear();m_events.clear();m_stopQueued=false;
+    m_queries.clear();m_events.clear();m_stopQueued=false;m_resultStopLatched=false;
+    m_resultContext={};m_resultLine.clear();
 }
 bool CSerialManager::IsConnected() const{return m_connected;}
 CString CSerialManager::LastError() const {std::lock_guard<std::mutex> lock(m_mutex);return m_lastError;}
@@ -131,7 +133,32 @@ bool CSerialManager::SendLine(const CString& input) {
 bool CSerialManager::SendPriorityStop() {
     std::lock_guard<std::mutex> lock(m_mutex);
     if(!m_connected){m_lastError=L"COM 미연결: 정지 송신 불가";return false;}
-    m_queries.clear();m_stopQueued=true;return true;
+    m_queries.clear();m_stopQueued=true;m_resultStopLatched=true;
+    m_resultContext={};m_resultLine.clear();return true;
+}
+void CSerialManager::ArmInspection(const MegaRequestContext& context){
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if(!context.valid){m_resultContext={};m_resultLine.clear();return;}
+    if(m_connected&&!m_resultStopLatched&&context.connection==m_generation){m_resultContext=context;m_resultLine.clear();}
+}
+bool CSerialManager::SendInspectionResult(const MegaRequestContext& c,const std::string& line){
+    std::lock_guard<std::mutex> lock(m_mutex);
+    const auto& a=m_resultContext;
+    if(!m_connected||m_resultStopLatched||m_stopQueued||!c.valid||!a.valid||c.connection!=m_generation||
+       c.connection!=a.connection||c.session!=a.session||c.passage!=a.passage||c.request!=a.request||c.view!=a.view||
+       !m_resultLine.empty()||c.session.empty()||c.session.size()>31||
+       c.session.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=std::string::npos)return false;
+    std::istringstream in(line);std::vector<std::string> words;std::string word;
+    while(in>>word)words.push_back(word);
+    if(line.find_first_of("\r\n")!=std::string::npos||words.size()<4||words[1]!=c.session||
+       words[2]!=std::to_string(c.passage)||words[3]!=std::to_string(c.request))return false;
+    const auto verdict=[](const std::string& v){return v=="PASS"||v=="DEFECT"||v=="HOLD";};
+    bool allowed=words[0]=="INSPECT_ERROR"&&words.size()==4;
+    if(words.size()==6&&verdict(words[5])){
+       if(c.view=="TOP"&&words[0]=="TOP_RESULT")allowed=words[4]=="CAMERA_MODULE"||words[4]=="MCP3008"||(words[4]=="UNKNOWN"&&words[5]=="HOLD");
+       if(c.view=="SIDE_LEFT_RIGHT"&&words[0]=="SIDE_RESULT")allowed=verdict(words[4]);
+    }
+    if(!allowed)return false;m_resultLine=line+"\n";return true;
 }
 std::vector<SerialEvent> CSerialManager::DrainEvents() {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -160,15 +187,24 @@ void CSerialManager::Run(std::uint64_t generation) {
     std::uint64_t sequence=0;
     try {
         while(!m_quit) {
-            std::string output;
+            std::string output;bool resultWritten=false,resultFailed=false;CString resultError;
             {
                 std::lock_guard<std::mutex> lock(m_mutex);
                 if(m_stopQueued){output="!\n";m_stopQueued=false;}
+                else if(!m_resultLine.empty()){
+                    // Linearize a result write against STOP under the same lock.
+                    // An already-started OS write cannot be retracted; STOP then
+                    // wins the next write. New results cannot follow its latch.
+                    output=std::move(m_resultLine);m_resultLine.clear();m_resultContext={};
+                    if(!m_resultStopLatched){resultWritten=true;resultFailed=!m_channel->Write(output,resultError);}
+                    else output.clear();
+                }
                 else if(!m_queries.empty()){output=m_queries.front();m_queries.pop_front();}
             }
             CString error;
+            if(resultFailed){Fail(resultError,generation);break;}
             if(!output.empty()) {
-                if(!m_channel->Write(output,error)){Fail(error,generation);break;}
+                if(!resultWritten&&!m_channel->Write(output,error)){Fail(error,generation);break;}
                 output.pop_back();Push({SerialEvent::Kind::Written,generation,++sequence,output});
             }
             if(m_quit)break;
@@ -178,7 +214,21 @@ void CSerialManager::Run(std::uint64_t generation) {
             const auto frames=m_framer.Append(buffer,count);
             m_framingErrors+=frames.oversizedLines+frames.droppedLines;
             if(frames.oversizedLines||frames.droppedLines) {Fail(L"Serial 줄 제한 초과: 상태 무효",generation);break;}
-            for(const auto& line:frames.lines)Push({SerialEvent::Kind::Line,generation,++sequence,line});
+            for(const auto& line:frames.lines){
+                const auto message=ParseMegaBenchLine(line);
+                {std::lock_guard<std::mutex> lock(m_mutex);
+                    if(m_resultContext.valid){
+                        const auto& c=m_resultContext;std::uint32_t p=0,r=0;
+                        const bool terminal=message.kind==MegaMessageKind::Boot||message.kind==MegaMessageKind::Halt;
+                        const bool state=message.kind==MegaMessageKind::Status||message.kind==MegaMessageKind::State;
+                        const auto expected=c.view=="TOP"?"WAIT_TOP_RESULT":"WAIT_SIDE_RESULT";
+                        if(terminal||(state&&(!message.valid||message.Get("SESSION")!=c.session||
+                            !message.UInt("PASSAGE",p)||p!=c.passage||message.Get("STATE")!=expected||
+                            (message.kind==MegaMessageKind::Status&&(!message.UInt("REQUEST",r)||r!=c.request))))){m_resultContext={};m_resultLine.clear();}
+                    }
+                }
+                Push({SerialEvent::Kind::Line,generation,++sequence,line});
+            }
         }
     } catch(...) {Fail(L"Serial 작업 스레드 오류",generation);}
     m_channel->Close(); // Failed IO must release COM even before an explicit reconnect.

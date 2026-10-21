@@ -53,6 +53,13 @@ void Finalize(ApiInspectionSnapshot& snapshot, const CString& explicitFinal = CS
 {
     snapshot.finalJudgment.Empty();
     snapshot.executionStatus = L"PENDING";
+    // A completed, uncertain TOP inspection has no invented product/side recipe.
+    if(snapshot.componentType == L"UNKNOWN" && snapshot.cameras[0].status == L"HOLD"
+        && explicitFinal == L"HOLD") {
+        snapshot.executionStatus = L"COMPLETED";
+        snapshot.finalJudgment = L"HOLD";
+        return;
+    }
     const int required = snapshot.componentType == L"CAMERA_MODULE" ? 1 : 3;
     bool error = false;
     for (int i = 0; i < required; ++i)
@@ -289,7 +296,10 @@ void CInspectionWorker::ApplyResult(const ApiInspectionSnapshot& result, const C
         failure = L"검사 함수 실행 오류";
     if (failure.IsEmpty() && !result.executionStatus.IsEmpty() && result.executionStatus != L"COMPLETED")
         failure = L"검사 함수의 요청 완료 결과 미수신";
-    if (failure.IsEmpty() && result.componentType != L"MCP3008" && result.componentType != L"CAMERA_MODULE")
+    const bool unknownTopHold = m_view.context.view == "TOP" && result.componentType == L"UNKNOWN"
+        && result.finalJudgment == L"HOLD";
+    if (failure.IsEmpty() && result.componentType != L"MCP3008" && result.componentType != L"CAMERA_MODULE"
+        && !unknownTopHold)
         failure = L"검사 함수 제품 종류 미확인 · 검사 오류";
     if (failure.IsEmpty() && !snapshot.componentType.IsEmpty() && snapshot.componentType != result.componentType)
         failure = L"동일 회차 제품 종류 불일치 · 검사 오류";
@@ -320,6 +330,8 @@ void CInspectionWorker::ApplyResult(const ApiInspectionSnapshot& result, const C
                 { failure = L"검사 누락 핀 범위 오류"; break; }
             if (!failure.IsEmpty()) break;
         }
+        if(unknownTopHold && (!channels[0] || channels[0]->status != L"HOLD"))
+            failure = L"품종 미확정 결과는 TOP HOLD만 허용 · 검사 오류";
     }
     if (failure.IsEmpty())
     {

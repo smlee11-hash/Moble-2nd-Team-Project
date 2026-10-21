@@ -1,5 +1,13 @@
 # Moble-2nd-Team-Project
 
+## 최신 MFC·PC 검사 연결 — 2026-10-22
+
+양승희 최신417589f의 화면·작업/알람 관리와 기존 PC 비전·모의 Serial 연결을 결합했다. PC 모드에서 검사 소유권과 currentInspection을 통일해 실제 PASS/검사 ID/사진 표시, UNKNOWN/HOLD와 실행 오류 구분을 수정했다. 기본 MFC 기능과 STOP/회차 제한을 유지하고 통합은 명시 설정으로만 활성화한다. 현재 공유 대상은 feature/mfc이며 main 병합과 실제 장비/운영 서버 검증은 수행하지 않았다.
+
+[수정·검증 보고](docs/MFC_INTEGRATION_FIX_20261022.md) · [빌드와 재검증](integration/pc/README.md)
+
+검증은 장비 없는 빌드/모의 시험이며 실제 COM·카메라·서버/API·DB·Pi·모터/서보·업로드는 미실행이다. 아래 과거의 미연결/미공유 기록은 작성 시점의 이력이며 이번 수정 범위는 위 보고를 따른다.
+
 <!-- CURRENT_INTEGRATION_START -->
 ## 현재 통합본과 다음 작업
 

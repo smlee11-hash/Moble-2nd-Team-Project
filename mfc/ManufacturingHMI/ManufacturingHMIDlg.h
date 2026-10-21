@@ -65,4 +65,5 @@ private:
     void SwitchPage(int);
     void DrawCanvas(CDC&);
     void DrainApiEvents();
+    void PumpInspection();
 };

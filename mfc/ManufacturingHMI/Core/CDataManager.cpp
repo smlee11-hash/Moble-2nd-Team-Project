@@ -599,7 +599,7 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
         {Log(L"[INSPECT 기록만] 정지/중복/회차·상태 불일치 · 검사 실행 없음");return;}
         machine.lastInspectionRequest=request;machine.mcuRequest=request;machine.mcuView=wide(message.Get("VIEW"));
         machine.requestContext={generation,message.Get("SESSION"),message.Get("VIEW"),passage,request,true};
-        Log(L"[INSPECT 수신] 요청 문맥 보존 · AI 호출/검사 결과 송신 미연결");
+        Log(L"[INSPECT 수신] 요청 문맥 보존 · 실행/송신은 검사 연결부에서 확인");
     }
     else if (message.kind==MegaMessageKind::Halt) {
         machine.requestContext={};machine.inspectionBusy=false;

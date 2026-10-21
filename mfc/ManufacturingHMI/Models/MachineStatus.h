@@ -1,9 +1,17 @@
 #pragma once
 #include <afxstr.h>
+#include "../Communication/CMegaBenchProtocol.h"
 
 // MCU report snapshot. Output values do not prove physical motion or discharge.
 struct MachineStatus
 {
+    // Stage-1 serial observations; never a DB identity or physical exit proof.
+    std::uint64_t serialGeneration = 0;
+    ULONGLONG lastSerialTick = 0;
+    CString reportedMcuState, mcuSession, mcuView;
+    std::uint32_t mcuPassage = 0, mcuRequest = 0, lastInspectionRequest = 0;
+    MegaRequestContext requestContext;
+    bool sideIr = false, stopRequested = false, stopWritten = false;
     bool connected = false;
     bool fresh = false;
     bool topIr = false;

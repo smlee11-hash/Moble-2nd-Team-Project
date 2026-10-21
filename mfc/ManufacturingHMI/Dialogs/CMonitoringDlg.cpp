@@ -190,7 +190,8 @@ void CMonitoringDlg::Refresh()
     SetText(ReadinessReason, fault && !machine.faultMessage.IsEmpty() ? machine.faultMessage :
         blocked.IsEmpty() ? CString(L"시작 요청 후 ACK와 Arduino 실제 상태 보고를 확인합니다.") : blocked);
     SetText(OutputStates, L"메인: " + MainOutput(machine, known) + L"    보조: " + AuxOutput(machine, known) +
-        L"    상부 IR: " + (!known ? CString(L"확인 불가") : machine.topIr ? CString(L"감지") : CString(L"미감지")));
+        L"    TOP IR: " + (!known ? CString(L"확인 불가") : machine.topIr ? CString(L"감지") : CString(L"미감지")) +
+        L"    SIDE IR: " + (!known ? CString(L"확인 불가") : machine.sideIr ? CString(L"감지") : CString(L"미감지")));
     SetText(SideEstimate, L"측면 위치: 모터 구동 시간으로 추정 · 실제 배출 확인 센서 없음");
 }
 

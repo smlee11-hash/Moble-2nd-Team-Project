@@ -1,4 +1,12 @@
-# ManufacturingHMI — API 검사 결과 조회
+﻿# ManufacturingHMI — API 검사 결과 조회
+
+## INT-01 통신 수정본·양승희 인계 — 2026-10-21 10:54 KST
+
+먼저 [양승희 MFC 작업요청](../docs/양승희_MFC_작업요청_20261021.md)과 [통합 변경/실제 시험 기록](../docs/INTEGRATION_CHANGELOG.md)을 읽는다. 이번 전달본은 기존 API 조회 구조에 실제 Mega COM·상태/검사 요청 수신·우선 STOP과 TOP/SIDE/정지 기록 표시를 연결한 버전이다. 지원 송신은 STATUS/HELP/STOP뿐이며 AUTO/MANUAL 구동·AI 호출/결과 송신·새 DB 저장은 후속이다.
+
+Debug/Release·통신 모의94개·화면/조회 모의74 assertion·기존 MCU96그룹 통과 기록을 보존한다. 사용자 PC에서 비구동 USB 연결·STATUS·센서·STOP/HALT·해제/재연결을 확인했다. 재연결 상태 미수신 이력은 최종 재시험 정상과 함께 기록하며 원인은 미확정이다. 현재는 이 이슈로 다음 개발을 막지 않는 사용자 방침이다.
+
+이 전달본의 main 병합은 아직 하지 않았다. 아래 ZIP 제출 당시의 Serial 미구현/실물 미시험·47개 원본 동일 문구는 2026-10-20 기준의 이전 기록이다. 현재 수정 범위와 결과는 위 문서를 우선한다. 이 빌드에는 별도 비전 시험 창을 추가하지 않았다.
 
 - 담당: 양승희 / `feature/mfc` / `mfc/`
 - 제출 기준: 사용자 제공 `ManufacturingHMI.zip`, 2026-10-20 KST.

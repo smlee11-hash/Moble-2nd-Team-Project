@@ -31,10 +31,13 @@ END_MESSAGE_MAP()
 CConfigDlg::CConfigDlg(CDataManager& data, CCommandManager& commands, CWnd* parent)
     : CHmiPage(IDD_CONFIG_DLG, data, commands, parent)
 {
+    m_commands.SetSerialSender([this](const CString& line){return m_serial.SendLine(line);});
 }
 
 CConfigDlg::~CConfigDlg()
 {
+    m_commands.SetSerialSender({});
+    CloseSerial();
     if (m_manual && m_manual->GetSafeHwnd()) m_manual->DestroyWindow();
 }
 
@@ -201,7 +204,7 @@ CString CConfigDlg::InspectionPath() const
 
 void CConfigDlg::OnMcuConnect()
 {
-    if (m_serial.IsConnected() || m_data.machine.connected || !m_hasPorts) return;
+    if (m_data.simulation || m_serial.IsConnected() || m_data.machine.connected || !m_hasPorts) return;
     auto* ports = static_cast<CComboBox*>(Control(ComPort));
     auto* rates = static_cast<CComboBox*>(Control(BaudRate));
     if (ports->GetCurSel() == CB_ERR || rates->GetCurSel() == CB_ERR)
@@ -215,13 +218,14 @@ void CConfigDlg::OnMcuConnect()
     rates->GetLBText(rates->GetCurSel(), rate);
     if (m_serial.Connect(port, static_cast<unsigned>(_wtoi(rate))) && m_serial.IsConnected())
     {
-        m_data.SetMcuConnected(true);
+        m_data.SetSerialLink(true,m_serial.Generation());
+        m_lastSerialPoll=0;
         m_mcuFeedback = L"포트 연결 · 운전 허용은 최신 MCU 상태 보고 후 판단";
     }
     else
     {
-        m_data.SetMcuConnected(false);
-        m_mcuFeedback = L"Serial 통신 미연동 · 실제 포트 연결 확인 불가";
+        m_data.SetSerialLink(false,m_serial.Generation());
+        m_mcuFeedback = m_serial.LastError();
         m_data.Log(m_serial.LastError());
     }
     NotifyParent();
@@ -229,8 +233,7 @@ void CConfigDlg::OnMcuConnect()
 
 void CConfigDlg::OnMcuDisconnect()
 {
-    m_serial.Disconnect();
-    m_data.SetMcuConnected(false);
+    CloseSerial();
     m_mcuFeedback = L"연결 해제 · 설비 정지 여부는 확인 불가";
     NotifyParent();
 }
@@ -302,4 +305,42 @@ LRESULT CConfigDlg::OnManualChanged(WPARAM, LPARAM)
 {
     NotifyParent();
     return 0;
+}
+
+void CConfigDlg::CloseSerial()
+{
+    const bool wasConnected=m_data.machine.connected;
+    m_serial.Disconnect();
+    if(wasConnected)m_data.SetSerialLink(false,m_serial.Generation());
+}
+void CConfigDlg::PumpSerial()
+{
+    if(m_data.simulation)return;
+    const auto now=GetTickCount64();
+    for(const auto& event:m_serial.DrainEvents()) {
+        if(event.generation!=m_data.machine.serialGeneration)continue;
+        if(event.kind==SerialEvent::Kind::Line) {
+            m_data.ApplyMegaMessage(ParseMegaBenchLine(event.text),event.generation,now);
+            const auto& m=m_data.machine;
+            m_mcuFeedback.Format(L"SESSION=%s PASSAGE=%u REQUEST=%u · 수신만 / AI 미실행",
+                m.mcuSession.GetString(),m.mcuPassage,m.mcuRequest);
+        }
+        m_commands.ObserveSerialEvent(event);
+        if(event.kind==SerialEvent::Kind::Error) {
+            m_mcuFeedback=m_serial.LastError();m_data.Log(L"[Serial 오류] "+m_mcuFeedback);
+        }
+    }
+    if(m_data.machine.connected && !m_serial.IsConnected()) {
+        m_data.SetSerialLink(false,m_serial.Generation());m_mcuFeedback=m_serial.LastError();
+    }
+    m_data.ExpireSerialStatus(now);
+    if(m_serial.IsConnected() && !m_commands.IsPending() && (m_lastSerialPoll==0 || now-m_lastSerialPoll>=1000)) {
+        // Background observation must not replace the last operator STOP record.
+        // Use the same single writer/whitelist; pending STOP still has priority.
+        m_lastSerialPoll=now;
+        if (!m_serial.SendLine(L"STATUS")) {
+            m_mcuFeedback=m_serial.LastError();
+            m_data.Log(L"[Serial 조회 오류] "+m_mcuFeedback);
+        }
+    }
 }

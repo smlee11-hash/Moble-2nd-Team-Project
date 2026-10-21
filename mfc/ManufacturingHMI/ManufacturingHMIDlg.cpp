@@ -21,7 +21,7 @@ CString MachineLabel(const MachineStatus& machine)
     if (machine.state == L"RUNNING") return L"운전 중";
     if (machine.state == L"STOPPED") return L"정지";
     if (machine.state == L"IDLE" || machine.state == L"READY") return L"대기";
-    return L"상태 확인 불가";
+    return machine.state; // Preserve actual bench state names, no fabricated RUNNING.
 }
 CString CameraLabel(const CDataManager& data, const CString& channel)
 {
@@ -152,7 +152,7 @@ void CManufacturingHMIDlg::Refresh()
     const auto& machine=m_data.machine;
     const bool valid=machine.connected && machine.fresh, pending=m_commands.IsPending();
     const bool start=m_data.StartBlockedReason(pending).IsEmpty();
-    const bool stop=valid && !pending && (machine.state==L"RUNNING" || machine.mainConveyor!=L"STOP" || machine.subConveyor!=L"STOP");
+    const bool stop=m_data.CanRequestStop(); // STOP is not gated by pending/fresh/state.
     if (!!m_start.IsWindowEnabled()!=start) m_start.EnableWindow(start);
     if (!!m_stop.IsWindowEnabled()!=stop) m_stop.EnableWindow(stop);
     UpdateText(m_jobLabel, L"조회 검사 ID");
@@ -264,11 +264,11 @@ void CManufacturingHMIDlg::DrainApiEvents()
     }
     m_data.apiRequestBusy = m_apiReader->IsBusy();
 }
-void CManufacturingHMIDlg::OnTimer(UINT_PTR id) {if(id==1){m_commands.Tick(GetTickCount64());DrainApiEvents();Refresh();}CDialogEx::OnTimer(id);}
+void CManufacturingHMIDlg::OnTimer(UINT_PTR id) {if(id==1){static_cast<CConfigDlg*>(m_pages[1].get())->PumpSerial();m_commands.Tick(GetTickCount64());DrainApiEvents();Refresh();}CDialogEx::OnTimer(id);}
 void CManufacturingHMIDlg::OnSize(UINT type,int x,int y) {CDialogEx::OnSize(type,x,y);Arrange();}
 void CManufacturingHMIDlg::OnGetMinMaxInfo(MINMAXINFO* info) {CDialogEx::OnGetMinMaxInfo(info);info->ptMinTrackSize=CPoint(1280,800);}
 void CManufacturingHMIDlg::OnCancel() {EndDialog(IDCANCEL);}
-void CManufacturingHMIDlg::OnDestroy() {KillTimer(1);m_apiReader.reset();CDialogEx::OnDestroy();}
+void CManufacturingHMIDlg::OnDestroy() {KillTimer(1);if(m_pages[1])static_cast<CConfigDlg*>(m_pages[1].get())->CloseSerial();m_apiReader.reset();CDialogEx::OnDestroy();}
 BOOL CManufacturingHMIDlg::OnEraseBkgnd(CDC*) {return TRUE;}
 HBRUSH CManufacturingHMIDlg::OnCtlColor(CDC* dc,CWnd* control,UINT type)
 {

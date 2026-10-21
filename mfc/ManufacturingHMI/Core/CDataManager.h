@@ -66,7 +66,13 @@ public:
     bool ApplyDemoRecipe(const CString&);
     bool AcknowledgeDemoAlert(int);
     bool SaveDemoAction(int, const CString&);
-    void SetMcuConnected(bool);
+    void SetMcuConnected(bool); // Existing demo-only path.
+    void SetSerialLink(bool connected, std::uint64_t generation);
+    void ApplyMegaMessage(const MegaMessage&, std::uint64_t generation, ULONGLONG now);
+    void ExpireSerialStatus(ULONGLONG now);
+    void MarkSerialStopRequested();
+    void MarkSerialStopWritten();
+    bool CanRequestStop() const { return machine.connected; }
     void SetApiConnected(bool);
     // UI requests spanning either connection can cancel on a link bounce.
     // Pending MCU commands continue to use their separate MCU-only epoch.

@@ -23,7 +23,7 @@ bool CCommandManager::CheckRequest(const CString& command, const CString& argume
     const auto& machine = m_data.machine;
     auto deny = [&reason](const wchar_t* text) { reason = text; return false; };
     if (!m_data.simulation) return deny(L"실제 전송 어댑터 미구현 · 시연 모드만 지원");
-    if (!machine.connected || !machine.fresh) return deny(L"MCU 최신 상태 확인 불가");
+    if (!machine.connected || (!machine.fresh && !IsStop(command))) return deny(L"MCU 최신 상태 확인 불가");
 
     const bool known = command == L"AUTO_START" || command == L"SET_MODE"
         || command == L"MAIN_RUN" || command == L"AUX_FORWARD" || command == L"AUX_REVERSE"
@@ -77,6 +77,33 @@ bool CCommandManager::CheckRequest(const CString& command, const CString& argume
 
 bool CCommandManager::Submit(const CString& command, const CString& argument)
 {
+    if (!m_data.simulation)
+    {
+        const bool stop=IsStop(command);
+        if (m_pending && !stop) {m_data.Log(L"Serial 조회 대기 중 · STOP은 우선 허용");return false;}
+        if (!stop && command!=L"STATUS" && command!=L"HELP") {
+            m_data.Log(L"실제 1단계 미지원: 구동/모드/검사 결과 명령");return false;
+        }
+        if (!m_sender || !m_data.machine.connected) {m_data.Log(L"Serial 미연결 · 명령 송신 불가");return false;}
+        if (stop) {
+            if(m_pending)m_data.Log(L"STOP 우선 접수 · 이전 명령 대기 무효화");
+            m_pending=false;m_data.m_commandPending=false;
+            m_data.MarkSerialStopRequested();
+        }
+        m_last={};m_last.id.Format(L"LOCAL-SERIAL-%05u",++m_sequence);
+        m_last.command=stop?L"!":command;m_realStop=stop;m_written=false;m_acked=false;
+        if(!m_sender(m_last.command)) {Unknown(L"송신 대기열 등록 실패 · 물리 정지 미확인");return false;}
+        m_connectionEpoch=m_data.m_connectionEpoch;m_submittedAt=GetTickCount64();
+        m_pending=true;m_data.m_commandPending=true;m_last.phase=L"QUEUED";
+        m_last.ackText=L"송신 대기 · MCU 개별 명령 ACK 규약 없음";
+        m_last.statusText=L"MCU 보고 대기 · 물리 완료 미확인";
+        m_data.Log(L"[Serial 요청] "+m_last.id+L" "+m_last.command);
+        return true;
+    }
+    if(m_pending && IsStop(command)) {
+        m_data.Log(L"[시연] STOP 우선 접수 · 이전 명령 무효화");
+        m_pending=false;m_data.m_commandPending=false;
+    }
     if (m_pending)
     {
         m_data.Log(L"명령 요청 거부: 이전 명령의 ACK/후속 상태 대기 중");
@@ -132,6 +159,13 @@ void CCommandManager::Unknown(const CString& reason)
 
 void CCommandManager::Tick(ULONGLONG now)
 {
+    if (!m_data.simulation) {
+        if(m_pending && (!m_data.machine.connected || m_connectionEpoch!=m_data.m_connectionEpoch))
+            Unknown(L"Serial 연결 세대 변경 · 자동 재전송 없음");
+        if(m_pending && now>=m_submittedAt && now-m_submittedAt>=3000)
+            Unknown(L"Serial 송신/MCU 보고 기한 초과 · 물리 결과 미확인");
+        return; // Never generate demo ACK/outputs on the real path.
+    }
     if (m_data.simulation && m_data.machine.connected && m_data.machine.fresh
         && now >= m_lastHeartbeat && now - m_lastHeartbeat >= 1000)
     {
@@ -215,4 +249,34 @@ void CCommandManager::ApplySimulatedStatus()
             machine.servoState = command.Mid(6) + L" · 가상 출력 시험 보고";
     }
     machine.lastReceived = NowText();
+}
+
+void CCommandManager::ObserveSerialEvent(const SerialEvent& event)
+{
+    if(m_data.simulation || event.generation!=m_data.machine.serialGeneration) return;
+    if(event.kind==SerialEvent::Kind::Error) {
+        if(m_pending)Unknown(L"Serial I/O 오류 · 정지/출력 미확인");
+        return;
+    }
+    if(!m_pending)return;
+    const auto text=CString(CStringA(event.text.c_str()));
+    if(event.kind==SerialEvent::Kind::Written && text==m_last.command) {
+        m_written=true;m_last.phase=L"WRITTEN";
+        m_last.ackText=L"OS 송신 완료 · MCU 접수 ACK 아님";
+        if(m_realStop)m_data.MarkSerialStopWritten();
+    }
+    if(event.kind!=SerialEvent::Kind::Line || !m_written)return;
+    const auto message=ParseMegaBenchLine(event.text);
+    if(!message.valid)return;
+    const bool halted=m_realStop && message.kind==MegaMessageKind::Halt &&
+        (message.Get("REASON")=="USER_BANG" || message.Get("REASON")=="USER_STOP") &&
+        m_data.machine.stopWritten;
+    const bool status=!m_realStop && m_last.command==L"STATUS" && message.kind==MegaMessageKind::Status;
+    const bool help=!m_realStop && m_last.command==L"HELP" && message.kind==MegaMessageKind::Boot;
+    if(halted || status || help) {
+        m_pending=false;m_data.m_commandPending=false;m_last.phase=halted?L"HALT_REPORTED":L"REPORT_RECEIVED";
+        m_last.statusText=halted?L"송신 후 MCU HALT 보고 관측 · 물리 정지 미확인":
+            L"MCU 보고 수신 · 개별 명령 ID 상관관계/물리 완료 보증 아님";
+        m_data.Log(L"[Serial 보고] "+m_last.statusText);
+    }
 }

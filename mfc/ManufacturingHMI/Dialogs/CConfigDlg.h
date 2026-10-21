@@ -13,6 +13,8 @@ public:
     CSize LayoutSize() const override { return {1660, 740}; }
     void Build() override;
     void Refresh() override;
+    void PumpSerial();
+    void CloseSerial();
     CString ServerUrl() const;
     CString InspectionPath() const;
 private:
@@ -31,6 +33,7 @@ private:
     CSerialManager m_serial;
     std::unique_ptr<CManualDlg> m_manual;
     bool m_hasPorts = false;
+    ULONGLONG m_lastSerialPoll=0;
     int m_querySelection = 0;
     void ArrangeManual();
     void RefreshCameras();

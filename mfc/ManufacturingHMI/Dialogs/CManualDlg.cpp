@@ -17,12 +17,16 @@ CString CommandLabel(const CommandResult& command)
     if (command.command == L"AUX_STOP") return L"보조 정지";
     if (command.command == L"SERVO_TEST") return L"서보 " + command.argument + L" 시험";
     if (command.command == L"AUTO_START") return L"자동 시작";
-    if (command.command == L"AUTO_STOP") return L"운전 정지";
+    if (command.command == L"AUTO_STOP" || command.command == L"!") return L"운전 정지";
     return command.command;
 }
 
 CString PhaseLabel(const CString& phase)
 {
+    if (phase == L"QUEUED") return L"요청 접수 · 송신 대기";
+    if (phase == L"WRITTEN") return L"OS 송신 완료 · 보고 대기";
+    if (phase == L"REPORT_RECEIVED") return L"조회 보고 수신";
+    if (phase == L"HALT_REPORTED") return L"HALT 보고 수신";
     if (phase == L"SENT") return L"요청 전송";
     if (phase == L"ACK_ACCEPTED") return L"ACK 수락 · 상태 보고 대기";
     if (phase == L"STATUS_RECEIVED") return L"상태 보고 수신";
@@ -133,7 +137,17 @@ void CManualDlg::Refresh()
         machine.servoState == L"IDLE" ? CString(L"서보 출력 보고: 대기") : L"서보 출력 보고: " + machine.servoState);
 
     const auto& last = m_commands.Last();
-    SetText(IdPhase, last.id.IsEmpty() ? L"요청 없음" : CommandLabel(last) + L" · " + PhaseLabel(last.phase));
+    const bool stopRecord = last.command == L"!" || last.command == L"AUTO_STOP"
+        || last.command == L"MAIN_STOP" || last.command == L"AUX_STOP";
+    // A stored HALT is evidence of an earlier report, never physical stop proof.
+    // Reconnect/boot clears stopWritten; freshness and raw MCU state are separate.
+    const bool pastHalt = !m_data.simulation && stopRecord && last.phase == L"HALT_REPORTED"
+        && (!known || !machine.stopWritten || machine.reportedMcuState != L"STOPPED");
+    CString phase = last.id.IsEmpty() ? L"요청 없음" : CommandLabel(last) + L" · " + PhaseLabel(last.phase);
+    if (!m_data.simulation && !last.id.IsEmpty())
+        phase = (pastHalt ? CString(L"과거 STOP 기록 · ") :
+            stopRecord ? CString(L"마지막 STOP 기록 · ") : CString(L"마지막 명령 · ")) + PhaseLabel(last.phase);
+    SetText(IdPhase, phase);
     CString ack = L"ACK: 대기";
     if (!last.id.IsEmpty())
     {
@@ -141,12 +155,26 @@ void CManualDlg::Refresh()
         else if (last.phase == L"ACK_ACCEPTED" || last.phase == L"STATUS_RECEIVED") ack = L"ACK: 수락 (시연)";
         else ack = L"ACK: " + last.ackText;
     }
+    if (!m_data.simulation)
+    {
+        if (last.id.IsEmpty()) ack = L"송신 기록 없음";
+        else if (last.phase == L"QUEUED") ack = L"송신 대기 · MCU 접수 미확인";
+        else if (last.phase == L"WRITTEN" || last.phase == L"HALT_REPORTED" || last.phase == L"REPORT_RECEIVED")
+            ack = L"OS 송신 완료 기록 · 개별 ACK 없음";
+        else ack = L"송신/처리 결과 확인 불가";
+    }
     SetText(IdAck, ack);
     CString status = L"상태 보고: 대기";
     if (last.phase == L"STATUS_RECEIVED") status = L"상태 보고: 출력 상태 수신 (시연)";
     else if (last.phase == L"SENT" || last.phase == L"ACK_ACCEPTED") status = L"상태 보고: 후속 상태 대기";
     else if (last.phase == L"OUTCOME_UNKNOWN") status = L"상태 보고: 결과 확인 불가";
     else if (last.phase == L"REJECTED") status = L"상태 보고: 새 상태 없음";
+    if (!m_data.simulation)
+    {
+        status = L"현재 MCU 보고: " + (!known || machine.reportedMcuState.IsEmpty() ?
+            CString(L"확인 불가") : machine.reportedMcuState);
+        if (stopRecord) status += L" · 물리 정지 미확인";
+    }
     SetText(IdReportedStatus, status);
     SetText(IdReason, last.reason);
     SetTone(IdPhase, pending || last.phase == L"OUTCOME_UNKNOWN" || last.phase == L"REJECTED" ?

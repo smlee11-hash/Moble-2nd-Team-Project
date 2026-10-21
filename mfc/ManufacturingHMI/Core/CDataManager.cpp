@@ -1,4 +1,4 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include "CDataManager.h"
 #include <utility>
 
@@ -250,7 +250,7 @@ CString CDataManager::StartBlockedReason(bool commandPending) const
     if (!IsCameraProduct(job.productType)
         && (!CameraFresh(L"LEFT", now) || !CameraFresh(L"RIGHT", now)))
         return L"측면 카메라 미연결 또는 영상 수신 지연";
-    if (!simulation) return L"장비 제어 통신 미연동 · Serial 전송 어댑터 연결 대기";
+    if (!simulation) return L"현재 통합은 상태 조회·정지만 지원 · AUTO/검사 결과 송신은 다음 단계";
     return CString();
 }
 
@@ -445,3 +445,112 @@ void CDataManager::SetApiConnected(bool connected)
 }
 
 
+
+// All methods below are UI-thread-only. Serial worker never mutates this store.
+void CDataManager::SetSerialLink(bool connected, std::uint64_t generation)
+{
+    if (simulation) return;
+    ++m_connectionEpoch; ++m_connectivityGeneration;
+    machine.connected=connected; machine.fresh=false;
+    machine.serialGeneration=generation; machine.lastSerialTick=0;
+    machine.requestContext={};machine.mcuSession.Empty();machine.mcuView.Empty();
+    machine.mcuPassage=machine.mcuRequest=machine.lastInspectionRequest=0;
+    machine.reportedMcuState.Empty();machine.stopWritten=false;
+    machine.state=machine.stopRequested?L"STOP_PENDING":L"UNKNOWN";
+    machine.processStep=machine.state;machine.inspectionBusy=false;
+    machine.mainConveyor=machine.subConveyor=machine.servoState=L"UNKNOWN";
+    Log(connected?L"[Serial] 포트 연결 · MCU 상태 수신 전 · 운전 미지원":
+        L"[Serial] 연결 해제 · 물리 정지 미확인 · 자동 재개 없음");
+}
+void CDataManager::MarkSerialStopRequested()
+{
+    machine.stopRequested=true;machine.stopWritten=false;machine.requestContext={};
+    machine.inspectionBusy=false;
+    if(machine.state!=L"FAULT" && machine.faultCode==0)machine.state=L"STOP_PENDING";
+    machine.processStep=machine.state;
+    Log(L"[Serial] 정지 요청 잠금 · 이전 검사 요청 무효 · 물리 정지 미확인");
+}
+void CDataManager::MarkSerialStopWritten(){machine.stopWritten=true;}
+void CDataManager::ExpireSerialStatus(ULONGLONG now)
+{
+    if (!simulation && machine.connected && machine.fresh &&
+        now>=machine.lastSerialTick && now-machine.lastSerialTick>3000)
+    {
+        machine.fresh=false;machine.requestContext={};
+        Log(L"[Serial] MCU 상태 3초 만료 · 출력/위치 확인 불가");
+    }
+}
+void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t generation,ULONGLONG now)
+{
+    if (simulation || !machine.connected || generation!=machine.serialGeneration) return;
+    const auto wide=[](const std::string& text){return CString(CStringA(text.c_str()));};
+    Log(L"[Mega RX] "+wide(message.raw));
+    if (!message.valid) {Log(L"[Mega 해석 오류] "+wide(message.error));return;}
+    if (message.kind==MegaMessageKind::Boot)
+    {
+        machine.requestContext={};machine.mcuSession.Empty();
+        machine.mcuPassage=machine.mcuRequest=machine.lastInspectionRequest=0;
+        machine.fresh=false;machine.inspectionBusy=false;machine.stopWritten=false;
+        machine.state=machine.stopRequested?L"STOP_PENDING":L"UNKNOWN";
+        Log(L"[Mega 재부팅 안내] 회차 무효 · 자동 세션/재개 없음");return;
+    }
+    if (message.kind==MegaMessageKind::Status || message.kind==MegaMessageKind::State)
+    {
+        const CString session=wide(message.Get("SESSION"));
+        if (machine.mcuSession!=session) {machine.requestContext={};machine.lastInspectionRequest=0;}
+        machine.mcuSession=session;message.UInt("PASSAGE",machine.mcuPassage);
+        machine.reportedMcuState=wide(message.Get("STATE"));
+        machine.lastSerialTick=now;machine.fresh=true;machine.lastReceived=NowText();
+        if (message.kind==MegaMessageKind::Status) {
+            machine.mode=wide(message.Get("MODE"));message.UInt("REQUEST",machine.mcuRequest);
+        }
+        if (!machine.stopRequested) {
+            machine.state=machine.reportedMcuState;machine.processStep=machine.state;
+            machine.inspectionBusy=machine.state==L"WAIT_TOP_RESULT" || machine.state==L"WAIT_SIDE_RESULT";
+        }
+        if (machine.reportedMcuState==L"FAULT") {machine.state=L"FAULT";machine.processStep=L"FAULT";}
+        if (machine.requestContext.valid && (machine.requestContext.session!=message.Get("SESSION") ||
+            machine.requestContext.passage!=machine.mcuPassage || !machine.inspectionBusy ||
+            (message.kind==MegaMessageKind::Status && machine.requestContext.request!=machine.mcuRequest)))
+            machine.requestContext={};
+        std::uint32_t pwm;
+        if (message.UInt("MOTOR_PWM",pwm) && (!machine.stopRequested || pwm==0)) {
+            CString value;value.Format(L"PWM %u (MCU 출력)",pwm);machine.mainConveyor=pwm?value:CString(L"STOP");
+        }
+    }
+    else if (message.kind==MegaMessageKind::Sensor) {
+        std::uint32_t low=0;message.UInt("LOW",low);
+        if(message.Get("SENSOR")=="TOP")machine.topIr=low!=0;else machine.sideIr=low!=0;
+    }
+    else if (message.kind==MegaMessageKind::Other && message.fields.count("TOP_LOW")) {
+        std::uint32_t low=0;message.UInt("TOP_LOW",low);machine.topIr=low!=0;
+        message.UInt("SIDE_LOW",low);machine.sideIr=low!=0;
+    }
+    else if (message.kind==MegaMessageKind::Output) {
+        std::uint32_t pwm=0;message.UInt("MAIN_PWM",pwm);
+        if(!machine.stopRequested || pwm==0) {
+            CString value;value.Format(L"PWM %u (MCU 출력)",pwm);machine.mainConveyor=pwm?value:CString(L"STOP");
+        }
+    }
+    else if (message.kind==MegaMessageKind::Inspect) {
+        std::uint32_t passage=0,request=0;message.UInt("PASSAGE",passage);message.UInt("REQUEST",request);
+        const auto expected=message.Get("VIEW")=="TOP"?L"WAIT_TOP_RESULT":L"WAIT_SIDE_RESULT";
+        if(machine.stopRequested || !machine.fresh || machine.mcuSession!=wide(message.Get("SESSION")) ||
+            machine.mcuPassage!=passage || machine.reportedMcuState!=expected ||
+            request<=machine.lastInspectionRequest)
+        {Log(L"[INSPECT 기록만] 정지/중복/회차·상태 불일치 · 검사 실행 없음");return;}
+        machine.lastInspectionRequest=request;machine.mcuRequest=request;machine.mcuView=wide(message.Get("VIEW"));
+        machine.requestContext={generation,message.Get("SESSION"),message.Get("VIEW"),passage,request,true};
+        Log(L"[INSPECT 수신] 요청 문맥 보존 · AI 호출/검사 결과 송신 미연결");
+    }
+    else if (message.kind==MegaMessageKind::Halt) {
+        machine.requestContext={};machine.inspectionBusy=false;
+        machine.faultMessage=wide(message.Get("REASON"));
+        if(machine.stopRequested && machine.stopWritten &&
+            (message.Get("REASON")=="USER_BANG" || message.Get("REASON")=="USER_STOP")) {
+            if(machine.state!=L"FAULT")machine.state=L"STOPPED";
+            machine.processStep=machine.state;
+        }
+        Log(L"[HALT 보고] 물리 정지/배출 확인과 별개 · 정지 잠금 유지");
+    }
+}

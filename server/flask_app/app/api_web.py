@@ -70,6 +70,26 @@ def preview_data():
     return jsonify(data={"source": "UI_PREVIEW", "persisted": False, "records": records()})
 
 
+@web.get("/preview/inspections.csv")
+def preview_csv():
+    require_preview()
+    from .history_export import parse_day, preview_day_csv
+    from .preview_data import records
+    from .validation import ApiError
+    if set(request.args) != {"date"} or len(request.args.getlist("date")) != 1:
+        raise ApiError("내보낼 날짜 하나를 YYYY-MM-DD 형식으로 선택하세요.", 400, "INVALID_EXPORT_DATE")
+    try:
+        day = parse_day(request.args["date"])
+    except ValueError:
+        raise ApiError("유효한 날짜를 YYYY-MM-DD 형식으로 선택하세요.", 400, "INVALID_EXPORT_DATE") from None
+    content = preview_day_csv(records(), day)
+    if content is None:
+        raise ApiError("선택한 날짜에 가상 검사 이력이 없습니다.", 404, "NO_PREVIEW_INSPECTIONS")
+    response = Response(content, content_type="text/csv; charset=utf-8")
+    response.headers.set("Content-Disposition", "attachment", filename=f"inspection_history_{day.isoformat()}_UI_PREVIEW.csv")
+    return response
+
+
 @web.get("/api/health")
 def health():
     return jsonify(data={"status": "ok", "service": "flask-web", "mode": "ASP_NET_CORE_API", "database_access": False})

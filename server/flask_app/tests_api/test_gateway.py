@@ -330,3 +330,97 @@ def test_interrupted_response_is_connection_failure(app, monkeypatch):
 def test_invalid_origin_and_local_port_conflict(url):
     with pytest.raises(ValueError):
         create_app({"API_BASE_URL": url, "SERVER_PORT": 5001})
+
+
+def test_preview_csv_is_opt_in_and_live_export_stays_pending(app, client, server):
+    from html.parser import HTMLParser
+
+    class Buttons(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.csv = []
+        def handle_starttag(self, tag, attrs):
+            values = dict(attrs)
+            if tag == "button" and values.get("id") == "history-csv":
+                self.csv.append(values)
+
+    app.config["UI_PREVIEW_ENABLED"] = False
+    assert client.get("/preview/inspections.csv?date=2026-10-20").status_code == 404
+    page = client.get("/inspections")
+    buttons = Buttons()
+    buttons.feed(page.text)
+    assert len(buttons.csv) == 1 and "disabled" in buttons.csv[0]
+    assert 'id="csv-dialog"' not in page.text
+    assert client.get("/api/dashboard/export.csv").status_code == 501
+    assert not server.requests
+
+
+def test_preview_csv_exports_whole_kst_day_not_five_page_rows(app, client, server):
+    import csv
+    from io import StringIO
+
+    app.config["UI_PREVIEW_ENABLED"] = True
+    response = client.get("/preview/inspections.csv?date=2026-10-20")
+    assert response.status_code == 200
+    assert response.data.startswith(b"\xef\xbb\xbf")
+    assert response.content_type == "text/csv; charset=utf-8"
+    assert "attachment" in response.headers["Content-Disposition"]
+    assert "2026-10-20_UI_PREVIEW.csv" in response.headers["Content-Disposition"]
+    assert response.headers["Cache-Control"] == "no-store"
+    rows = list(csv.DictReader(StringIO(response.data.decode("utf-8-sig"))))
+    assert [int(row["회차"]) for row in rows] == list(range(9012, 9005, -1))
+    assert len(rows) == 7  # The screen shows five per page; the date contains seven.
+    assert all(row["회차 생성 시각(한국시간)"].startswith("2026-10-20 ") for row in rows)
+    assert all(row["출처"] == "UI_PREVIEW · 가상 자료 · DB 미저장" for row in rows)
+    by_id = {row["회차"]: row for row in rows}
+    assert by_id["9012"]["누락 핀"] == "LEFT: 3,6"
+    assert by_id["9008"]["누락 핀"] == "LEFT: 3,6 / RIGHT: 11"
+    assert by_id["9009"]["판정·상태"] == "설비·실행 오류" and by_id["9009"]["DB 최종 판정"] == ""
+    assert by_id["9006"]["RIGHT"] == "검사 대기"
+    assert by_id["9011"]["LEFT"] == by_id["9011"]["RIGHT"] == "검사 대상 아님"
+    assert not server.requests
+
+
+@pytest.mark.parametrize("query", [
+    "", "?date=20261020", "?date=2026-02-30", "?date=2026-10-20&date=2026-10-19",
+    "?date=2026-10-20&page=1", "?date=0000-01-01", "?date=2026-10-20%0D%0AX-Test:bad",
+])
+def test_preview_csv_rejects_invalid_or_ambiguous_dates(app, client, server, query):
+    app.config["UI_PREVIEW_ENABLED"] = True
+    response = client.get("/preview/inspections.csv" + query)
+    assert response.status_code == 400 and response.json["error"]["code"] == "INVALID_EXPORT_DATE"
+    assert "Content-Disposition" not in response.headers
+    assert not server.requests
+
+
+def test_preview_csv_empty_day_does_not_download_examples_from_other_dates(app, client, server):
+    app.config["UI_PREVIEW_ENABLED"] = True
+    response = client.get("/preview/inspections.csv?date=2026-10-21")
+    assert response.status_code == 404 and response.json["error"]["code"] == "NO_PREVIEW_INSPECTIONS"
+    assert "Content-Disposition" not in response.headers
+    assert not server.requests
+
+
+def test_csv_uses_kst_midnight_boundaries_and_safe_excel_cells():
+    import csv
+    from datetime import date
+    from io import StringIO
+    from app.history_export import preview_day_csv
+    from app.preview_data import records
+
+    source = []
+    stamps = ["2026-10-19T14:59:59+00:00", "2026-10-19T15:00:00+00:00",
+              "2026-10-20T14:59:59+00:00", "2026-10-20T15:00:00+00:00"]
+    for index, stamp in enumerate(stamps, 1):
+        record = copy.deepcopy(records()[0])
+        record["passage"].update(passage_id=index, created_at=stamp)
+        record["display"]["component_type"] = '  =HYPERLINK("example", "쉼표, 줄\n바꿈")'
+        source.append(record)
+    rows = list(csv.DictReader(StringIO(preview_day_csv(source, date(2026, 10, 20)).lstrip("\ufeff"))))
+    assert [row["회차"] for row in rows] == ["3", "2"]
+    assert rows[1]["회차 생성 시각(한국시간)"] == "2026-10-20 00:00:00"
+    assert rows[0]["회차 생성 시각(한국시간)"] == "2026-10-20 23:59:59"
+    assert rows[0]["품종"] == '\'  =HYPERLINK("example", "쉼표, 줄\n바꿈")'
+    source[0]["source"] = "DATABASE"
+    with pytest.raises(ValueError):
+        preview_day_csv(source, date(2026, 10, 20))

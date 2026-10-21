@@ -28,6 +28,7 @@
   }
   function cameraCard(camera) {
     const card=node('section',null,'panel api-camera'),header=node('div',null,'api-camera-header');
+    card.dataset.status=camera.status;
     header.append(node('h2',roles[camera.camera_role]),node('span',labels[camera.status] || camera.status,'api-chip '+camera.status));card.append(header);
     const preview=node('div',null,'api-image');
     if(camera.image_proxy_url){
@@ -48,6 +49,8 @@
     text('record-meta','작업 #'+raw.work_order_id+' · '+time(raw.created_at)+' · '+(labels[view.execution_status] || view.execution_status));
     text('raw-judgment',labels[raw.final_judgment] || '최종 판정 대기');
     text('display-judgment',labels[view.final_judgment] || '종합 판정 대기');
+    $('raw-judgment').dataset.judgment=raw.final_judgment || 'PENDING';
+    $('display-judgment').dataset.judgment=view.final_judgment || 'PENDING';
     const facts=[['회차 번호','#'+raw.passage_id],['작업 번호','#'+raw.work_order_id],['검사 ID',view.inspection_id],['기록 생성 시각',time(raw.created_at)],['데이터 출처',preview?'가상 UI 예시 · DB 미저장':'DB 기록 · 실제/가상 구분 미제공'],['실제 배출 확인','정보 미제공']];
     $('record-facts').replaceChildren(...facts.map(([label,value])=>{const item=node('div');item.append(node('dt',label),node('dd',value));return item;}));
     const cards=[...view.cameras].sort((a,b)=>['TOP','LEFT','RIGHT'].indexOf(a.camera_role)-['TOP','LEFT','RIGHT'].indexOf(b.camera_role));
@@ -74,17 +77,18 @@
   async function refresh() {
     const current=++generation;controller?.abort();controller=new AbortController();const signal=controller.signal;
     $('refresh-button').disabled=true;
+    if(preview&&historyPage)$('history-csv').disabled=true;
     if(preview&&!historyPage)clearRecord('가상 예시를 불러오고 있습니다.');
     const tasks=preview?[]:[connection(signal,current)];
     if (preview) tasks.push((async()=>{try{
       const data=await api('/preview/data',signal);if(current!==generation)return;
       if(data.source!=='UI_PREVIEW'||data.persisted!==false||!Array.isArray(data.records))throw new Error('가상 예시 형식을 확인해 주세요.');
       previewRecords=data.records;
-      if(historyPage){applyFilters(false);return;}
+      if(historyPage){applyFilters(false);$('history-csv').disabled=!previewRecords.length;return;}
       clearRecord('가상 예시를 불러오고 있습니다.');
       const record=previewRecords.find(item=>String(item.passage.passage_id)===selected);
       if(record)showRecord(record);else clearRecord('해당 번호의 가상 예시가 없습니다. 실제 API나 다른 회차로 대체하지 않습니다.','empty');
-    }catch(error){if(error.name==='AbortError'||current!==generation)return;if(historyPage){$('history-rows').replaceChildren(emptyRow(error.message));text('history-count','가상 예시 조회 실패');filteredRecords=[];renderPagination();}else clearRecord(error.message,'error');}})());
+    }catch(error){if(error.name==='AbortError'||current!==generation)return;if(historyPage){previewRecords=[];$('history-rows').replaceChildren(emptyRow(error.message));text('history-count','가상 예시 조회 실패');filteredRecords=[];renderPagination();}else clearRecord(error.message,'error');}})());
     if(!preview && document.body.dataset.records==='true'){
       clearRecord('검사 기록을 불러오고 있습니다.');
       if(selected && (!/^[1-9][0-9]*$/.test(selected)||Number(selected)>2147483647)){
@@ -147,11 +151,52 @@
     $('history-reset').addEventListener('click',()=>{$('history-form').reset();applyFilters();});
     $('history-size').addEventListener('change',()=>{pageNumber=1;renderHistory();});
     $('history-prev').addEventListener('click',()=>{pageNumber--;renderHistory();});$('history-next').addEventListener('click',()=>{pageNumber++;renderHistory();});
+    const csvDialog=$('csv-dialog');
+    const updateCsvCount=()=>{
+      const day=$('csv-date').value;
+      const count=day?previewRecords.filter(record=>localDay(record.passage.created_at)===day).length:0;
+      text('csv-count',!day?'날짜를 선택하세요.':count?count+'건을 내보냅니다.':'선택한 날짜에 가상 검사 이력이 없습니다.');
+      $('csv-download').disabled=!count;
+    };
+    $('history-csv').addEventListener('click',()=>{
+      const from=$('history-from').value,to=$('history-to').value;
+      $('csv-date').value=from&&from===to?from:localDay(previewRecords[0].passage.created_at);
+      updateCsvCount();csvDialog.showModal();
+    });
+    $('csv-date').addEventListener('input',updateCsvCount);
+    $('csv-cancel').addEventListener('click',()=>csvDialog.close());
+    $('csv-form').addEventListener('submit',event=>{
+      updateCsvCount();if($('csv-download').disabled)event.preventDefault();
+    });
   }
   if(preview&&$('history-back'))$('history-back').href='/preview/inspections'+location.search;
   $('refresh-button').addEventListener('click',refresh);
-  const setMenu=open=>{$('sidebar').classList.toggle('open',open);$('mobile-scrim').hidden=!open;$('menu-button').setAttribute('aria-expanded',String(open));};
-  $('menu-button').addEventListener('click',()=>setMenu(!$('sidebar').classList.contains('open')));$('mobile-scrim').addEventListener('click',()=>setMenu(false));
+  const mobileLayout=matchMedia('(max-width: 980px)');
+  const setMenu=(open,restoreFocus=true)=>{
+    const sidebar=$('sidebar');
+    sidebar.inert=mobileLayout.matches&&!open;
+    sidebar.classList.toggle('open',open);
+    document.body.classList.toggle('menu-open',open);
+    $('mobile-scrim').hidden=!open;
+    $('menu-button').setAttribute('aria-expanded',String(open));
+    if(open)$('menu-close').focus();
+    else if(restoreFocus&&mobileLayout.matches)$('menu-button').focus();
+  };
+  $('menu-button').addEventListener('click',()=>setMenu(!$('sidebar').classList.contains('open')));
+  $('menu-close').addEventListener('click',()=>setMenu(false));
+  $('mobile-scrim').addEventListener('click',()=>setMenu(false));
+  document.addEventListener('keydown',event=>{
+    if(!$('sidebar').classList.contains('open'))return;
+    if(event.key==='Escape'){event.preventDefault();setMenu(false);return;}
+    if(event.key==='Tab'){
+      const items=[...$('sidebar').querySelectorAll('a[href],button:not(:disabled)')].filter(item=>item.getClientRects().length);
+      const first=items[0],last=items.at(-1);
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+    }
+  });
+  mobileLayout.addEventListener('change',()=>setMenu(false,false));
+  setMenu(false,false);
   if($('passage-id'))$('passage-id').value=selected;
   text('today-label',new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'long'}).format(new Date()));
   refresh();

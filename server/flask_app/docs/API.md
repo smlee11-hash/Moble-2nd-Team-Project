@@ -38,3 +38,12 @@
 - `GET /preview/inspections`, `GET /preview/inspections/<id>`, `GET /preview/data`: `UI_PREVIEW_ENABLED=true`일 때만 활성화, 기본404. 예시 응답의 `source=UI_PREVIEW`, `persisted=false`. 실제 API/DB 호출 없음.
 
 목록 검색은 가상 화면 안에서만 실행한다. 미래의 ASP.NET Core 목록 API 경로·필터/정렬·페이지 응답은 아직 합의하지 않았으며 이번 변경에서 추가하지 않았다.
+
+
+## 개발 미리보기 CSV — 2026-10-21
+
+GET /preview/inspections.csv?date=YYYY-MM-DD는 UI_PREVIEW_ENABLED=true일 때만 동작한다.
+선택한 한국 날짜의 메모리 예시 전체를 UTF-8 BOM CSV attachment로 제공하며 API/DB를 호출하지 않는다.
+날짜는 현재 예시 표의 회차 created_at 기준이다. page/검색 필터를 받지 않으며 중복·잘못된 날짜/추가 인자는400, 빈 날짜와 비활성은404다.
+CSV의 파일명/출처에 UI_PREVIEW를 표시한다. 실제 /api/dashboard/export.csv의501 상태는 그대로다.
+이 개발 경로를 ASP.NET Core의 새 목록/저장 계약으로 해석하지 않는다.

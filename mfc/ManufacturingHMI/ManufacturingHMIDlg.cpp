@@ -21,7 +21,7 @@ CString MachineLabel(const MachineStatus& machine)
     if (machine.state == L"RUNNING") return L"운전 중";
     if (machine.state == L"STOPPED") return L"정지";
     if (machine.state == L"IDLE" || machine.state == L"READY") return L"대기";
-    return machine.state; // Preserve actual bench state names, no fabricated RUNNING.
+    return machine.state; // Preserve reported bench states without inventing AUTO/MANUAL.
 }
 CString CameraLabel(const CDataManager& data, const CString& channel)
 {
@@ -49,7 +49,7 @@ BEGIN_MESSAGE_MAP(CManufacturingHMIDlg, CDialogEx)
     ON_BN_CLICKED(IDC_HMI_WEB_HISTORY, &CManufacturingHMIDlg::OnWebHistory)
     ON_MESSAGE(WM_APP + 40, &CManufacturingHMIDlg::OnDataChanged)
     ON_MESSAGE(WM_APP + 42, &CManufacturingHMIDlg::OnApiReadRequested)
-    ON_MESSAGE(WM_APP + 43, &CManufacturingHMIDlg::OnApiReadStopped)
+    ON_MESSAGE(WM_APP + 44, &CManufacturingHMIDlg::OnCameraPreviewRequested)
 END_MESSAGE_MAP()
 
 CManufacturingHMIDlg::CManufacturingHMIDlg(CWnd* parent, bool preview)
@@ -63,6 +63,16 @@ BOOL CManufacturingHMIDlg::OnInitDialog()
 {
     CDialogEx::OnInitDialog(); ModifyStyle(0, WS_CLIPCHILDREN);
     m_apiReader = std::make_unique<CInspectionReader>();
+    m_inspectionWorker = std::make_unique<CInspectionWorker>();
+    if(m_inspectionHandler) m_inspectionWorker->SetHandler(m_inspectionHandler,m_inspectionTimeoutMs);
+    m_cameraPreview = std::make_unique<CCameraPreviewDlg>(m_data, this);
+    m_cameraPreview->SetFrameInbox(m_liveFrames);
+    if (!m_preview)
+    {
+        const CString saved = AfxGetApp()->GetProfileString(L"InspectionServer", L"Url", L"");
+        CString error;
+        if (CApiClient::ValidateBaseUrl(saved, error)) m_data.serverBaseUrl = saved;
+    }
     m_icon = AfxGetApp()->LoadIcon(IDR_MAINFRAME); SetIcon(m_icon, TRUE); SetIcon(m_icon, FALSE);
     // Subclass the real resource controls; do not create duplicates over them.
     m_navigation[0].SubclassDlgItem(IDC_NAV_OPERATION, this);
@@ -97,7 +107,11 @@ BOOL CManufacturingHMIDlg::OnInitDialog()
     m_ready = true;
     SetWindowPos(nullptr, 0, 0, 1600, 900, SWP_NOMOVE | SWP_NOZORDER);
     CenterWindow(); Arrange(); SwitchPage(0);
-    if (!m_preview) { SetTimer(1, 100, nullptr); PostMessage(WM_SYSCOMMAND, SC_MAXIMIZE); }
+    if (!m_preview)
+    {
+        SetTimer(1, 100, nullptr); PostMessage(WM_SYSCOMMAND, SC_MAXIMIZE);
+        if (!m_data.serverBaseUrl.IsEmpty()) PostMessage(WM_APP + 42);
+    }
     return TRUE;
 }
 
@@ -152,21 +166,21 @@ void CManufacturingHMIDlg::Refresh()
     const auto& machine=m_data.machine;
     const bool valid=machine.connected && machine.fresh, pending=m_commands.IsPending();
     const bool start=m_data.StartBlockedReason(pending).IsEmpty();
-    const bool stop=m_data.CanRequestStop(); // STOP is not gated by pending/fresh/state.
+    const bool stop=m_data.CanRequestStop(); // Pending commands or stale reports must not block STOP.
     if (!!m_start.IsWindowEnabled()!=start) m_start.EnableWindow(start);
     if (!!m_stop.IsWindowEnabled()!=stop) m_stop.EnableWindow(stop);
     UpdateText(m_jobLabel, L"조회 검사 ID");
     UpdateText(m_jobValue, m_data.apiInspection ? m_data.apiInspection->inspectionId : CString(L"— (미수신)"));
-    UpdateText(m_recipeLabel, m_data.apiInspection ? (m_data.apiInspection->dataSource == L"DEMO" ? L"시험 조회 제품" : L"DB 조회 제품") : L"조회 제품");
+    UpdateText(m_recipeLabel, L"최근 검사 제품");
     UpdateText(m_recipeValue, m_data.apiInspection ? m_data.DisplayProductType() : CString(L"—"));
-    UpdateText(m_demo, !m_data.apiInspection ? L"API 조회 연결 대기" : m_data.apiInspection->dataSource == L"DEMO" ? L"서버 시험 데이터 DEMO" : L"DB 조회 · 장비 상태 별도");
+    UpdateText(m_demo, !m_data.apiInspection ? L"검사 결과 수신 대기" : m_data.apiInspectionStale ? L"최신 확인 불가 · 과거 결과" : L"서버 최신 검사 결과");
     UpdateText(m_pageTitle, m_page==0 ? L"운전 화면" : L"점검 · 설정");
     UpdateText(m_pageDescription, m_page==0 ? L"동일 검사 ID의 정지 이미지 · API 조회" : L"API 조회 · 통신 · 수동 점검");
     UpdateText(m_sideState, valid && !m_data.simulation ? L"장비 상태 수신" : L"실제 장비 연결 대기");
     UpdateText(m_sideNotice, L"API는 검사 결과 조회용\nArduino 상태와 별개입니다.");
     UpdateText(m_webHistory, m_data.userWebBaseUrl.IsEmpty() ? L"사용자 웹 · 미설정" : L"웹 검사 기록 열기");
     m_webHistory.EnableWindow(!m_data.userWebBaseUrl.IsEmpty());
-    UpdateText(m_footer, L"측면 위치: 구동 시간으로 추정     |     물리 배출: 확인 센서 없음     |     운전 정지: 소프트웨어 정지 요청");
+    UpdateText(m_footer, L"위치 확인: TOP · SIDE 센서 2개     |     서보모터 3개     |     운전 정지: 소프트웨어 정지 요청");
     SYSTEMTIME time{}; GetLocalTime(&time); CString clock; clock.Format(L"%02u:%02u:%02u",time.wHour,time.wMinute,time.wSecond); UpdateText(m_clock,clock);
     CString values[]={MachineLabel(machine),valid?ProcessLabel(machine.processStep):CString(L"확인 불가"),
         valid?(m_data.simulation?CString(L"시연 · 실제 미연결"):CString(L"상태 수신 중")):CString(L"미연결 / 수신 만료"),
@@ -186,13 +200,26 @@ void CManufacturingHMIDlg::Refresh()
 void CManufacturingHMIDlg::SwitchPage(int page)
 {
     if(page<0||page>=2||!m_ready) return;
+    if(page==1 && !m_data.machine.connected) static_cast<CConfigDlg*>(m_pages[1].get())->RefreshPorts();
     m_page=page;
     for(int i=0;i<2;++i) {m_pages[i]->ShowWindow(i==page?SW_SHOW:SW_HIDE);m_navigation[i].selected=i==page;m_navigation[i].Invalidate(FALSE);}
     Refresh();
 }
 void CManufacturingHMIDlg::OnNavigate(UINT id) {SwitchPage(static_cast<int>(id-IDC_NAV_OPERATION));}
 void CManufacturingHMIDlg::OnStart() {if(m_data.StartBlockedReason(m_commands.IsPending()).IsEmpty())m_commands.Submit(L"AUTO_START");Refresh();}
-void CManufacturingHMIDlg::OnStop() {m_commands.Submit(L"AUTO_STOP");Refresh();}
+void CManufacturingHMIDlg::OnStop()
+{
+    if(m_inspectionWorker) {
+        m_inspectionWorker->Cancel(L"운전 정지 요청 · 검사 취소");
+        m_data.currentInspection=m_inspectionWorker->State();
+    }
+    m_commands.Submit(L"AUTO_STOP");Refresh();
+}
+void CManufacturingHMIDlg::SetInspectionHandler(CInspectionWorker::Handler handler, unsigned timeoutMs)
+{
+    m_inspectionHandler=std::move(handler);m_inspectionTimeoutMs=timeoutMs;
+    if(m_inspectionWorker) m_inspectionWorker->SetHandler(m_inspectionHandler,timeoutMs);
+}
 void CManufacturingHMIDlg::OnWebHistory()
 {
     CString url=m_data.userWebBaseUrl;
@@ -204,32 +231,32 @@ void CManufacturingHMIDlg::OnWebHistory()
     if(result<=32)AfxMessageBox(L"웹 브라우저를 열지 못했습니다. 서버 주소와 기본 브라우저를 확인해 주세요.");
 }
 LRESULT CManufacturingHMIDlg::OnDataChanged(WPARAM,LPARAM) {Refresh();return 0;}
+LRESULT CManufacturingHMIDlg::OnCameraPreviewRequested(WPARAM, LPARAM)
+{
+    if (m_cameraPreview) m_cameraPreview->Open(!m_preview);
+    return 0;
+}
 LRESULT CManufacturingHMIDlg::OnApiReadRequested(WPARAM, LPARAM)
 {
     auto* settings = static_cast<CConfigDlg*>(m_pages[1].get());
-    const CString url = settings->ServerUrl(), path = settings->InspectionPath();
+    const CString url = settings->ServerUrl();
     CString error;
-    if (!CApiClient::ValidateBaseUrl(url, error) || path.IsEmpty())
+    if (!CApiClient::ValidateBaseUrl(url, error))
     {
-        m_data.apiReadError = path.IsEmpty() ? L"조회할 양수 회차 번호를 확인해 주세요." : error;
+        m_data.apiReadError = error;
         Refresh(); return 0;
     }
-    m_data.serverBaseUrl = url; m_data.apiResultPath = path;
-    m_data.apiGeneration = m_apiReader->Start(url, path);
+    m_data.serverBaseUrl = url;
+    // Test windows never read/write the operator's persistent settings.
+    if (!m_preview && !AfxGetApp()->WriteProfileString(L"InspectionServer", L"Url", url))
+        m_data.Log(L"서버 주소 저장 실패 · 현재 실행에서는 입력 주소로 연결합니다.");
+    m_data.apiGeneration = m_apiReader->Start(url);
     m_data.apiInspectionSequence = 0;
     m_data.apiRequestSequence = 0; m_data.apiPolling = true;
     m_data.apiConnected = false; m_data.apiInspection.reset(); m_data.apiInspectionStale = false;
-    m_data.apiReadError.Empty(); m_data.apiHealthText = L"실제 health 응답 대기";
+    m_data.apiReadError.Empty(); m_data.apiLastResultAt.Empty(); m_data.apiHealthText = L"실제 health 응답 대기";
+    m_data.apiResultText = L"최신 검사 결과 수신 대기";
     Refresh(); return 0;
-}
-LRESULT CManufacturingHMIDlg::OnApiReadStopped(WPARAM, LPARAM)
-{
-    if (m_apiReader) m_data.apiGeneration = m_apiReader->Stop();
-    m_data.apiInspectionSequence = 0;
-    m_data.apiPolling = false; m_data.apiConnected = false; m_data.apiRequestBusy = false;
-    m_data.apiInspectionStale = m_data.apiInspection != nullptr;
-    m_data.apiHealthText = L"조회 중지 · 연결 상태 갱신 안 함";
-    m_data.apiReadError.Empty(); Refresh(); return 0;
 }
 void CManufacturingHMIDlg::DrainApiEvents()
 {
@@ -245,10 +272,18 @@ void CManufacturingHMIDlg::DrainApiEvents()
             m_data.apiHealthText = event.success ? L"health HTTP 200 · API 실행 확인 (DB 준비와 별개)" : event.error;
             if (!event.success) { m_data.apiReadError=event.error; m_data.apiInspectionStale=m_data.apiInspection!=nullptr; }
         }
+        else if (event.kind == ApiReadEvent::Kind::NoInspection)
+        {
+            m_data.apiInspection.reset(); m_data.apiInspectionSequence = 0;
+            m_data.apiLastResultAt.Empty();
+            m_data.apiInspectionStale = false; m_data.apiReadError.Empty();
+            m_data.apiResultText = L"저장된 검사 결과 없음";
+        }
         else if (event.kind == ApiReadEvent::Kind::Failure)
         {
             m_data.apiReadError = event.error;
             m_data.apiInspectionStale = m_data.apiInspection != nullptr;
+            m_data.apiResultText = L"최신 검사 결과 확인 불가";
         }
         else if (event.inspection && event.success)
         {
@@ -258,17 +293,43 @@ void CManufacturingHMIDlg::DrainApiEvents()
                 (!m_data.apiInspection || event.requestSequence != m_data.apiInspectionSequence ||
                  m_data.apiInspection->inspectionId != event.inspection->inspectionId)) continue;
             if (event.kind == ApiReadEvent::Kind::Inspection) m_data.apiInspectionSequence = event.requestSequence;
+            if (event.kind == ApiReadEvent::Kind::Inspection) m_data.apiLastResultAt = NowText();
             m_data.apiInspection = event.inspection; m_data.apiInspectionStale = false;
+            m_data.apiResultText = L"최신 검사 결과 수신";
             m_data.apiReadError.Empty();
         }
     }
     m_data.apiRequestBusy = m_apiReader->IsBusy();
 }
-void CManufacturingHMIDlg::OnTimer(UINT_PTR id) {if(id==1){static_cast<CConfigDlg*>(m_pages[1].get())->PumpSerial();m_commands.Tick(GetTickCount64());DrainApiEvents();Refresh();}CDialogEx::OnTimer(id);}
+void CManufacturingHMIDlg::OnTimer(UINT_PTR id)
+{
+    if (id == 1 && m_ready)
+    {
+        static_cast<CConfigDlg*>(m_pages[1].get())->PumpSerial();
+        m_liveFrames->DrainTo(m_data);
+        m_commands.Tick(GetTickCount64());
+        if(m_inspectionWorker) {
+            m_inspectionWorker->Pump(m_data.machine);
+            m_data.currentInspection=m_inspectionWorker->State();
+        }
+        DrainApiEvents();
+        Refresh();
+    }
+    CDialogEx::OnTimer(id);
+}
 void CManufacturingHMIDlg::OnSize(UINT type,int x,int y) {CDialogEx::OnSize(type,x,y);Arrange();}
 void CManufacturingHMIDlg::OnGetMinMaxInfo(MINMAXINFO* info) {CDialogEx::OnGetMinMaxInfo(info);info->ptMinTrackSize=CPoint(1280,800);}
 void CManufacturingHMIDlg::OnCancel() {EndDialog(IDCANCEL);}
-void CManufacturingHMIDlg::OnDestroy() {KillTimer(1);if(m_pages[1])static_cast<CConfigDlg*>(m_pages[1].get())->CloseSerial();m_apiReader.reset();CDialogEx::OnDestroy();}
+void CManufacturingHMIDlg::OnDestroy()
+{
+    KillTimer(1);
+    if(m_inspectionWorker) m_inspectionWorker->Cancel(L"프로그램 종료");
+    m_inspectionWorker.reset();
+    if (m_pages[1]) static_cast<CConfigDlg*>(m_pages[1].get())->CloseSerial();
+    m_liveFrames->Close();
+    if (m_cameraPreview && m_cameraPreview->GetSafeHwnd()) m_cameraPreview->DestroyWindow();
+    m_cameraPreview.reset(); m_apiReader.reset(); CDialogEx::OnDestroy();
+}
 BOOL CManufacturingHMIDlg::OnEraseBkgnd(CDC*) {return TRUE;}
 HBRUSH CManufacturingHMIDlg::OnCtlColor(CDC* dc,CWnd* control,UINT type)
 {

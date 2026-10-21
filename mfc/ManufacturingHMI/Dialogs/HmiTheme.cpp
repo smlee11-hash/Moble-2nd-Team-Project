@@ -282,8 +282,9 @@ void CHmiApiImage::SetInspection(const ApiInspectionSnapshot* snapshot, const Ap
     const CString imageState = valid ? camera->imageState : CString();
     const CString url = valid ? camera->imageUrl : CString();
     const bool demo = valid && snapshot->dataSource == L"DEMO";
+    const bool local = valid && snapshot->dataSource == L"LOCAL_INSPECTION";
     const bool permitted = valid && !stale && status != L"PENDING" && status != L"NOT_REQUIRED"
-        && status != L"ERROR" && !url.IsEmpty() && imageState == L"READY";
+        && status != L"ERROR" && (local || !url.IsEmpty()) && imageState == L"READY";
     const auto bytes = permitted ? camera->imageBytes : nullptr;
     CString notice;
     if (!valid) notice = L"검사 결과 수신 대기";
@@ -291,20 +292,20 @@ void CHmiApiImage::SetInspection(const ApiInspectionSnapshot* snapshot, const Ap
     else if (status == L"NOT_REQUIRED") notice = L"해당 없음 (N/A)";
     else if (status == L"PENDING") notice = L"검사 대기";
     else if (status == L"ERROR") notice = L"검사 실행 오류 · 이미지 표시 안 함";
-    else if (url.IsEmpty() || imageState == L"NONE" || imageState == L"MISSING") notice = L"이미지 없음";
+    else if ((!local && url.IsEmpty()) || imageState == L"NONE" || imageState == L"MISSING") notice = L"이미지 없음";
     else if (imageState == L"ERROR") notice = L"이미지 수신 실패";
-    else if (!bytes || bytes->empty()) notice = L"이미지 다운로드 대기";
+    else if (!bytes || bytes->empty()) notice = local ? L"검사 이미지 대기" : L"이미지 다운로드 대기";
 
     const bool changed = m_inspectionId != id || m_requestSequence != sequence || m_bytes != bytes
         || m_status != status || m_imageState != imageState || m_imageUrl != url
-        || m_demo != demo || m_stale != stale;
+        || m_demo != demo || m_stale != stale || m_local != local;
     if (changed)
     {
         // Reset before decoding so another product's photograph cannot survive a
         // missing/invalid/new channel response, even when an URL is reused.
         m_image.Destroy(); m_decodeError.Empty(); m_bytes = bytes;
         m_inspectionId = id; m_requestSequence = sequence; m_status = status;
-        m_imageState = imageState; m_imageUrl = url; m_demo = demo; m_stale = stale;
+        m_imageState = imageState; m_imageUrl = url; m_demo = demo; m_stale = stale; m_local = local;
         if (bytes && !bytes->empty())
         {
             const size_t size = bytes->size();

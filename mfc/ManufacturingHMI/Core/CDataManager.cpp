@@ -100,10 +100,39 @@ CString ResultLabel(const CString& code)
 
 CString ProcessLabel(const CString& code)
 {
+    if (code == L"WAIT_PRODUCT") return L"TOP 센서 제품 감지 대기";
+    if (code == L"RESTART_WAIT") return L"재출력 대기";
+    if (code == L"TOP_DELAY") return L"TOP 감지 후 보정 이송";
+    if (code == L"TOP_SETTLE") return L"TOP 촬영 전 안정화";
+    if (code == L"WAIT_TOP_RESULT") return L"TOP 검사 결과 대기";
+    if (code == L"SEEK_SIDE") return L"SIDE 센서 위치로 이송";
+    if (code == L"SIDE_DELAY") return L"SIDE 감지 후 보정 이송";
+    if (code == L"SIDE_SETTLE") return L"SIDE 촬영 전 안정화";
+    if (code == L"WAIT_SIDE_RESULT") return L"좌·우 검사 결과 대기";
+    if (code == L"MOVE_SERVO2") return L"서보모터2 위치로 추가 이송";
+    if (code == L"SERVO2_SETTLE") return L"서보모터2 앞 안정화";
+    if (code == L"EJECT_OUT") return L"배출 출력 진행";
+    if (code == L"EJECT_HOLD") return L"배출 출력 유지";
+    if (code == L"EJECT_HOME") return L"배출 서보 복귀 출력";
+    if (code == L"EJECT_SETTLE") return L"배출 후 안정화 대기";
+    if (code == L"WAIT_LABEL_POLICY") return L"라벨 불량 처리 정책 대기";
+    if (code == L"WAIT_ROUTE_CHOICE") return L"분류 목표 선택 대기";
+    if (code == L"WAIT_AUX_READY") return L"보조 장치 준비 보고 대기";
+    if (code == L"TRANSFER_AUX") return L"보조 컨베이어로 전달 출력";
+    if (code == L"WAIT_CLEAR") return L"제품 비움 확인 대기";
+    if (code == L"STOP_PENDING") return L"정지 요청 · 보고 대기";
+    if (code == L"FAULT") return L"설비 FAULT";
     if (code == L"IDLE") return L"대기";
     if (code == L"WAIT_TOP_IR") return L"상부 위치 IR 대기";
     if (code == L"TOP_INSPECTION") return L"상부 YOLO 검사";
-    if (code == L"MOVE_SIDE") return L"측면 위치 이동 · 시간 추정";
+    if (code == L"MOVE_SIDE" || code == L"SEEK_SIDE") return L"SIDE 센서 위치로 이송";
+    if (code == L"WAIT_PRODUCT") return L"TOP 센서 제품 감지 대기";
+    if (code == L"TOP_STOP_DELAY" || code == L"TOP_DELAY") return L"TOP 센서 감지 후 보정 이송";
+    if (code == L"SIDE_STOP_DELAY" || code == L"SIDE_DELAY") return L"SIDE 센서 감지 후 보정 이송";
+    if (code == L"TOP_SETTLE") return L"TOP 검사 전 안정화";
+    if (code == L"SIDE_SETTLE") return L"측면 검사 전 안정화";
+    if (code == L"WAIT_TOP_RESULT") return L"상부 검사 결과 대기";
+    if (code == L"WAIT_SIDE_RESULT") return L"좌·우 검사 결과 대기";
     if (code == L"SIDE_INSPECTION") return L"좌·우 OpenCV 검사";
     if (code == L"CLASSIFICATION") return L"최종 판정 · 분류";
     if (code == L"DISCHARGE") return L"배출 요청";
@@ -136,7 +165,6 @@ CDataManager::CDataManager(bool demoFixture)
     machine.mainConveyor = L"STOP";
     machine.subConveyor = L"STOP";
     machine.servoState = L"IDLE";
-    machine.sideTargetMs = 1800; // Fixture value only, not an approved setting.
     machine.lastReceived = NowText();
     job.jobId = L"JOB-DEMO-001";
     job.productType = L"MCP3008";
@@ -233,8 +261,10 @@ CString CDataManager::DisplayProductType() const
 CString CDataManager::StartBlockedReason(bool commandPending) const
 {
     if (!machine.connected || !machine.fresh) return L"Arduino 미연결 · 최신 상태 확인 필요";
-    if (commandPending || m_commandPending) return L"이전 명령의 ACK / 상태 보고 대기 중";
+    if (commandPending || m_commandPending) return simulation ?
+        CString(L"이전 명령의 ACK / 상태 보고 대기 중") : CString(L"이전 요청의 송신 / MCU 보고 대기 중");
     if (machine.state == L"FAULT" || machine.faultCode != 0) return L"설비 FAULT 확인 필요";
+    if (!simulation) return L"자동 운전 명령 미연동 · 현재는 상태 조회·운전 정지만 지원";
     if (machine.mode != L"AUTO") return L"AUTO 모드 상태 보고 필요";
     if (machine.state != L"STOPPED" || machine.inspectionBusy)
         return L"운전 정지 및 검사 종료 상태 보고 필요";
@@ -423,6 +453,8 @@ void CDataManager::SetMcuConnected(bool connected)
     ++m_connectivityGeneration;
     machine.connected = connected;
     machine.fresh = connected;
+    machine.topIrKnown = machine.sideIrKnown = false;
+    machine.lastTopSensorTick = machine.lastSideSensorTick = 0;
     // Last reported outputs/state remain unchanged on disconnect. UI must gate
     // them with connected/fresh and show unknown, never infer a stopped machine.
     if (connected)
@@ -452,6 +484,8 @@ void CDataManager::SetSerialLink(bool connected, std::uint64_t generation)
     if (simulation) return;
     ++m_connectionEpoch; ++m_connectivityGeneration;
     machine.connected=connected; machine.fresh=false;
+    machine.topIrKnown=machine.sideIrKnown=false;
+    machine.lastTopSensorTick=machine.lastSideSensorTick=0;
     machine.serialGeneration=generation; machine.lastSerialTick=0;
     machine.requestContext={};machine.mcuSession.Empty();machine.mcuView.Empty();
     machine.mcuPassage=machine.mcuRequest=machine.lastInspectionRequest=0;
@@ -473,10 +507,18 @@ void CDataManager::MarkSerialStopRequested()
 void CDataManager::MarkSerialStopWritten(){machine.stopWritten=true;}
 void CDataManager::ExpireSerialStatus(ULONGLONG now)
 {
+    if (simulation) return;
+    // STATUS freshness cannot make an old edge report current again. Each
+    // sensor needs its own explicit value within the same bounded lifetime.
+    if (machine.topIrKnown && now>=machine.lastTopSensorTick &&
+        now-machine.lastTopSensorTick>3000) machine.topIrKnown=false;
+    if (machine.sideIrKnown && now>=machine.lastSideSensorTick &&
+        now-machine.lastSideSensorTick>3000) machine.sideIrKnown=false;
     if (!simulation && machine.connected && machine.fresh &&
         now>=machine.lastSerialTick && now-machine.lastSerialTick>3000)
     {
         machine.fresh=false;machine.requestContext={};
+        machine.topIrKnown=machine.sideIrKnown=false;
         Log(L"[Serial] MCU 상태 3초 만료 · 출력/위치 확인 불가");
     }
 }
@@ -486,18 +528,30 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
     const auto wide=[](const std::string& text){return CString(CStringA(text.c_str()));};
     Log(L"[Mega RX] "+wide(message.raw));
     if (!message.valid) {Log(L"[Mega 해석 오류] "+wide(message.error));return;}
+    const auto sensorValue=[&](const char* field,bool& value,bool& known,ULONGLONG& tick) {
+        if (!message.fields.count(field)) return;
+        std::uint32_t low=0;
+        if (!message.UInt(field,low) || low>1) {known=false;return;}
+        value=low!=0;known=true;tick=now;
+    };
     if (message.kind==MegaMessageKind::Boot)
     {
         machine.requestContext={};machine.mcuSession.Empty();
         machine.mcuPassage=machine.mcuRequest=machine.lastInspectionRequest=0;
         machine.fresh=false;machine.inspectionBusy=false;machine.stopWritten=false;
+        machine.topIrKnown=machine.sideIrKnown=false;
+        machine.lastTopSensorTick=machine.lastSideSensorTick=0;
         machine.state=machine.stopRequested?L"STOP_PENDING":L"UNKNOWN";
         Log(L"[Mega 재부팅 안내] 회차 무효 · 자동 세션/재개 없음");return;
     }
     if (message.kind==MegaMessageKind::Status || message.kind==MegaMessageKind::State)
     {
         const CString session=wide(message.Get("SESSION"));
-        if (machine.mcuSession!=session) {machine.requestContext={};machine.lastInspectionRequest=0;}
+        if (machine.mcuSession!=session) {
+            machine.requestContext={};machine.lastInspectionRequest=0;
+            machine.topIrKnown=machine.sideIrKnown=false;
+            machine.lastTopSensorTick=machine.lastSideSensorTick=0;
+        }
         machine.mcuSession=session;message.UInt("PASSAGE",machine.mcuPassage);
         machine.reportedMcuState=wide(message.Get("STATE"));
         machine.lastSerialTick=now;machine.fresh=true;machine.lastReceived=NowText();
@@ -517,14 +571,18 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
         if (message.UInt("MOTOR_PWM",pwm) && (!machine.stopRequested || pwm==0)) {
             CString value;value.Format(L"PWM %u (MCU 출력)",pwm);machine.mainConveyor=pwm?value:CString(L"STOP");
         }
+        sensorValue("TOP_LOW",machine.topIr,machine.topIrKnown,machine.lastTopSensorTick);
+        sensorValue("SIDE_LOW",machine.sideIr,machine.sideIrKnown,machine.lastSideSensorTick);
     }
     else if (message.kind==MegaMessageKind::Sensor) {
-        std::uint32_t low=0;message.UInt("LOW",low);
-        if(message.Get("SENSOR")=="TOP")machine.topIr=low!=0;else machine.sideIr=low!=0;
+        if(message.Get("SENSOR")=="TOP")
+            sensorValue("LOW",machine.topIr,machine.topIrKnown,machine.lastTopSensorTick);
+        else sensorValue("LOW",machine.sideIr,machine.sideIrKnown,machine.lastSideSensorTick);
     }
-    else if (message.kind==MegaMessageKind::Other && message.fields.count("TOP_LOW")) {
-        std::uint32_t low=0;message.UInt("TOP_LOW",low);machine.topIr=low!=0;
-        message.UInt("SIDE_LOW",low);machine.sideIr=low!=0;
+    else if (message.kind==MegaMessageKind::Other &&
+        (message.fields.count("TOP_LOW") || message.fields.count("SIDE_LOW"))) {
+        sensorValue("TOP_LOW",machine.topIr,machine.topIrKnown,machine.lastTopSensorTick);
+        sensorValue("SIDE_LOW",machine.sideIr,machine.sideIrKnown,machine.lastSideSensorTick);
     }
     else if (message.kind==MegaMessageKind::Output) {
         std::uint32_t pwm=0;message.UInt("MAIN_PWM",pwm);

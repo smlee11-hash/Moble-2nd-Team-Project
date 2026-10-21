@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -195,9 +195,12 @@
     </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="Dialogs\CAlarmDlg.h" />
     <ClInclude Include="Dialogs\CConfigDlg.h" />
     <ClInclude Include="Dialogs\CJobRecipeDlg.h" />
+    <ClInclude Include="Dialogs\CAlarmDlg.h" />
+    <ClInclude Include="Models\CurrentInspection.h" />
+    <ClInclude Include="Core\CInspectionWorker.h" />
+    <ClInclude Include="Core\COperatorManagement.h" />
     <ClInclude Include="Dialogs\CManualDlg.h" />
     <ClInclude Include="Dialogs\CMonitoringDlg.h" />
     <ClInclude Include="framework.h" />
@@ -218,14 +221,17 @@
     <ClInclude Include="Core\CCommandManager.h" />
     <ClInclude Include="Core\CDataManager.h" />
     <ClInclude Include="Communication\CApiClient.h" />
+    <ClInclude Include="Communication\CCameraFrameInbox.h" />
     <ClInclude Include="Communication\CSerialManager.h" />
     <ClInclude Include="Communication\CMegaBenchProtocol.h" />
     <ClInclude Include="Dialogs\CCameraPreviewDlg.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Dialogs\CAlarmDlg.cpp" />
     <ClCompile Include="Dialogs\CConfigDlg.cpp" />
     <ClCompile Include="Dialogs\CJobRecipeDlg.cpp" />
+    <ClCompile Include="Dialogs\CAlarmDlg.cpp" />
+    <ClCompile Include="Core\CInspectionWorker.cpp" />
+    <ClCompile Include="Core\COperatorManagement.cpp" />
     <ClCompile Include="Dialogs\CManualDlg.cpp" />
     <ClCompile Include="Dialogs\CMonitoringDlg.cpp" />
     <ClCompile Include="ManufacturingHMI.cpp" />

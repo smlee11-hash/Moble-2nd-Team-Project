@@ -99,7 +99,7 @@ private:
     std::shared_ptr<const std::vector<BYTE>> m_bytes;
     CString m_inspectionId, m_status, m_imageState, m_imageUrl, m_notice, m_decodeError;
     std::uint64_t m_requestSequence = 0;
-    bool m_demo = false, m_stale = false;
+    bool m_demo = false, m_stale = false, m_local = false;
     void DrawCanvas(CDC&);
     afx_msg void OnPaint();
     afx_msg LRESULT OnPrintClient(WPARAM, LPARAM);

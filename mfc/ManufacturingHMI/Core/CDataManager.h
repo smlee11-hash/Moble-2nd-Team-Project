@@ -5,6 +5,8 @@
 #include "../Models/JobRecipe.h"
 #include "../Models/CameraFrame.h"
 #include "../Models/ApiInspection.h"
+#include "../Models/CurrentInspection.h"
+#include "COperatorManagement.h"
 #include <array>
 #include <deque>
 #include <vector>
@@ -27,6 +29,8 @@ public:
     std::vector<InspectionResult> inspections;
     std::vector<QualityAlert> alerts;
     JobRecipe job;
+    COperatorManagement operations;
+    CurrentInspectionState currentInspection;
     ProductionSummary production;
     std::deque<CString> events;
     bool apiConnected = false;
@@ -36,12 +40,11 @@ public:
     int selectedInspection = 0;
     int selectedAlert = 0;
     CString draftRecipeId;
-    CString serverBaseUrl = L"http://127.0.0.1:5000";
+    CString serverBaseUrl; // Loaded from the operator's saved connection setting.
     CString userWebBaseUrl; // Flask user web is a separate, currently unconfigured address.
     std::shared_ptr<const ApiInspectionSnapshot> apiInspection;
     bool apiPolling = false, apiRequestBusy = false, apiInspectionStale = false;
-    CString apiHealthText = L"미연결", apiReadError;
-    CString apiResultPath = L"/api/v1/mfc/demo/inspections/defect";
+    CString apiHealthText = L"미연결", apiReadError, apiResultText, apiLastResultAt;
     std::uint64_t apiGeneration = 0, apiRequestSequence = 0, apiInspectionSequence = 0;
     CString previewProductType = L"MCP3008"; // UI preview, never an applied recipe.
 
@@ -61,6 +64,7 @@ public:
     void DisconnectCamera(const CString& channel);
     const QualityAlert* SelectedAlert() const;
     bool CanChangeJob() const;
+    bool HasPendingCommand() const { return m_commandPending; }
     bool StartDemoJob();
     bool FinishDemoJob();
     bool ApplyDemoRecipe(const CString&);

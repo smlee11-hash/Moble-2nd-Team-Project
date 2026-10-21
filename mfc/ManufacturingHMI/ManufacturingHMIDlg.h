@@ -2,6 +2,8 @@
 #include "resource.h"
 #include "Dialogs/HmiTheme.h"
 #include "Communication/CInspectionReader.h"
+#include "Dialogs/CCameraPreviewDlg.h"
+#include "Core/CInspectionWorker.h"
 #include <array>
 
 class CManufacturingHMIDlg : public CDialogEx
@@ -9,6 +11,11 @@ class CManufacturingHMIDlg : public CDialogEx
 public:
     CManufacturingHMIDlg(CWnd* parent = nullptr, bool preview = false);
     enum { IDD = IDD_MANUFACTURINGHMI_DIALOG };
+    // Hand this shared inbox to the capture worker; workers never touch CWnd or data.
+    std::shared_ptr<CCameraFrameInbox> LiveFrameInbox() const { return m_liveFrames; }
+    // UI-thread setup only. The handler must own its captures, honour cancellation,
+    // and never touch CWnd, command sending, production counts or DB writes.
+    void SetInspectionHandler(CInspectionWorker::Handler handler, unsigned timeoutMs = 5000);
 protected:
     BOOL OnInitDialog() override;
     void OnOK() override {}
@@ -27,7 +34,7 @@ protected:
     afx_msg void OnWebHistory();
     afx_msg LRESULT OnDataChanged(WPARAM, LPARAM);
     afx_msg LRESULT OnApiReadRequested(WPARAM, LPARAM);
-    afx_msg LRESULT OnApiReadStopped(WPARAM, LPARAM);
+    afx_msg LRESULT OnCameraPreviewRequested(WPARAM, LPARAM);
     DECLARE_MESSAGE_MAP()
 private:
     friend class CHmiUiSmokeApp;
@@ -36,8 +43,12 @@ private:
     CDataManager m_data;
     CCommandManager m_commands;
     std::unique_ptr<CInspectionReader> m_apiReader;
-    // Alarm/Job/Recipe classes and resources remain in the project.
-    // The normal operator interface creates only these two pages.
+    std::unique_ptr<CInspectionWorker> m_inspectionWorker;
+    CInspectionWorker::Handler m_inspectionHandler;
+    unsigned m_inspectionTimeoutMs = 5000;
+    std::shared_ptr<CCameraFrameInbox> m_liveFrames = std::make_shared<CCameraFrameInbox>();
+    std::unique_ptr<CCameraPreviewDlg> m_cameraPreview;
+    // The operator interface owns the monitoring and configuration pages.
     std::array<std::unique_ptr<CHmiPage>, 2> m_pages;
     std::array<CHmiButton, 2> m_navigation;
     CHmiButton m_start, m_stop, m_webHistory;

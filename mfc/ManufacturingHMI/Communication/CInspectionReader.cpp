@@ -16,11 +16,11 @@ CInspectionReader::~CInspectionReader()
     if (m_worker.joinable()) m_worker.join();
 }
 
-std::uint64_t CInspectionReader::Start(const CString& base, const CString& path)
+std::uint64_t CInspectionReader::Start(const CString& base)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     if (m_config.cancelled) m_config.cancelled->store(true);
-    m_config = {base, path, ++m_generation, std::make_shared<std::atomic_bool>(false)};
+    m_config = {base, ++m_generation, std::make_shared<std::atomic_bool>(false)};
     m_enabled = true; m_inbox.clear();
     if (!m_worker.joinable()) m_worker = std::thread(&CInspectionReader::Run, this);
     m_wake.notify_all();
@@ -93,9 +93,17 @@ void CInspectionReader::ReadCycle(const RequestConfig& config, std::uint64_t seq
     const auto health = client.CheckHealth(config.cancelled.get());
     Emit(config, eventFor(ApiReadEvent::Kind::Health, health));
     if (!health.success || config.cancelled->load()) return;
-    const auto response = client.Get(config.path, config.cancelled.get());
+    const auto response = client.Get(LatestPath, config.cancelled.get());
     if (config.cancelled->load()) return;
-    if (!response.success) { Emit(config, eventFor(ApiReadEvent::Kind::Failure, response)); return; }
+    if (!response.success)
+    {
+        // Only the backend's explicit empty-DB code is a normal empty result.
+        // Other 404 responses still indicate a bad route or failed lookup.
+        if (response.statusCode == 404 && ApiServerErrorCode(response.body) == L"NO_INSPECTIONS")
+            Emit(config, eventFor(ApiReadEvent::Kind::NoInspection, response));
+        else Emit(config, eventFor(ApiReadEvent::Kind::Failure, response));
+        return;
+    }
     ApiInspectionSnapshot snapshot; CString error;
     if (!ParseInspectionJson(response.body, snapshot, error))
     {
@@ -103,28 +111,11 @@ void CInspectionReader::ReadCycle(const RequestConfig& config, std::uint64_t seq
         event.success = false; event.error = L"검사 응답 형식 오류 · " + error;
         Emit(config, std::move(event)); return;
     }
-    const CString demoPrefix = L"/api/v1/mfc/demo/inspections/";
-    const bool demoPath = config.path.Left(demoPrefix.GetLength()) == demoPrefix;
-    if ((demoPath && snapshot.dataSource != L"DEMO") || (!demoPath && snapshot.dataSource != L"DATABASE"))
+    if (snapshot.dataSource != L"DATABASE" || !snapshot.passageId)
     {
         auto event = eventFor(ApiReadEvent::Kind::Failure, response);
-        event.success = false; event.error = L"조회 경로와 data_source가 다릅니다. 시험 / 실제 응답을 확인해 주세요.";
+        event.success = false; event.error = L"실제 검사 응답이 아닙니다. DATABASE와 회차 번호를 확인해 주세요.";
         Emit(config, std::move(event)); return;
-    }
-    const CString databasePrefix = L"/api/v1/mfc/inspections/";
-    if (config.path.Left(databasePrefix.GetLength()) == databasePrefix &&
-        config.path.Mid(databasePrefix.GetLength()) != L"latest")
-    {
-        const CString idText = config.path.Mid(databasePrefix.GetLength());
-        wchar_t* end = nullptr;
-        const auto requestedId = _wcstoi64(idText, &end, 10);
-        if (idText.IsEmpty() || !end || *end || requestedId <= 0 ||
-            !snapshot.passageId || *snapshot.passageId != requestedId)
-        {
-            auto event = eventFor(ApiReadEvent::Kind::Failure, response);
-            event.success = false; event.error = L"요청한 회차와 응답 passage_id가 다릅니다. 현재 결과로 표시하지 않습니다.";
-            Emit(config, std::move(event)); return;
-        }
     }
     for (auto& camera : snapshot.cameras)
     {

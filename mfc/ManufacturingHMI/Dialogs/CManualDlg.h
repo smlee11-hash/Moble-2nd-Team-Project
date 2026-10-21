@@ -32,8 +32,7 @@ protected:
         IdAuxStop,
         IdServo1,
         IdServo2,
-        IdServo3,
-        IdServo4
+        IdServo3
     };
 
     afx_msg void OnManualAction(UINT id);

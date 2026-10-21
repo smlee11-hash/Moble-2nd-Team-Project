@@ -15,7 +15,13 @@ CString CommandLabel(const CommandResult& command)
     if (command.command == L"AUX_FORWARD") return L"보조 정회전";
     if (command.command == L"AUX_REVERSE") return L"보조 역회전";
     if (command.command == L"AUX_STOP") return L"보조 정지";
-    if (command.command == L"SERVO_TEST") return L"서보 " + command.argument + L" 시험";
+    if (command.command == L"SERVO_TEST")
+    {
+        if (command.argument == L"1") return L"서보모터1 시험";
+        if (command.argument == L"2") return L"서보모터2 시험";
+        if (command.argument == L"3") return L"서보모터3 시험";
+        return L"서보 시험";
+    }
     if (command.command == L"AUTO_START") return L"자동 시작";
     if (command.command == L"AUTO_STOP" || command.command == L"!") return L"운전 정지";
     return command.command;
@@ -37,7 +43,7 @@ CString PhaseLabel(const CString& phase)
 }
 
 BEGIN_MESSAGE_MAP(CManualDlg, CHmiPage)
-    ON_CONTROL_RANGE(BN_CLICKED, IdRequestManual, IdServo4, &CManualDlg::OnManualAction)
+    ON_CONTROL_RANGE(BN_CLICKED, IdRequestManual, IdServo3, &CManualDlg::OnManualAction)
 END_MESSAGE_MAP()
 
 CManualDlg::CManualDlg(CDataManager& data, CCommandManager& commands, CWnd* parent)
@@ -75,12 +81,11 @@ void CManualDlg::Build()
     Text(0, L"AUTO 운전 또는 검사 중에는 점검 출력을 차단합니다.",
         {840, 222, 1198, 266}, 9, Hmi::Muted);
 
-    Panel({1230, 0, 1660, 348}, L"서보모터 4개", L"물리 매핑 미확정");
+    Panel({1230, 0, 1660, 348}, L"서보모터 3개", L"MCU 장치 대응 확인 필요");
     Text(IdServoState, L"서보 출력 보고: 상태 확인 불가", {1250, 52, 1640, 76}, 9, Hmi::Amber, true);
-    Button(IdServo1, L"서보 1 시험", {1250, 88, 1390, 122});
-    Button(IdServo2, L"서보 2 시험", {1402, 88, 1542, 122});
-    Button(IdServo3, L"서보 3 시험", {1250, 134, 1390, 168});
-    Button(IdServo4, L"서보 4 시험", {1402, 134, 1542, 168});
+    Button(IdServo1, L"서보모터1", {1250, 88, 1490, 122});
+    Button(IdServo2, L"서보모터2", {1250, 134, 1490, 168});
+    Button(IdServo3, L"서보모터3", {1250, 180, 1490, 214});
     Text(0, L"메인·보조 컨베이어가 모두 정지한 뒤 시험합니다.",
         {1250, 222, 1640, 266}, 9, Hmi::Muted);
     Text(0, L"최종 인터록 허용은 Arduino에서 판단합니다.",
@@ -100,12 +105,14 @@ void CManualDlg::Refresh()
 
     CString mode = L"모드 확인 불가";
     if (known && (machine.mode == L"AUTO" || machine.mode == L"MANUAL")) mode = machine.mode;
+    else if (known && machine.mode == L"BENCH") mode = L"BENCH · MCU 시험 모드";
+    else if (known && machine.mode == L"LIVE") mode = L"LIVE · MCU 검사 연동 모드";
     SetText(IdMode, mode);
     SetTone(IdMode, known ? Hmi::Tone::Blue : Hmi::Tone::Amber);
 
     CString permission;
     if (!known) permission = L"수동 제어 차단 · 최신 상태 확인 필요";
-    else if (!m_data.simulation) permission = L"수동 제어 차단 · 통신 연결 대기";
+    else if (!m_data.simulation) permission = L"현재 MCU 연결: 수동 구동 명령 미지원";
     else if (!noFault) permission = L"수동 시험 차단 · 설비 FAULT 확인";
     else if (!stopped) permission = L"수동 제어 차단 · 운전 또는 검사 진행 중";
     else if (!manual) permission = L"수동 제어 차단 · MANUAL 전환 필요";
@@ -122,11 +129,12 @@ void CManualDlg::Refresh()
     // Stops remain available under the command manager's demonstration FAULT policy.
     Enable(IdMainStop, m_data.simulation && known && manual && !pending && machine.mainConveyor != L"STOP");
     Enable(IdAuxStop, m_data.simulation && known && manual && !pending && machine.subConveyor != L"STOP");
-    for (UINT id = IdServo1; id <= IdServo4; ++id) Enable(id, available && beltsStopped);
+    for (UINT id = IdServo1; id <= IdServo3; ++id) Enable(id, available && beltsStopped);
 
     CString mainState = L"상태 확인 불가";
     if (known && machine.mainConveyor == L"STOP") mainState = L"정지 출력";
     else if (known && machine.mainConveyor == L"RUN") mainState = L"정방향 출력";
+    else if (known && machine.mainConveyor.Left(4) == L"PWM ") mainState = machine.mainConveyor;
     SetText(IdMainState, mainState);
     CString auxState = L"상태 확인 불가";
     if (known && machine.subConveyor == L"STOP") auxState = L"정지 출력";
@@ -139,8 +147,8 @@ void CManualDlg::Refresh()
     const auto& last = m_commands.Last();
     const bool stopRecord = last.command == L"!" || last.command == L"AUTO_STOP"
         || last.command == L"MAIN_STOP" || last.command == L"AUX_STOP";
-    // A stored HALT is evidence of an earlier report, never physical stop proof.
-    // Reconnect/boot clears stopWritten; freshness and raw MCU state are separate.
+    // Stored HALT is an earlier report, never proof that the current mechanism
+    // is physically stopped. Reconnect/boot and freshness are checked separately.
     const bool pastHalt = !m_data.simulation && stopRecord && last.phase == L"HALT_REPORTED"
         && (!known || !machine.stopWritten || machine.reportedMcuState != L"STOPPED");
     CString phase = last.id.IsEmpty() ? L"요청 없음" : CommandLabel(last) + L" · " + PhaseLabel(last.phase);
@@ -194,8 +202,9 @@ void CManualDlg::OnManualAction(UINT id)
     case IdAuxForward: command = L"AUX_FORWARD"; break;
     case IdAuxReverse: command = L"AUX_REVERSE"; break;
     case IdAuxStop: command = L"AUX_STOP"; break;
-    case IdServo1: case IdServo2: case IdServo3: case IdServo4:
+    case IdServo1: case IdServo2: case IdServo3:
         command = L"SERVO_TEST";
+        // These are local demonstration role slots, not an agreed MCU wire ID.
         argument.Format(L"%u", id - IdServo1 + 1);
         break;
     default: return;

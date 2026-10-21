@@ -30,8 +30,8 @@ bool CCommandManager::CheckRequest(const CString& command, const CString& argume
         || IsStop(command) || IsServo(command);
     if (!known) return deny(L"지원하지 않는 명령 · 검사 결과 전달 규격은 미확정");
     if (command == L"SERVO_TEST" && argument != L"1" && argument != L"2"
-        && argument != L"3" && argument != L"4")
-        return deny(L"물리 서보 시험 번호는 1~4만 허용");
+        && argument != L"3")
+        return deny(L"서보모터1·서보모터2·서보모터3만 시험할 수 있습니다.");
 
     // Demonstration policy: stop requests remain possible while FAULT is reported.
     // Sending/receiving a stop never clears that FAULT. Actual MCU policy is unconfirmed.
@@ -242,9 +242,9 @@ void CCommandManager::ApplySimulatedStatus()
     else if (command == L"AUX_STOP") machine.subConveyor = L"STOP";
     else if (IsServo(command))
     {
-        // Numbered physical tests do not infer a six-route-to-servo mapping.
+        // Local fixture slots do not infer hardware pins, angles or routes.
         if (command == L"SERVO_TEST")
-            machine.servoState = L"서보 " + m_last.argument + L" · 가상 출력 시험 보고";
+            machine.servoState = L"서보모터" + m_last.argument + L" · 가상 출력 시험 보고";
         else // Retained only for compatibility with the earlier demonstration.
             machine.servoState = command.Mid(6) + L" · 가상 출력 시험 보고";
     }

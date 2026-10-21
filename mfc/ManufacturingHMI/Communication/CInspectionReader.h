@@ -14,14 +14,16 @@ public:
     ~CInspectionReader();
     CInspectionReader(const CInspectionReader&) = delete;
     CInspectionReader& operator=(const CInspectionReader&) = delete;
-    std::uint64_t Start(const CString& base, const CString& path);
+    // The operator always queries actual latest results; no demo route selector.
+    static constexpr const wchar_t* LatestPath = L"/api/v1/mfc/inspections/latest";
+    std::uint64_t Start(const CString& base);
     std::uint64_t Stop();
     bool TryPop(ApiReadEvent& event);
     bool IsBusy() const { return m_busy.load(); }
 private:
     struct RequestConfig
     {
-        CString base, path;
+        CString base;
         std::uint64_t generation = 0;
         std::shared_ptr<std::atomic_bool> cancelled;
     };

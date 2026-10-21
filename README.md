@@ -1,5 +1,28 @@
 # Moble-2nd-Team-Project
 
+<!-- CURRENT_INTEGRATION_START -->
+## 현재 통합본과 다음 작업
+
+우지훈 OpenCV·촬영·ASP.NET API / 양승희 MFC API 조회 화면 / 김승환 Flask 조회 웹·DB 자료 / 조민경 보조 단독 시험·함수 연결 준비본를 검토한 범위로 공유한다. **집에서 최신 상태를 볼 때는 [HANDOFF](docs/HANDOFF.md) → [STATUS](PROJECT_STATUS.md) → [통합 후속 작업](docs/INTEGRATION_FOLLOWUPS.md)** 순서로 읽는다. 실제 main 반영 상태/공유 PR은 후속 작업 표에서 확인한다.
+
+| 위치 | 역할 | 실행 시작점 |
+| --- | --- | --- |
+| PC | C++ MFC 관리자·C++ YOLO/OpenCV·3 USB수집, Python은YOLO학습 | 각 mfc/vision README |
+| Mega1대 | 메인/보조 장비와 유일한 전체 공정 FSM | arduino/WORK_REPORT.md. 보조 단독 시험은 통합 전 자료 |
+| Pi5 | ASP.NET Core API·Flask 조회 웹·MySQL 최종 배치 | 현재 API는PC 시험, Pi 이전은후속. API5000/Flask5001 |
+
+현재 메인 정상2경로 현장 확인과 YOLO 독립 예제는 유지한다. 모듈을 공유한 상태이며 실제 검사→MCU→보조→DB 저장의 전체 AUTO가 완료된 상태는 아니다. MFC STOP 우선 처리·실COM/검사 호출·보조 단일 펌웨어 결합·API 저장/이미지·목록/통계/알림은 후속이다. 역할과 미정 정책은 임의 변경하지 않는다.
+
+팀원은 담당 feature에서 commit/push·작업 보고까지, 팀장 이성민은 검토·수정 요청·PR/merge commit 병합을 담당한다. 이번 순차 병합은 사용자의 명시 위임으로 진행한다. 원본 feature와 현장 성공본은 보존하며 강제 푸시·장비 실행은 하지 않는다.
+<!-- CURRENT_INTEGRATION_END -->
+
+<details>
+<summary>이전 시점의 안내·공유 이력 원문</summary>
+
+## TOP YOLO 1차 통합 기준 — 2026-10-20 19:01 KST
+
+모델·데이터·독립 C++ 검사 예제를 공유한다. [TOP 작업 보고](vision/top_yolo/WORK_REPORT.md)에서 이전 요청 반영·빌드/저장 사진 검증·남은 실제 자동 연결을 확인한다. Arduino 정상2경로 성공본은 유지한다. 실제 Git 반영 여부는 PROJECT_STATUS/공유 PR을 따른다.
+
 ## Arduino 메인 작업 정리 — 2026-10-20 17:33 KST
 
 카메라 모듈·MCP 정상품 두 경로의 메인 벤치 연동 동작을 사용자 확인했다. [이성민 Arduino 작업 보고](arduino/WORK_REPORT.md)에 업로드할 파일·현장 설정·재현 명령·검증 근거·MFC/보조 연결 작업을 정리했다. 실제 AI 대신 TEST 입력을 쓴 결과이며 팀원 기능 소스 전체 통합/저장은 별도다. Git 반영 여부는 PROJECT_STATUS를 따른다.
@@ -111,3 +134,5 @@ pc_bridge/ 담당자는 관련 담당자가 합의한 뒤 지정한다. docs/INT
 ## 집에서 확인할 팀원 작업
 
 TOP YOLO 원본은 feature/yolo, 새 Flask 웹/API·MySQL9테이블 초안은 feature/flask, C++ 측면/상부 수집·ASP.NET API 제출물은 feature/opencv에 있다. 이번 main은 코드 구조·학습 기록·담당 검증 보고·팀 규약 차이와 직접 소스 링크를 [HANDOFF](docs/HANDOFF.md)에 공유한다. 팀원 고유 기능의 main 병합 승인과 공통 문서 최신화는 구분한다. 미제출 작업은 담당자의 개인 진행이 없다고 단정하지 않는다.
+
+</details>

@@ -20,6 +20,7 @@ class NoRedirect(HTTPRedirectHandler):
 class ApiClient:
     JSON_LIMIT = 2 * 1024 * 1024
     IMAGE_LIMIT = 10 * 1024 * 1024
+    CSV_LIMIT = 20 * 1024 * 1024
     ERROR_MESSAGES = {
         "NO_INSPECTIONS": "아직 저장된 검사 회차가 없습니다.",
         "PASSAGE_NOT_FOUND": "해당 검사 회차가 없습니다.",
@@ -57,9 +58,13 @@ class ApiClient:
             raise ValueError("Only fixed API paths are supported.")
         suffix = ""
         if query is not None:
-            if path != "/api/v1/quality/alerts" or set(query) != {"status", "limit"}:
-                raise ValueError("Only the quality alert filter is supported.")
-            validate_alert_filter(query["status"], query["limit"])
+            if path == "/api/v1/quality/alerts" and set(query) == {"status", "limit"}:
+                validate_alert_filter(query["status"], query["limit"])
+            elif path in ("/api/v1/passages", "/api/v1/passages/export.csv"):
+                from .history_contract import history_query
+                query = history_query(query, export=path.endswith(".csv"))
+            else:
+                raise ValueError("Only dedicated read filters are supported.")
             suffix = "?" + urlencode(query)
         request = Request(self.base_url + path + suffix, headers={"Accept": accept}, method="GET")
         try:
@@ -78,6 +83,15 @@ class ApiClient:
                 code = None
             finally:
                 error.close()
+            if path in ("/api/v1/passages", "/api/v1/passages/export.csv"):
+                if error.code == 400:
+                    raise ApiError("날짜·출처·검색 조건을 확인하세요.", 400, "INVALID_HISTORY_QUERY") from None
+                if error.code == 404:
+                    if code in ("NO_INSPECTIONS", "NO_DATA", "NO_INSPECTIONS_FOR_DATE", "NO_EXPORT_DATA"):
+                        raise ApiError("선택한 날짜와 출처에 내보낼 검사 기록이 없습니다.", 404, "NO_EXPORT_DATA") from None
+                    raise ApiError("이력·CSV API가 없거나 아직 적용되지 않았습니다.", 404, "HISTORY_API_NOT_APPLIED") from None
+                if error.code in (409, 413, 422):
+                    raise ApiError("내보내기 범위가 크거나 조회 상태가 변경됐습니다. 날짜와 조건을 확인하고 다시 조회하세요.", error.code, "HISTORY_EXPORT_UNAVAILABLE") from None
             if error.code in (400, 404, 409) and code in self.ERROR_MESSAGES:
                 raise ApiError(self.ERROR_MESSAGES[code], error.code, code) from None
             if path in ("/api/v1/quality/summary", "/api/v1/quality/alerts"):
@@ -116,6 +130,25 @@ class ApiClient:
         content, content_type = self._request("/api/v1/quality/alerts", self.JSON_LIMIT, "application/json",
                                             query={"status": status, "limit": limit})
         return self._decode_json(content, content_type)
+
+    def get_history(self, query):
+        from .history_contract import history_query, validate_history
+        query = history_query(query)
+        content, mime = self._request("/api/v1/passages", self.JSON_LIMIT, "application/json", query=query)
+        return validate_history(self._decode_json(content, mime), query)
+
+    def get_history_csv(self, query):
+        from .history_contract import history_query
+        query = history_query(query, export=True)
+        content, mime = self._request("/api/v1/passages/export.csv", self.CSV_LIMIT, "text/csv", query=query)
+        try:
+            text = content.decode("utf-8-sig")
+            if mime not in ("text/csv", "application/csv") or not text.strip() or text.lstrip().startswith(("<", "{")) or "\x00" in text:
+                raise ValueError
+        except (UnicodeError, ValueError):
+            bad_contract()
+        # Use a local filename, never an upstream path or Content-Disposition.
+        return b"\xef\xbb\xbf" + text.encode("utf-8")
 
     @staticmethod
     def _decode_json(content, content_type):

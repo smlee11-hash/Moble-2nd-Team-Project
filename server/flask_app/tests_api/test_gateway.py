@@ -131,8 +131,8 @@ def test_actual_read_contract_and_pin_details(client, server):
 def test_history_and_detail_are_separate_without_fetching(client, server):
     history = client.get('/inspections')
     detail = client.get('/inspections/1')
-    assert 'history-rows' in history.text and 'API 연결 대기' in history.text
-    assert '<fieldset disabled>' in history.text and '9001' not in history.text
+    assert 'history-rows' in history.text and 'API 검사 이력 조회' in history.text
+    assert '<fieldset disabled>' not in history.text and '9001' not in history.text
     assert 'data-detail-id="1"' in detail.text and 'record-facts' in detail.text
     assert not server.requests
 
@@ -334,7 +334,7 @@ def test_invalid_origin_and_local_port_conflict(url):
         create_app({"API_BASE_URL": url, "SERVER_PORT": 5001})
 
 
-def test_preview_csv_is_opt_in_and_live_export_stays_pending(app, client, server):
+def test_preview_csv_is_opt_in_and_live_export_requires_valid_date(app, client, server):
     from html.parser import HTMLParser
 
     class Buttons(HTMLParser):
@@ -351,9 +351,9 @@ def test_preview_csv_is_opt_in_and_live_export_stays_pending(app, client, server
     page = client.get("/inspections")
     buttons = Buttons()
     buttons.feed(page.text)
-    assert len(buttons.csv) == 1 and "disabled" in buttons.csv[0]
-    assert 'id="csv-dialog"' not in page.text
-    assert client.get("/api/dashboard/export.csv").status_code == 501
+    assert len(buttons.csv) == 1 and "disabled" not in buttons.csv[0]
+    assert 'id="csv-dialog"' in page.text
+    assert client.get("/api/dashboard/export.csv").status_code == 400
     assert not server.requests
 
 
@@ -579,10 +579,10 @@ def test_quality_alert_invalid_filters_never_reach_api(client, server, query):
     assert not server.requests
 
 
-def test_generic_get_still_rejects_query_and_history_proposals_are_not_called(app, client, server):
+def test_generic_get_still_rejects_query_and_history_page_does_not_fetch(app, client, server):
     with pytest.raises(ValueError):app.extensions['inspection_api'].get_json('/api/v1/quality/alerts?status=all')
     assert client.get('/api/dashboard/quality/summary?from_date=2026-10-21').status_code==400
-    assert client.get('/api/dashboard/export.csv').status_code==501
+    assert client.get('/api/dashboard/export.csv').status_code==400
     assert client.get('/inspections').status_code==200
     assert not server.requests
 

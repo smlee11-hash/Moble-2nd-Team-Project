@@ -5,6 +5,7 @@ from werkzeug.exceptions import MethodNotAllowed
 from .api_client import bad_contract, identifier, validate_bundle, validate_work_order
 from .validation import ApiError
 from .quality_contract import validate_alerts, validate_summary
+from .history_contract import history_query
 
 web = Blueprint("api_web", __name__)
 PAGES = {"overview": "검사 현황", "operations": "공정 모니터링", "inspections": "검사 이력",
@@ -147,6 +148,27 @@ def latest():
     return bundle()
 
 
+def read_history_query(export=False):
+    if any(len(request.args.getlist(key)) != 1 for key in request.args):
+        raise ApiError("조회 조건은 항목마다 하나씩 입력하세요.", 400, "INVALID_HISTORY_QUERY")
+    return history_query(request.args.to_dict(), export=export)
+
+
+@web.get("/api/dashboard/history")
+def history_list():
+    return jsonify(data=client().get_history(read_history_query()))
+
+
+@web.get("/api/dashboard/export.csv")
+def history_csv():
+    query = read_history_query(export=True)
+    content = client().get_history_csv(query)
+    response = Response(content, content_type="text/csv; charset=utf-8")
+    response.headers.set("Content-Disposition", "attachment",
+                         filename=f"inspection_history_{query['date']}_{query['source']}.csv")
+    return response
+
+
 @web.get("/api/dashboard/passages/<int:passage_id>")
 def passage(passage_id):
     return bundle(passage_id)
@@ -198,7 +220,6 @@ def reject_writes(unused):
 
 @web.get("/api/dashboard/snapshot")
 @web.get("/api/dashboard/operations")
-@web.get("/api/dashboard/export.csv")
 @web.get("/api/catalog")
 @web.get("/api/alert-rules")
 @web.get("/api/alerts")

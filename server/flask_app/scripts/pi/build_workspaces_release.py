@@ -40,8 +40,26 @@ def main():
     replace('BASE = "b2e103788814bbd5308d70160eb23b31abdb84ef"', f'BASE = "{OLD_SOURCE}"')
     replace('OLD_NAME = "flask_web_b2e1037"', 'OLD_NAME = "flask_web_eac8b09"')
     replace('NEW_NAME = "flask_web_eac8b09"', f'NEW_NAME = "flask_web_{args.commit[:7]}"')
+    history_files = []
+    if subprocess.run(['git', '-C', str(repo), 'cat-file', '-e',
+                       f'{args.commit}:server/flask_app/app/history_contract.py'],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        history_files = ['app/history_contract.py', 'app/static/live_history.js']
     replace('    "app/static/api_dashboard.css",',
-            '    "app/quality_contract.py",\n' + ''.join(f'    "app/templates/{name}",\n' for name in ADDITIONS) + '    "app/static/api_dashboard.css",')
+            '    "app/quality_contract.py",\n' + ''.join(f'    "{name}",\n' for name in history_files)
+            + ''.join(f'    "app/templates/{name}",\n' for name in ADDITIONS) + '    "app/static/api_dashboard.css",')
+    if history_files:
+        replace("if status != 200 or 'id=\"csv-dialog\"' in text or 'data-mode=\"live\"' not in text:",
+                "if status != 200 or 'id=\"csv-dialog\"' not in text or 'data-mode=\"live\"' not in text:")
+        replace('if web("/api/dashboard/export.csv")[0] != 501:',
+                'if web("/api/dashboard/export.csv")[0] != 400:')
+        replace('raise RuntimeError("Real export is not connected yet")',
+                'raise RuntimeError("CSV input validation mismatch")')
+        replace("assert client.get('/api/dashboard/export.csv').status_code==501",
+                "assert client.get('/api/dashboard/export.csv').status_code==400")
+        replace('"real_csv_connected": False', '"real_csv_connected": True')
+        replace('"reboot_autostart": False}',
+                '"reboot_autostart": False, "real_api_responses_verified": False}')
     replace('if (old / ".env").is_symlink() or (old / ".venv").is_symlink():\n        stop("Unexpected old config/runtime symlink.")',
             'if (old / ".env").is_symlink():\n        stop("Unexpected old config symlink.")\n'
             '    base_runtime = home / "flask_web_b2e1037" / ".venv"\n'
@@ -56,9 +74,16 @@ def main():
             '        if status != 200 or marker.encode() not in body:\n'
             '            raise RuntimeError("Workspace page mismatch: " + page)\n'
             '    for name in ("api_dashboard.css", "api_dashboard.js"):')
+    if history_files:
+        replace('    for name in ("api_dashboard.css", "api_dashboard.js"):',
+                '    for name in ("api_dashboard.css", "api_dashboard.js", "live_history.js"):')
     replace("for path in ('/','/inspections','/inspections/1'):",
             "for path in ('/','/inspections','/inspections/1','/operations','/analytics','/alerts','/equipment','/criteria'):")
     replace('print("Real CSV still requires the real history API. No API-readiness claim.")',
+            'print("Workspace pages verified. Real API responses are not tested by this installer.")\n'
+            '        print("Quality GET is wired; server activation/database readiness must be checked separately.")\n'
+            '        print("History/CSV GET is wired; real server validation is separate. Period aggregate/event/rule APIs remain pending.")'
+            if history_files else
             'print("Workspace pages verified. Real API responses are not tested by this installer.")\n'
             '        print("Quality GET is wired; server activation/database readiness must be checked separately.")\n'
             '        print("Real history/CSV/period aggregate/event/rule APIs remain separate work.")')

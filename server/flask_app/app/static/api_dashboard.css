@@ -138,7 +138,7 @@ main { max-width: 1560px; margin: 0 auto; padding: 28px 28px 16px; }
 .history-table th:last-child, .history-table td:last-child { text-align: right; }
 .history-time { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; white-space: nowrap; }
 .history-muted { color: var(--muted); }
-.inspection-table .history-empty { text-align: center; padding: 48px 20px; color: var(--muted); }
+.inspection-table td.history-empty { text-align: center; padding: 48px 20px; color: var(--muted); }
 .history-filters { padding: 18px; margin-bottom: 20px; }
 .history-filters fieldset { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; border: 0; padding: 0; margin: 0; }
 .history-filters .filter-field { display: flex; flex: 1 1 140px; flex-direction: column; align-items: flex-start; gap: 8px; }

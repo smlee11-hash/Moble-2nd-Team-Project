@@ -7,6 +7,7 @@
   <link rel="icon" href="{{ url_for('static', filename='brand.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='api_dashboard.css') }}">
   <script src="{{ url_for('static', filename='api_dashboard.js') }}" defer></script>
+  {% if history and not preview %}<script src="{{ url_for('static', filename='live_history.js') }}" defer></script>{% endif %}
 </head>
 <body data-page="{{ page }}" data-records="{{ 'false' if pending or history else 'true' }}" data-mode="{{ 'preview' if preview else 'live' }}" data-history="{{ 'true' if history else 'false' }}" data-detail-id="{{ detail_id if detail_id is not none else '' }}">
 <a class="skip-link" href="#main">본문으로 이동</a>
@@ -40,7 +41,7 @@
     <div class="metrics api-connection" aria-label="연결 상태">
       <article class="metric"><div class="metric-label">API 서버</div><div class="api-status" id="connection-api">확인 중</div><p class="api-hint" id="connection-api-note">서버 응답을 확인합니다.</p></article>
       <article class="metric"><div class="metric-label">DB 읽기 연결</div><div class="api-status" id="connection-db">확인 중</div><p class="api-hint" id="connection-db-note">API 서버를 통해 확인합니다.</p></article>
-      <article class="metric"><div class="metric-label">현재 지원 범위</div><div class="api-status">{{ '일부 조회' if pending else '회차 조회' }}</div><p class="api-hint">{{ '서버 연결 상태와 아래 업무 데이터의 수신 여부는 별개입니다.' if pending else '연결 성공은 검사 저장·실물 배출 완료를 뜻하지 않습니다.' }}</p></article>
+      <article class="metric"><div class="metric-label">현재 지원 범위</div><div class="api-status">{{ '일부 조회' if pending else '이력 조회' if history else '회차 조회' }}</div><p class="api-hint">{{ '서버 연결 상태와 아래 업무 데이터의 수신 여부는 별개입니다.' if pending else '연결 성공은 검사 저장·실물 배출 완료를 뜻하지 않습니다.' }}</p></article>
     </div>
     {% endif %}
     {% if pending %}
@@ -51,7 +52,7 @@
     {% else %}
     <div class="detail-navigation"><a class="text-link" id="history-back" href="{{ '/preview/inspections' if preview else '/inspections' }}">← 검사 이력 목록</a><span class="api-hint">검사 결과와 실제 배출·저장 상태는 별개입니다.</span></div>
     {% if detail_id is none %}
-    <form class="filter-bar api-search" id="lookup-form"><div class="filter-field"><label for="passage-id">회차 번호</label><input id="passage-id" name="passage_id" type="number" min="1" max="2147483647" step="1" placeholder="예: 1" aria-describedby="lookup-hint"></div><button class="button button-dark" type="submit">회차 조회</button><button class="button button-white" type="button" id="latest-button">최신 회차</button><span class="api-hint" id="lookup-hint">최신 1건 또는 지정 번호를 조회합니다. 전체 이력·통계 조회는 준비 중입니다.</span></form>
+    <form class="filter-bar api-search" id="lookup-form"><div class="filter-field"><label for="passage-id">회차 번호</label><input id="passage-id" name="passage_id" type="number" min="1" max="2147483647" step="1" placeholder="예: 1" aria-describedby="lookup-hint"></div><button class="button button-dark" type="submit">회차 조회</button><button class="button button-white" type="button" id="latest-button">최신 회차</button><span class="api-hint" id="lookup-hint">최신 1건 또는 지정 번호를 조회합니다. 전체 이력은 검사 이력 메뉴에서 조회합니다. 기간 전체 통계는 준비 중입니다.</span></form>
     {% endif %}
     <div id="record-message" class="scope-notice" role="status" aria-live="polite">검사 기록을 불러오고 있습니다.</div>
     <div id="record-content" hidden>

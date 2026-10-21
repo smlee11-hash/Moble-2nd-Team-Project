@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿// 초기 측면 검증용 요청 형식이다. 이 API의 NORMAL 표현과 현재 통합 규약의 PASS 표현을 구분한다.
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 namespace Manufacturing.Server.DTOs;
@@ -26,15 +27,19 @@ public sealed class InspectionValidationRequest : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (MissingPinNumbers is null) yield break;
-
-        var field = new[] { nameof(MissingPinNumbers) };
+        if (MissingPinNumbers is null)
+            yield break;
+        var field = new[]
+        {
+            nameof(MissingPinNumbers)
+        };
         if (CameraRole is "LEFT" or "RIGHT")
         {
             int first = CameraRole == "LEFT" ? 1 : 9;
             if (MissingPinNumbers.Any(pin => pin < first || pin > first + 7))
                 yield return new ValidationResult("좌측은 1~8, 우측은 9~16의 표시 핀 번호를 보내 주세요.", field);
         }
+
         if (MissingPinNumbers.Distinct().Count() != MissingPinNumbers.Count)
             yield return new ValidationResult("같은 핀 번호를 중복해서 보낼 수 없습니다.", field);
         if (Judgment == "NORMAL" && MissingPinNumbers.Count > 0)

@@ -1,9 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿// 검사 PC와 서버가 공유하는 통합 JSON 규약 v2다. 제품 한 개에 세 채널의 상태를 묶는다.
+// inspection_id는 제품 검사 UUID, request_id는 전송 요청 UUID다. 재전송에서는 두 값과 원본 결과를 유지한다.
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 namespace Manufacturing.Server.DTOs;
 
-// 팀 연결 전 검증하는 v2 초안. 기존 MySQL 테이블을 변경하지 않는다.
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class InspectionBundleRequest
 {
@@ -22,7 +23,6 @@ public sealed class InspectionBundleRequest
     [Required(ErrorMessage = "제품 종류는 필수입니다.")]
     [RegularExpression("^(MCP3008|CAMERA_MODULE)$", ErrorMessage = "지원하는 제품 종류를 확인해 주세요.")]
     public string? ComponentType { get; init; }
-
     // MCU 전송 규약 합의 전의 선택 연결 정보다. 서버가 공정 회차를 생성하지 않는다.
     public ProcessContextRequest? ProcessContext { get; init; }
 
@@ -66,7 +66,6 @@ public sealed class BundleDefectRequest
     [Required(ErrorMessage = "불량 종류는 필수입니다.")]
     [RegularExpression("^(MCP_PIN_MISSING|MCP_LABEL_MISSING|CAM_LENS_MISSING)$", ErrorMessage = "불량 종류 값을 확인해 주세요.")]
     public string? DefectType { get; init; }
-
     public int? PinNumber { get; init; }
 }
 

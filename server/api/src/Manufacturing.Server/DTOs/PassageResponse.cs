@@ -1,4 +1,6 @@
-﻿namespace Manufacturing.Server.DTOs;
+﻿// DB 조회 결과: 제품 검사 회차 한 개 → 채널별 결과 → 불량 상세 목록 순서다.
+// passage_id는 제품 회차, result_id는 채널 결과 번호다. 누락 핀이 두 개여도 제품 회차는 한 개다.
+namespace Manufacturing.Server.DTOs;
 
 // DB 담당자의 기존 passage PK로 조회한다. 시험 API의 문자열 ID와 구분한다.
 public sealed class PassageResponse

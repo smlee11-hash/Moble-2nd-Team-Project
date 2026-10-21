@@ -2,8 +2,8 @@
 chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
-set "DOTNET_CLI_HOME=%~dp0..\..\build\dotnet_home"
-set "NUGET_PACKAGES=%~dp0..\..\build\nuget_packages"
+set "DOTNET_CLI_HOME=%~dp0build\dotnet_home"
+set "NUGET_PACKAGES=%~dp0build\nuget_packages"
 set "MfcDemo__Enabled=true"
 set "AllowedHosts=*"
 echo MFC 연결 시험: 포트 5000 / 시험 응답 활성화

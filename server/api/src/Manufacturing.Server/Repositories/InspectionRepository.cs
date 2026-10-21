@@ -1,4 +1,5 @@
-﻿using Manufacturing.Server.Data;
+﻿// 검사 조회 전용 SQL을 실행하고 DB 행을 DTO로 묶는다. HTTP 응답이나 화면 표시는 담당하지 않는다.
+using Manufacturing.Server.Data;
 using Manufacturing.Server.DTOs;
 using MySqlConnector;
 
@@ -32,6 +33,7 @@ public sealed class InspectionRepository(InspectionDatabase database)
         command.Parameters.AddWithValue("@passage_id", passageId);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         PassageResponse? passage = null;
+        // JOIN에서 같은 채널이 불량 상세 수만큼 반복되므로 결과 ID로 묶어 채널 중복 생성을 막는다.
         var results = new Dictionary<int, InspectionResultResponse>();
         while (await reader.ReadAsync(cancellationToken))
         {
@@ -43,7 +45,8 @@ public sealed class InspectionRepository(InspectionDatabase database)
                 FinalJudgment = reader.IsDBNull(3) ? null : reader.GetString(3),
                 CreatedAt = AsUtc(reader.GetDateTime(4))
             };
-            if (reader.IsDBNull(5)) continue;
+            if (reader.IsDBNull(5))
+                continue;
             int resultId = reader.GetInt32(5);
             if (!results.TryGetValue(resultId, out var result))
             {
@@ -60,18 +63,16 @@ public sealed class InspectionRepository(InspectionDatabase database)
                 results.Add(resultId, result);
                 passage.Results.Add(result);
             }
-            if (reader.IsDBNull(12)) continue;
-            result.Defects.Add(new DefectResponse
-            {
-                DefectId = reader.GetInt32(12),
-                DefectType = reader.GetString(13),
-                Location = reader.IsDBNull(14) ? null : reader.GetString(14),
-                PinNumber = reader.IsDBNull(15) ? null : reader.GetInt32(15)
-            });
+
+            if (reader.IsDBNull(12))
+                continue;
+            result.Defects.Add(new DefectResponse { DefectId = reader.GetInt32(12), DefectType = reader.GetString(13), Location = reader.IsDBNull(14) ? null : reader.GetString(14), PinNumber = reader.IsDBNull(15) ? null : reader.GetInt32(15) });
         }
+
         return passage;
     }
 
+    // 최신은 DB 회차 번호가 가장 큰 기록이다. 현재 카메라 상태나 MCU 운전 상태를 뜻하지 않는다.
     public async Task<int?> GetLatestPassageIdAsync(CancellationToken cancellationToken)
     {
         await using var connection = await database.OpenAsync(cancellationToken);
@@ -90,6 +91,5 @@ public sealed class InspectionRepository(InspectionDatabase database)
     }
 
     // 전달 설명서의 DATETIME(6) UTC 저장 규약에 따른다.
-    private static DateTimeOffset AsUtc(DateTime value) =>
-        new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+    private static DateTimeOffset AsUtc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 }

@@ -1,10 +1,18 @@
 # Flask 웹의 조회 API
 
+## 2026-10-21 품질 GET 후속
+
+- `/api/dashboard/quality/summary`는 고정 `/api/v1/quality/summary`를 조회한다. 단일 회차·기간 전체 통계와 별개인 최근 품질 현황이다.
+- `/api/dashboard/quality/alerts`는 status(active/all/OPEN/ACKNOWLEDGED/RESOLVED), limit(정수1~100)만 검증·인코딩해 고정 `/api/v1/quality/alerts`를 조회한다. 중복·추가 매개변수·임의URL은400이며 업스트림에 보내지 않는다.
+- 두 응답의 DATABASE/UTC/필드·표본 null/숫자·상태·유형을 검증하고 허용 필드만 브라우저의 data에 담는다. QUALITY_DISABLED503은 기능 비활성, 404는 미적용,400은 조건 오류,409는 재조회 필요, 그 외 실패는 안전한 일반 오류로 구분한다.
+- 브라우저는 이전 요청 종료 후5초 간격으로 갱신하고 실패 시 이전 값과 상세를 숨긴다. 마지막 성공 조회/응답 시각은 따로 남긴다. 모든 쓰기는405이며 웹 알림 확인·조치 입력·해제·평가 API는 없다.
+- 전체 목록·실제 CSV·출처 필드 추가는 제안 단계다. 현재 구현에 미구현 목록 경로 호출을 추가하지 않았다. [최신 기능표](WORKSPACE_FUNCTIONS_2026-10-21.md).
+
 ## 2026-10-21 작업 조회 후속
 
 Flask `GET /api/dashboard/work-orders/current`와 `GET /api/dashboard/work-orders/{id}`는 fefa284의 같은 접미 경로 `/api/v1/work-orders/...`만 호출한다. 응답은 `{data:{work_order:<검증된 7개 DTO 필드>,scope:"WORK_ORDER_READ",device_state_available:false}}`다. 현재 작업 없음404, 작업 중복409, 구버전의 코드 없는 일반404는 기능 대기501, 잘못된 DTO는502다. POST/PUT/PATCH/DELETE는 여전히405다.
 
-분석/기준 탭은 기존 `/api/dashboard/passages/...`를 사용한다. 서비스 진단은 기존 connection 응답을 사용한다. 기간 집계·알림·이벤트·규칙 설정용 API를 새로 확정하지 않았다. [탭별 기능과 실제 연결 확인](WORKSPACE_FUNCTIONS_2026-10-21.md).
+회차 분석/기준 탭은 기존 `/api/dashboard/passages/...`를 사용한다. 서비스 진단은 기존 connection 응답을 사용한다. 품질 알림의 후속 연결은 위 절을 따르며 기간 전체 집계·이벤트·규칙 관리 계약은 임의 확정하지 않는다. [탭별 기능과 실제 연결 확인](WORKSPACE_FUNCTIONS_2026-10-21.md).
 
 아래는 기존 회차 연결 계약이다.
 

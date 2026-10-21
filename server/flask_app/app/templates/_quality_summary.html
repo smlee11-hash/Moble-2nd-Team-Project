@@ -1,0 +1,7 @@
+<section class="panel workspace-section" id="quality-summary">
+  <div class="panel-heading"><div><h2>최근 공정 품질 감시</h2><p>서버가 평가한 유형별 현황입니다. 선택 기간 전체·누적 생산 실적과 구분합니다.</p></div><span class="api-chip">임시 시험 기준</span></div>
+  <p class="scope-notice quality-message" id="quality-message" role="status" aria-live="polite">품질 현황을 조회합니다.</p>
+  <div id="quality-content" hidden><div class="table-scroll"><table class="inspection-table"><caption class="sr-only">서버가 제공한 품종·불량 유형별 최근 집계</caption><thead><tr><th>품종 / 유형</th><th>상태</th><th>유효 / 최소 제품</th><th>불량 / 제외</th><th>불량률</th><th>주의 / 점검 기준</th><th>평가 구간 · 한국 시간</th></tr></thead><tbody id="quality-rows"></tbody></table></div></div>
+  <p class="api-hint quality-update" id="quality-last-success">마지막 성공 조회: 없음</p><p class="api-hint quality-update" id="quality-generated">서버 평가 시각: 미수신</p>
+  <p class="api-hint quality-update">5초 간격으로 조회하며 이전 요청이 끝난 뒤 다음 요청을 시작합니다. 표본 수집 중에는 비율·정상을 표시하지 않습니다. 공정 매핑이 없으면 고장 원인을 추정하지 않습니다.</p>
+</section>

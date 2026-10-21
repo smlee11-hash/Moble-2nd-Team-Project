@@ -13,7 +13,7 @@ import zipfile
 TEMPLATE_COMMIT = '3f4ea44c18887dfe0b1c8acdf42aa5846003b175'
 OLD_SOURCE = 'eac8b096dacc29ed08106990abb4c539ce163056'
 ADDITIONS = ['_workspace_operations.html', '_workspace_analytics.html', '_workspace_alerts.html',
-             '_workspace_equipment.html', '_workspace_criteria.html', '_workspace_lookup.html']
+             '_workspace_equipment.html', '_workspace_criteria.html', '_workspace_lookup.html', '_quality_summary.html']
 
 
 def main():
@@ -41,7 +41,7 @@ def main():
     replace('OLD_NAME = "flask_web_b2e1037"', 'OLD_NAME = "flask_web_eac8b09"')
     replace('NEW_NAME = "flask_web_eac8b09"', f'NEW_NAME = "flask_web_{args.commit[:7]}"')
     replace('    "app/static/api_dashboard.css",',
-            ''.join(f'    "app/templates/{name}",\n' for name in ADDITIONS) + '    "app/static/api_dashboard.css",')
+            '    "app/quality_contract.py",\n' + ''.join(f'    "app/templates/{name}",\n' for name in ADDITIONS) + '    "app/static/api_dashboard.css",')
     replace('if (old / ".env").is_symlink() or (old / ".venv").is_symlink():\n        stop("Unexpected old config/runtime symlink.")',
             'if (old / ".env").is_symlink():\n        stop("Unexpected old config symlink.")\n'
             '    base_runtime = home / "flask_web_b2e1037" / ".venv"\n'
@@ -50,7 +50,7 @@ def main():
     replace('"연동 준비" not in text', '"업무 조회" not in text')
     replace('    for name in ("api_dashboard.css", "api_dashboard.js"):',
             '    for page, marker in (("operations", "work-order-form"), ("analytics", "workspace-defects"),\n'
-            '                         ("alerts", "alert-note"), ("equipment", "service-diagnostics"),\n'
+            '                         ("alerts", "quality-alert-form"), ("equipment", "service-diagnostics"),\n'
             '                         ("criteria", "workspace-versions")):\n'
             '        status, body = web("/" + page)\n'
             '        if status != 200 or marker.encode() not in body:\n'
@@ -60,7 +60,8 @@ def main():
             "for path in ('/','/inspections','/inspections/1','/operations','/analytics','/alerts','/equipment','/criteria'):")
     replace('print("Real CSV still requires the real history API. No API-readiness claim.")',
             'print("Workspace pages verified. Real API responses are not tested by this installer.")\n'
-            '        print("Real history/CSV/aggregate/alert/event/rule APIs remain separate integration work.")')
+            '        print("Quality GET is wired; server activation/database readiness must be checked separately.")\n'
+            '        print("Real history/CSV/period aggregate/event/rule APIs remain separate work.")')
     ast.parse(source)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)

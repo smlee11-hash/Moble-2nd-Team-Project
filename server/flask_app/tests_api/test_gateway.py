@@ -482,7 +482,7 @@ def test_current_work_order_must_be_running_and_invalid_id_is_not_forwarded(clie
 
 
 @pytest.mark.parametrize('page,control', [('operations','work-order-form'),('analytics','workspace-defects'),
-    ('criteria','workspace-versions'),('equipment','service-diagnostics'),('alerts','alert-note')])
+    ('criteria','workspace-versions'),('equipment','service-diagnostics'),('alerts','quality-alert-form')])
 def test_workspaces_have_distinct_controls_and_no_fixture_data(client, server, page, control):
     from html.parser import HTMLParser
     class Ids(HTMLParser):
@@ -496,3 +496,151 @@ def test_workspaces_have_distinct_controls_and_no_fixture_data(client, server, p
     assert control in ids.ids and len(ids.ids)==len(set(ids.ids))
     assert 'UI_PREVIEW' not in response.text and '9002' not in response.text
     assert not server.requests
+
+
+def quality_summary_fixture():
+    """Test-only server responses; operational code has no quality sample records."""
+    items=[]
+    for component, defect in [('MCP3008','MCP_LABEL_MISSING'),('MCP3008','MCP_PIN_MISSING'),('CAMERA_MODULE','CAM_LENS_MISSING')]:
+        items.append({'component_type':component,'defect_type':defect,'process_code':None,'process_name':None,
+            'sample_status':'COLLECTING','severity':None,'valid_count':0,'defect_count':0,'excluded_count':7,
+            'defect_rate_percent':None,'warning_percent':3,'inspection_request_percent':5,'minimum_count':100,
+            'last_valid_passage_id':None,'window':{'kind':'TIME','time_basis':'PASSAGE_CREATED_AT_UTC','minutes':60,
+                'start':'2026-10-21T01:00:00+00:00','end':'2026-10-21T02:00:00+00:00'}})
+    return {'data_source':'DATABASE','generated_at':'2026-10-21T02:00:00+00:00','policy_status':'TEMPORARY','items':items}
+
+
+def quality_alert_fixture():
+    item=quality_summary_fixture()['items'][1]
+    item.update(alert_id=42,status='OPEN',severity='WARNING',title='TEST_ONLY',message='contract test',check_guide='test only',
+                valid_count=100,defect_count=3,defect_rate_percent=3,threshold_percent=3,policy_status='TEMPORARY',
+                occurred_at='2026-10-21T01:40:00+00:00',acknowledged_at=None,resolved_at=None)
+    return {'data_source':'DATABASE','generated_at':'2026-10-21T02:00:00+00:00','items':[item]}
+
+
+def test_quality_collecting_remains_unknown_not_normal(client, server):
+    server.put('/api/v1/quality/summary',quality_summary_fixture())
+    response=client.get('/api/dashboard/quality/summary')
+    assert response.status_code==200
+    assert response.json['data']==quality_summary_fixture()
+    assert all(row['severity'] is None and row['defect_rate_percent'] is None for row in response.json['data']['items'])
+    assert server.requests==[('GET','/api/v1/quality/summary')]
+
+
+@pytest.mark.parametrize('rate,severity',[(0,'NORMAL'),(3,'WARNING'),(5,'INSPECTION_REQUEST')])
+def test_quality_preserves_server_reported_ready_state(client, server, rate, severity):
+    data=quality_summary_fixture(); item=data['items'][1]
+    item.update(sample_status='READY',severity=severity,valid_count=100,defect_count=rate,defect_rate_percent=rate,last_valid_passage_id=101)
+    server.put('/api/v1/quality/summary',data)
+    response=client.get('/api/dashboard/quality/summary')
+    assert response.status_code==200 and response.json['data']['items'][1]['severity']==severity
+    assert response.json['data']['items'][1]['defect_count']==rate
+
+
+@pytest.mark.parametrize('field,value',[('valid_count',True),('defect_count',1),('sample_status','NORMAL'),('severity','NORMAL'),
+    ('defect_rate_percent',0),('minimum_count',0),('excluded_count',-1),('warning_percent',float('nan')),
+    ('process_name',False),('last_valid_passage_id',0)])
+def test_quality_bad_item_is_not_an_empty_success(client, server, field, value):
+    data=quality_summary_fixture(); data['items'][0][field]=value
+    server.put('/api/v1/quality/summary',data)
+    assert client.get('/api/dashboard/quality/summary').status_code==502
+
+
+@pytest.mark.parametrize('case',['wrapper','source','time','window','duplicate_type','missing_type'])
+def test_quality_bad_header_window_or_types_are_rejected(client, server, case):
+    data=quality_summary_fixture()
+    if case=='wrapper':data={'data':data}
+    if case=='source':data['data_source']='DEMO'
+    if case=='time':data['generated_at']='2026-10-21T11:00:00+09:00'
+    if case=='window':data['items'][0]['window']['end']=data['items'][0]['window']['start']
+    if case=='duplicate_type':data['items'][2]=copy.deepcopy(data['items'][1])
+    if case=='missing_type':data['items'].pop()
+    server.put('/api/v1/quality/summary',data)
+    assert client.get('/api/dashboard/quality/summary').status_code==502
+
+
+@pytest.mark.parametrize('status',['active','all','OPEN','ACKNOWLEDGED','RESOLVED'])
+def test_quality_alerts_use_only_encoded_allowlisted_filters(client, server, status):
+    data=quality_alert_fixture()
+    if status in ('ACKNOWLEDGED','RESOLVED'):data['items'][0]['status']=status
+    data['items'][0]['private_extra']='do-not-forward'
+    server.put('/api/v1/quality/alerts?status='+status+'&limit=50',data)
+    response=client.get('/api/dashboard/quality/alerts?status='+status+'&limit=50')
+    assert response.status_code==200
+    assert 'do-not-forward' not in response.text
+    assert response.json['data']['total_count_available'] is False
+    assert server.requests==[('GET','/api/v1/quality/alerts?status='+status+'&limit=50')]
+
+
+@pytest.mark.parametrize('query',['status=active&status=all','limit=1&limit=2','limit=0','limit=101','limit=1.5','limit=-1',
+    'status=http://example.invalid','url=http://example.invalid','from_date=2026-10-21','page=2'])
+def test_quality_alert_invalid_filters_never_reach_api(client, server, query):
+    assert client.get('/api/dashboard/quality/alerts?'+query).status_code==400
+    assert not server.requests
+
+
+def test_generic_get_still_rejects_query_and_history_proposals_are_not_called(app, client, server):
+    with pytest.raises(ValueError):app.extensions['inspection_api'].get_json('/api/v1/quality/alerts?status=all')
+    assert client.get('/api/dashboard/quality/summary?from_date=2026-10-21').status_code==400
+    assert client.get('/api/dashboard/export.csv').status_code==501
+    assert client.get('/inspections').status_code==200
+    assert not server.requests
+
+
+@pytest.mark.parametrize('code,status,expected',[('QUALITY_DISABLED',503,'QUALITY_DISABLED'),('OTHER_DB_FAILURE',503,'QUALITY_UNAVAILABLE'),
+    ('unknown',404,'QUALITY_API_NOT_APPLIED'),('conflict',409,'QUALITY_CONFLICT')])
+def test_quality_errors_are_sanitized_and_distinguished(client, server, code, status, expected):
+    server.put('/api/v1/quality/summary',{'code':code,'message':'SQL Password=do-not-forward'},status)
+    response=client.get('/api/dashboard/quality/summary')
+    assert response.status_code==status and response.json['error']['code']==expected
+    assert 'do-not-forward' not in response.text
+    if code=='QUALITY_DISABLED':assert 'DB' not in response.json['error']['message']
+
+
+def test_quality_plain_500_is_generic_error_not_raw_body(client, server):
+    server.put('/api/v1/quality/summary',b'Password=do-not-forward',500,mime='text/plain')
+    response=client.get('/api/dashboard/quality/summary')
+    assert response.status_code==502 and 'do-not-forward' not in response.text
+
+
+@pytest.mark.parametrize('case',['duplicate_id','too_many','wrong_status','bad_timestamp','bad_policy'])
+def test_quality_alert_invalid_contract_is_rejected(client, server, case):
+    data=quality_alert_fixture()
+    limit=1 if case=='too_many' else 50
+    if case in ('duplicate_id','too_many'):data['items'].append(copy.deepcopy(data['items'][0]))
+    if case=='wrong_status':data['items'][0]['status']='RESOLVED'
+    if case=='bad_timestamp':data['items'][0]['occurred_at']=None
+    if case=='bad_policy':data['items'][0]['policy_status']='FINAL'
+    server.put(f'/api/v1/quality/alerts?status=active&limit={limit}',data)
+    assert client.get(f'/api/dashboard/quality/alerts?limit={limit}').status_code==502
+
+
+def test_quality_empty_alerts_does_not_supply_a_global_total(client, server):
+    data=quality_alert_fixture(); data['items']=[]
+    server.put('/api/v1/quality/alerts?status=active&limit=50',data)
+    response=client.get('/api/dashboard/quality/alerts')
+    assert response.status_code==200 and response.json['data']['items']==[]
+    assert 'total_count' not in response.json['data']
+
+
+def test_no_web_mutation_controls_or_forwarding(client, server):
+    from html.parser import HTMLParser
+    class Controls(HTMLParser):
+        def __init__(self):super().__init__(); self.fields=[]
+        def handle_starttag(self, tag, attrs):
+            if tag in ('input','textarea','select','button'):self.fields.append(dict(attrs))
+    for path in ('/alerts','/criteria'):
+        parser=Controls(); parser.feed(client.get(path).text)
+        assert not any(f.get('id','').startswith(('alert-action','alert-actor','alert-note','rule-')) for f in parser.fields)
+    for path in ('/api/dashboard/quality/alerts/1/acknowledge','/api/dashboard/quality/alerts/1/resolve','/api/v1/quality/evaluate'):
+        assert client.post(path,json={}).status_code==405
+    assert not server.requests
+
+
+@pytest.mark.parametrize('pin,accepted',[(9,True),(16,True),(1,False),(8,False),(17,False)])
+def test_right_pin_number_contract(client, server, pin, accepted):
+    data, raw=view(),passage()
+    data['cameras'][2].update(status='DEFECT',missing_pin_numbers=[pin],defect_codes=['MCP_PIN_MISSING'])
+    raw['results'][2]['defects']=[{'defect_id':3,'defect_type':'PIN_MISSING','location':'RIGHT','pin_number':pin}]
+    server.put('/api/v1/passages/1',raw);server.put('/api/v1/mfc/inspections/1',data)
+    assert client.get('/api/dashboard/passages/1').status_code==(200 if accepted else 502)

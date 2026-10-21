@@ -1,26 +1,7 @@
 <div class="workspace-content" data-workspace="criteria">
   {% include '_workspace_lookup.html' %}
-  <section class="panel workspace-section"><div class="panel-heading"><div><h2>프로젝트 검사 항목</h2><p>프로젝트 범위 안내입니다. 현재 장비에 적용된 설정값이나 모델 버전을 뜻하지 않습니다.</p></div><span class="api-chip">검사 범위 안내</span></div>
-    <div class="table-scroll"><table class="inspection-table"><caption class="sr-only">품종별 검사 범위</caption><thead><tr><th>품종</th><th>TOP</th><th>LEFT / RIGHT</th><th>적용 버전</th></tr></thead><tbody>
-      <tr><td>MCP3008</td><td>품종 분류·라벨 누락</td><td>좌우 핀 누락</td><td>미수신</td></tr>
-      <tr><td>Pi 카메라 모듈</td><td>품종 분류·렌즈 누락</td><td>검사 비대상</td><td>미수신</td></tr>
-    </tbody></table></div>
+  <section class="panel workspace-section"><div class="panel-heading"><div><h2>프로젝트 검사 범위 안내</h2><p>현재 장비에 적용된 설정값이나 모델 버전을 뜻하지 않습니다.</p></div></div>
+    <div class="table-scroll"><table class="inspection-table"><caption class="sr-only">품종별 검사 범위</caption><thead><tr><th>품종</th><th>TOP</th><th>LEFT / RIGHT</th></tr></thead><tbody><tr><td>MCP3008</td><td>품종 분류·라벨 누락</td><td>좌우 핀 누락</td></tr><tr><td>Pi 카메라 모듈</td><td>품종 분류·렌즈 누락</td><td>검사 비대상</td></tr></tbody></table></div>
   </section>
-  <section class="panel workspace-section"><div class="panel-heading"><div><h2>알림 규칙 목록</h2><p>등록된 규칙과 사용 여부를 확인하는 영역입니다.</p></div><button class="button button-white" type="button" disabled>규칙 등록</button></div>
-    <div class="table-scroll"><table class="inspection-table"><caption class="sr-only">알림 규칙과 집계 조건</caption><thead><tr><th>규칙명</th><th>품종 / 불량 유형</th><th>시간 구간</th><th>최소 수량</th><th>임계 비율</th><th>사용 여부</th></tr></thead><tbody><tr><td colspan="6" class="history-empty">적용 규칙 조회 전입니다. 임계값·집계 수량을 임의로 채우지 않습니다.</td></tr></tbody></table></div>
-  </section>
-  <section class="panel workspace-section"><div class="panel-heading"><div><h2>선택한 규칙 설정</h2><p>기존 시간 구간 기반 필드에 맞춘 화면입니다. 최종 집계 정책·저장 기능은 연동 전입니다.</p></div></div>
-    <form class="workspace-form workspace-rule-form"><fieldset disabled><legend class="sr-only">규칙 설정 · 연동 대기</legend>
-      <div class="filter-field"><label for="rule-name">규칙명</label><input id="rule-name" maxlength="100" placeholder="규칙 선택 필요"></div>
-      <div class="filter-field"><label for="rule-component">품종</label><select id="rule-component"><option>미수신</option><option>MCP3008</option><option>Pi 카메라 모듈</option></select></div>
-      <div class="filter-field"><label for="rule-defect">불량 유형</label><select id="rule-defect"><option>미수신</option><option>MCP 라벨 누락</option><option>MCP 핀 누락</option><option>카메라 모듈 렌즈 누락</option></select></div>
-      <div class="filter-field"><label for="rule-window">집계 시간 · 분</label><input id="rule-window" type="number" min="1" step="1" placeholder="미수신"></div>
-      <div class="filter-field"><label for="rule-minimum">최소 유효 제품 수</label><input id="rule-minimum" type="number" min="1" step="1" placeholder="미수신"></div>
-      <div class="filter-field"><label for="rule-threshold">임계 비율 · %</label><input id="rule-threshold" type="number" min="0" max="100" step="any" placeholder="미수신"></div>
-      <div class="filter-field"><label for="rule-policy">판정불가 포함 정책</label><select id="rule-policy"><option value="">미수신</option><option value="exclude">제외</option><option value="include">포함</option></select></div>
-      <div class="filter-field"><label for="rule-enabled">사용 여부</label><select id="rule-enabled"><option value="">미수신</option><option>활성</option><option>비활성</option></select></div>
-      <button class="button button-dark" type="button">설정 저장</button>
-    </fieldset></form>
-  </section>
-  <p class="api-hint workspace-footnote">미수신 설정을 현재 적용값으로 저장하지 않습니다. 규칙 변경은 작업 중인 검사 기준이나 장비 동작을 자동으로 바꾸는 기능이 아닙니다.</p>
+  <p class="scope-notice">규칙 편집·관리 API는 미정입니다. 웹에서 규칙을 등록·저장하지 않습니다. 위 기준 버전은 선택한 검사 기록에 남아 있는 문자열입니다.</p>
 </div>

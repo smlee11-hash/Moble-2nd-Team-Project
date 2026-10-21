@@ -8,6 +8,10 @@
   const preview = document.body.dataset.mode === 'preview';
   const historyPage = document.body.dataset.history === 'true';
   let generation = 0, controller;
+  let refreshBusy=false, refreshAgain=false, refreshTimer;
+  const qualityPolling=!preview&&Boolean($('quality-summary')||$('quality-alerts'));
+  let selectedAlertId=null;
+  let alertFilters={status:'active',limit:50};
   let selected = document.body.dataset.detailId || new URL(location.href).searchParams.get("passage_id") || "";
   const workspacePassage = Boolean($('workspace-lookup-form'));
   let workspaceRequested = Boolean(selected);
@@ -25,6 +29,60 @@
     const rows=values.map(values=>{const row=node('tr');for(const value of values)row.append(node('td',value));return row;});
     if(!rows.length){const row=node('tr'),cell=node('td',empty,'history-empty');cell.colSpan=columns;row.append(cell);rows.push(row);}
     $(id)?.replaceChildren(...rows);
+  }
+  const percentText=value=>value==null?'—':new Intl.NumberFormat('ko-KR',{maximumFractionDigits:4}).format(value)+'%';
+  const qualityLabels={COLLECTING:'표본 수집 중',NORMAL:'정상',WARNING:'주의',INSPECTION_REQUEST:'점검 요청',OPEN:'미확인',ACKNOWLEDGED:'확인',RESOLVED:'해제'};
+  const qualityWindow=w=>time(w.start)+' ~ '+time(w.end)+' · '+w.minutes+'분 · 생성 시각 기준 [시작, 종료)';
+  function clearQuality(kind,message,error=false){
+    const alerts=kind==='alerts',prefix=alerts?'quality-alert':'quality';
+    $(prefix+'-content').hidden=true;$(prefix+'-rows').replaceChildren();
+    text(prefix+'-message',message);$(prefix+'-message').hidden=false;$(prefix+'-message').className='scope-notice quality-message'+(error?' error':'');
+    if(alerts){$('quality-alert-facts').hidden=true;$('quality-alert-facts').replaceChildren();$('quality-alert-selection').hidden=false;text('quality-alert-selection','목록 조회 후 알림을 선택하세요.');}
+  }
+  function alertDetail(item){
+    selectedAlertId=item.alert_id;
+    facts('quality-alert-facts',[
+      ['알림 번호','#'+item.alert_id],['품종 / 불량 유형',(components[item.component_type]||item.component_type)+' / '+(defectLabels[item.defect_type]||item.defect_type)],
+      ['처리 상태',qualityLabels[item.status]],['등급',qualityLabels[item.severity]],['제목',item.title||'미제공'],['발생 안내',item.message||'미제공'],
+      ['점검 안내',item.check_guide||'미제공'],['공정 매핑',item.process_name||'미정 · 공정 고장 원인을 추정하지 않음'],
+      ['유효 / 불량 제품',item.valid_count+' / '+item.defect_count],['불량률 / 적용 기준',percentText(item.defect_rate_percent)+' / '+percentText(item.threshold_percent)],
+      ['평가 구간',qualityWindow(item.window)],['최초 발생 시각',time(item.occurred_at)],
+      ['확인 시각',item.acknowledged_at?time(item.acknowledged_at):'미기록'],['해제 시각',item.resolved_at?time(item.resolved_at):'미기록'],
+      ['정책 상태','임시 시험 기준'],['조치 내용·작성자·전체 이력','조회 API 준비 중 · 임의로 표시하지 않음']
+    ]);
+    $('quality-alert-selection').hidden=true;$('quality-alert-facts').hidden=false;
+  }
+  async function loadQualitySummary(signal,current){
+    clearQuality('summary','최근 공정 품질 현황을 조회하고 있습니다.');
+    try{
+      const data=await api('/api/dashboard/quality/summary',signal);if(current!==generation)return;
+      tableRows('quality-rows',data.items.map(item=>[
+        (components[item.component_type]||item.component_type)+' / '+(defectLabels[item.defect_type]||item.defect_type)+' · '+(item.process_name||'공정 매핑 미정'),
+        item.sample_status==='COLLECTING'?qualityLabels.COLLECTING:qualityLabels[item.severity],
+        item.valid_count+' / '+item.minimum_count,item.defect_count+' / '+item.excluded_count,percentText(item.defect_rate_percent),
+        percentText(item.warning_percent)+' / '+percentText(item.inspection_request_percent),qualityWindow(item.window)
+      ]),7,'품질 현황 미수신');
+      text('quality-generated','마지막 성공 응답의 평가 시각: '+time(data.generated_at)+' · VISION_PC 대상 · 시험 자료 제외 정책');
+      text('quality-last-success','마지막 성공 조회: '+time(new Date().toISOString()));
+      $('quality-message').hidden=true;$('quality-content').hidden=false;
+    }catch(error){if(error.name==='AbortError'||current!==generation)return;clearQuality('summary','갱신 중단 · '+error.message+' · 5초 간격으로 다시 확인합니다.',true);}
+  }
+  async function loadQualityAlerts(signal,current){
+    clearQuality('alerts','점검 알림 목록을 조회하고 있습니다.');
+    try{
+      const params=new URLSearchParams({status:alertFilters.status,limit:String(alertFilters.limit)});
+      const data=await api('/api/dashboard/quality/alerts?'+params,signal);if(current!==generation)return;
+      const rows=data.items.map(item=>{
+        const row=node('tr');for(const value of [time(item.occurred_at),(components[item.component_type]||item.component_type)+' / '+(defectLabels[item.defect_type]||item.defect_type),qualityLabels[item.severity],item.title,qualityLabels[item.status]])row.append(node('td',value));
+        const cell=node('td'),button=node('button','상세 보기','button button-white');button.type='button';button.setAttribute('aria-label','알림 #'+item.alert_id+' 상세 조회');button.addEventListener('click',()=>alertDetail(item));cell.append(button);row.append(cell);return row;
+      });
+      if(rows.length)$('quality-alert-rows').replaceChildren(...rows);else tableRows('quality-alert-rows',[],6,'서버가 반환한 목록이 비어 있습니다. 선택한 상태·조회 한도에 대한 응답입니다.');
+      text('quality-alert-count','수신 목록 '+data.items.length+'건 · 최대 '+data.filter.limit+'건 · 전체 건수·페이지 정보 미제공');
+      text('quality-alert-generated','마지막 성공 응답의 생성 시각: '+time(data.generated_at)+' · 임시 시험 기준');
+      text('quality-alert-last-success','마지막 성공 조회: '+time(new Date().toISOString()));
+      $('quality-alert-message').hidden=true;$('quality-alert-content').hidden=false;
+      if(selectedAlertId!=null){const item=data.items.find(item=>item.alert_id===selectedAlertId);if(item)alertDetail(item);else{selectedAlertId=null;text('quality-alert-selection','선택했던 알림이 이번 조회 목록에 없습니다. 새 목록에서 선택하세요.');}}
+    }catch(error){if(error.name==='AbortError'||current!==generation)return;clearQuality('alerts','갱신 중단 · '+error.message+' · 5초 간격으로 다시 확인합니다.',true);}
   }
   function workspaceMessage(message, error=false) {
     $('workspace-record').hidden=true;
@@ -129,11 +187,16 @@
     } catch(error) {if(error.name==='AbortError'||current!==generation)return;for(const id of ['api','db']){text('connection-'+id,'확인 실패');text('connection-'+id+'-note',error.message);$('connection-'+id).className='api-status error';}text('api-state','연결 확인 실패');facts('service-diagnostics',[['진단 실패',error.message]]);}
   }
   async function refresh() {
+    clearTimeout(refreshTimer);
+    if(refreshBusy){refreshAgain=true;++generation;if($('quality-summary'))clearQuality('summary','이전 요청 종료 후 다시 조회합니다.');if($('quality-alerts'))clearQuality('alerts','이전 요청 종료 후 새 조건으로 조회합니다.');return;}
+    refreshBusy=true;
     const current=++generation;controller?.abort();controller=new AbortController();const signal=controller.signal;
     $('refresh-button').disabled=true;
     if(preview&&historyPage)$('history-csv').disabled=true;
     if(preview&&!historyPage)clearRecord('가상 예시를 불러오고 있습니다.');
     const tasks=preview?[]:[connection(signal,current)];
+    if(!preview&&$('quality-summary'))tasks.push(loadQualitySummary(signal,current));
+    if(!preview&&$('quality-alerts'))tasks.push(loadQualityAlerts(signal,current));
     if(!preview&&$('work-order-form'))tasks.push(loadWorkOrder(signal,current));
     if(!preview&&workspacePassage&&workspaceRequested)tasks.push(loadWorkspacePassage(signal,current));
     if (preview) tasks.push((async()=>{try{
@@ -153,7 +216,9 @@
         const data=await api('/api/dashboard/passages/'+(selected||'latest'),signal);if(current!==generation)return;showRecord(data);
       }catch(error){if(error.name==='AbortError'||current!==generation)return;const empty=['NO_INSPECTIONS','PASSAGE_NOT_FOUND'].includes(error.code);clearRecord(error.message,empty?'empty':'error');}})());
     }
-    await Promise.allSettled(tasks);if(current===generation){$('refresh-button').disabled=false;text('checked-at','마지막 요청 · '+time(new Date().toISOString()));}
+    await Promise.allSettled(tasks);refreshBusy=false;
+    if(refreshAgain){refreshAgain=false;refresh();return;}
+    if(current===generation){$('refresh-button').disabled=false;text('checked-at','마지막 요청 · '+time(new Date().toISOString()));if(qualityPolling&&!document.hidden)refreshTimer=setTimeout(refresh,5000);}
   }
   function emptyRow(message){const row=node('tr'),cell=node('td',message,'history-empty');cell.colSpan=6;row.append(cell);return row;}
   function recordState(record){return record.display.execution_status==='FAULT'?'FAULT':record.display.final_judgment||'PENDING';}
@@ -202,6 +267,7 @@
   $('work-order-form')?.addEventListener('submit',event=>{event.preventDefault();selectWorkOrder($('work-order-id').value.trim());});
   $('work-order-current')?.addEventListener('click',()=>{$('work-order-id').value='';selectWorkOrder('');});
   $('diagnostic-refresh')?.addEventListener('click',refresh);
+  $('quality-alert-form')?.addEventListener('submit',event=>{event.preventDefault();alertFilters={status:$('quality-alert-status').value,limit:Number($('quality-alert-limit').value)};selectedAlertId=null;refresh();});
   $('lookup-form')?.addEventListener('submit',event=>{event.preventDefault();select($('passage-id').value.trim());});
   $('latest-button')?.addEventListener('click',()=>{$('passage-id').value='';select('');});
   $('detail-lookup-form')?.addEventListener('submit',event=>{event.preventDefault();const value=$('detail-passage-id').value.trim();if(/^[1-9][0-9]*$/.test(value)&&Number(value)<=2147483647)location.assign('/inspections/'+value);});
@@ -263,5 +329,7 @@
   if($('workspace-passage-id'))$('workspace-passage-id').value=selected;
   if($('work-order-id'))$('work-order-id').value=workOrderId;
   text('today-label',new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'long'}).format(new Date()));
+  document.addEventListener('visibilitychange',()=>{clearTimeout(refreshTimer);if(qualityPolling&&!document.hidden)refresh();});
+  window.addEventListener('pagehide',()=>{clearTimeout(refreshTimer);refreshAgain=false;++generation;controller?.abort();});
   refresh();
 })();

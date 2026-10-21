@@ -6,7 +6,7 @@ import socket
 from datetime import datetime
 from http.client import HTTPException as TransportError
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from .validation import ApiError
@@ -52,10 +52,16 @@ class ApiClient:
         self.timeout = timeout
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
 
-    def _request(self, path, limit, accept):
+    def _request(self, path, limit, accept, query=None):
         if not path.startswith("/api/v1/") or "?" in path or "#" in path:
             raise ValueError("Only fixed API paths are supported.")
-        request = Request(self.base_url + path, headers={"Accept": accept}, method="GET")
+        suffix = ""
+        if query is not None:
+            if path != "/api/v1/quality/alerts" or set(query) != {"status", "limit"}:
+                raise ValueError("Only the quality alert filter is supported.")
+            validate_alert_filter(query["status"], query["limit"])
+            suffix = "?" + urlencode(query)
+        request = Request(self.base_url + path + suffix, headers={"Accept": accept}, method="GET")
         try:
             with self.opener.open(request, timeout=self.timeout) as response:
                 content = response.read(limit + 1)
@@ -74,6 +80,17 @@ class ApiClient:
                 error.close()
             if error.code in (400, 404, 409) and code in self.ERROR_MESSAGES:
                 raise ApiError(self.ERROR_MESSAGES[code], error.code, code) from None
+            if path in ("/api/v1/quality/summary", "/api/v1/quality/alerts"):
+                if error.code == 503 and code == "QUALITY_DISABLED":
+                    raise ApiError("서버의 품질 감시 기능이 비활성화되어 있습니다. API 담당자에게 활성화 상태를 확인하세요.", 503, "QUALITY_DISABLED") from None
+                if error.code == 404:
+                    raise ApiError("품질 조회 API가 없거나 아직 적용되지 않았습니다. 서버 실행 버전을 확인하세요.", 404, "QUALITY_API_NOT_APPLIED") from None
+                if error.code == 400:
+                    raise ApiError("품질 조회 조건을 확인하세요.", 400, "INVALID_ALERT_FILTER") from None
+                if error.code == 409:
+                    raise ApiError("품질 조회 상태가 충돌했습니다. 다시 조회하고 담당자에게 확인하세요.", 409, "QUALITY_CONFLICT") from None
+                if error.code == 503:
+                    raise ApiError("품질 정보를 조회할 수 없습니다. 서버의 기능·DB 연결 상태를 확인하세요.", 503, "QUALITY_UNAVAILABLE") from None
             if error.code == 404 and code is None and path.startswith("/api/v1/work-orders/"):
                 raise ApiError("접속한 API 버전에 작업 조회 기능이 없습니다. 작업 관리 API가 포함된 버전인지 확인해 주세요.", 501, "WORK_ORDER_API_PENDING") from None
             if error.code in (401, 403):
@@ -92,6 +109,16 @@ class ApiClient:
 
     def get_json(self, path):
         content, content_type = self._request(path, self.JSON_LIMIT, "application/json")
+        return self._decode_json(content, content_type)
+
+    def get_quality_alerts(self, status="active", limit=50):
+        validate_alert_filter(status, limit)
+        content, content_type = self._request("/api/v1/quality/alerts", self.JSON_LIMIT, "application/json",
+                                            query={"status": status, "limit": limit})
+        return self._decode_json(content, content_type)
+
+    @staticmethod
+    def _decode_json(content, content_type):
         try:
             if content_type != "application/json":
                 raise ValueError
@@ -119,6 +146,18 @@ def identifier(value):
 
 def bad_contract():
     raise ApiError("API 응답 형식이 현재 웹 계약과 다릅니다.", 502, "API_BAD_RESPONSE")
+
+
+def validate_alert_filter(status, limit):
+    if status not in ("active", "all", "OPEN", "ACKNOWLEDGED", "RESOLVED") or type(limit) is not int or not 1 <= limit <= 100:
+        raise ApiError("알림 상태와 조회 한도(1~100)를 확인하세요.", 400, "INVALID_ALERT_FILTER")
+
+
+def pin_number(value, position):
+    identifier(value)
+    if (position == "LEFT" and 1 <= value <= 8) or (position == "RIGHT" and 9 <= value <= 16):
+        return value
+    bad_contract()
 
 
 def validate_work_order(value, expected_id=None):
@@ -189,14 +228,14 @@ def validate_bundle(passage, view, expected_id=None):
                 if not isinstance(defect["defect_type"], str):
                     bad_contract()
                 if defect["pin_number"] is not None:
-                    identifier(defect["pin_number"])
+                    pin_number(defect["pin_number"], result["position"])
         for camera in cameras:
             if camera["status"] not in ("PASS", "DEFECT", "HOLD", "PENDING", "NOT_REQUIRED", "ERROR"):
                 bad_contract()
             if not isinstance(camera["missing_pin_numbers"], list) or not isinstance(camera["defect_codes"], list):
                 bad_contract()
             for pin in camera["missing_pin_numbers"]:
-                identifier(pin)
+                pin_number(pin, camera["camera_role"])
             if not all(isinstance(code, str) for code in camera["defect_codes"]):
                 bad_contract()
             camera["image_proxy_url"] = None

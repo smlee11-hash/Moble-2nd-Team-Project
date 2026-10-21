@@ -4,16 +4,17 @@ from werkzeug.exceptions import MethodNotAllowed
 
 from .api_client import bad_contract, identifier, validate_bundle, validate_work_order
 from .validation import ApiError
+from .quality_contract import validate_alerts, validate_summary
 
 web = Blueprint("api_web", __name__)
 PAGES = {"overview": "검사 현황", "operations": "공정 모니터링", "inspections": "검사 이력",
-         "analytics": "불량 분석", "alerts": "알림·조치", "equipment": "설비 이벤트", "criteria": "검사 기준"}
+         "analytics": "불량 분석", "alerts": "점검 알림", "equipment": "설비 이벤트", "criteria": "검사 기준"}
 PENDING = {
-    "operations": "현재 작업·작업 번호 조회를 제공합니다. 공정 단계·센서·구동부 상태는 연동 전이며 작업 상태로 장비 동작을 추정하지 않습니다.",
-    "analytics": "실제 DB의 지정 회차 불량 분석을 제공합니다. 기간 전체 집계는 연동 전이며 회차 분석과 전체 통계를 구분합니다.",
-    "alerts": "알림과 확인·조치 이력을 확인하는 화면입니다. 데이터 조회와 조치 전송은 연동 전입니다.",
-    "equipment": "설비에서 발생한 이벤트를 확인하는 화면입니다. 이벤트 데이터 연동 전입니다.",
-    "criteria": "지정 회차의 검사 항목·적용 기준 버전을 조회합니다. 알림 규칙 조회·설정 저장은 연동 전입니다.",
+    "operations": "최근 공정 품질 감시와 작업 기록을 조회합니다. 센서·모터·배출 확인은 웹 우선 범위에서 보류하며 작업 상태로 장비 동작을 추정하지 않습니다.",
+    "analytics": "최근 공정 감시와 한 회차의 검사 결과를 구분해 조회합니다. 기간 전체·누적 통계는 별도 API 준비 중입니다.",
+    "alerts": "점검 알림과 확인·해제 상태를 조회합니다. 확인·조치 입력·해제는 현장 MFC에서 담당합니다.",
+    "equipment": "서비스 연결 진단만 제공합니다. 설비 이벤트·분류·배출 확인은 현재 웹 우선 범위에서 보류합니다.",
+    "criteria": "지정 회차에 기록된 검사 항목·기준 버전을 조회합니다. 현재 장비 설정이나 규칙 편집 기능은 제공하지 않습니다.",
 }
 
 
@@ -170,6 +171,24 @@ def work_order(work_order_id):
     identifier(work_order_id)
     result = validate_work_order(client().get_json(f"/api/v1/work-orders/{work_order_id}"), expected_id=work_order_id)
     return jsonify(data={"work_order": result, "scope": "WORK_ORDER_READ", "device_state_available": False})
+
+
+@web.get("/api/dashboard/quality/summary")
+def quality_summary():
+    if request.args:
+        raise ApiError("품질 현황은 별도 검색 조건을 받지 않습니다.", 400, "INVALID_QUALITY_QUERY")
+    return jsonify(data=validate_summary(client().get_json("/api/v1/quality/summary")))
+
+
+@web.get("/api/dashboard/quality/alerts")
+def quality_alerts():
+    if set(request.args) - {"status", "limit"} or any(len(request.args.getlist(key)) != 1 for key in request.args):
+        raise ApiError("알림 조회에는 상태와 조회 한도 하나씩만 입력하세요.", 400, "INVALID_ALERT_FILTER")
+    status, raw_limit = request.args.get("status", "active"), request.args.get("limit", "50")
+    if not raw_limit.isascii() or not raw_limit.isdecimal() or len(raw_limit) > 3:
+        raise ApiError("알림 조회 한도는 1~100의 정수입니다.", 400, "INVALID_ALERT_FILTER")
+    limit = int(raw_limit)
+    return jsonify(data=validate_alerts(client().get_quality_alerts(status, limit), status, limit))
 
 
 @web.route("/api/<path:unused>", methods=["POST", "PUT", "PATCH", "DELETE"])

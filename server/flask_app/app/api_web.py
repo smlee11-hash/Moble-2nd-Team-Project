@@ -24,8 +24,8 @@ def client():
 
 
 @web.get("/")
-@web.get("/<any(operations,inspections,analytics,alerts,criteria):page>")
-def page(page="overview"):
+@web.get("/<any(overview,operations,inspections,analytics,alerts,criteria):page>")
+def page(page="inspections"):
     if page == "inspections" and request.args.get("passage_id"):
         value = request.args["passage_id"]
         if len(value) > 10 or not value.isascii() or not value.isdecimal() or not 1 <= int(value) <= 2147483647:

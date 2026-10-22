@@ -22,8 +22,8 @@
   <div class="workspace">소자 검사 프로젝트<small>MCP3008 · Pi 카메라 모듈</small></div>
   <nav aria-label="검사 관리 메뉴">
     <div class="nav-label">검사 조회</div>
-    {% for key, symbol in [('overview','grid'),('inspections','list')] %}
-    <a href="{{ '/preview/inspections' if preview and key == 'inspections' else '/' if key == 'overview' else '/' + key }}" class="nav-link {{ 'active' if page == key else '' }}" {% if page == key %}aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ pages[key] }}</span></a>
+    {% for key, symbol in [('inspections','list'),('overview','grid')] %}
+    <a href="{{ '/preview/inspections' if preview and key == 'inspections' else '/' + key }}" class="nav-link {{ 'active' if page == key else '' }}" {% if page == key %}aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ pages[key] }}</span></a>
     {% endfor %}
     <div class="nav-label">업무 조회</div>
     {% for key, symbol in [('operations','activity'),('analytics','chart'),('alerts','bell'),('criteria','sliders')] %}

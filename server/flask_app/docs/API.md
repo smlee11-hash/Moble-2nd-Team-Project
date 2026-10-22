@@ -4,6 +4,8 @@
 
 ## 경로
 
+화면 기본 주소 `/`와 `/inspections`는 검사 이력, `/overview`는 검사 현황이다. 첫 화면·메뉴 순서 변경이며 아래 서버 API 경로와 계약은 유지한다.
+
 | Flask GET | ASP.NET Core GET | 의미 |
 | --- | --- | --- |
 | `/api/health` | 없음 | Flask 자체 실행 확인 |

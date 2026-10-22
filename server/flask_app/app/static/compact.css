@@ -188,7 +188,7 @@ body[data-page="overview"] .statistics-bottom { display: none; }
 .workspace-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 28px; margin: 0; padding: 24px; }
 .workspace-facts dt { font-size: 15px; }
 .workspace-facts dd { margin: 9px 0 0; font-size: 20px; line-height: 1.6; }
-.criteria-layout { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(260px,1fr); gap: 14px; align-items: start; }
+.criteria-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; align-items: start; }
 .alerts-layout { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(290px,1fr); gap: 10px 14px; align-items: start; }
 .alerts-layout > form { grid-column: 1 / -1; margin: 0; }
 .alerts-layout #quality-alerts { grid-column: 1; }
@@ -286,9 +286,10 @@ body { line-height: 1.4; }
 .operations-layout .quality-update { padding: 12px 20px 18px; }
 .operations-layout .work-record-panel > .panel-heading { min-height: 62px; }
 .workspace-facts dt { font-size: 17px; }
-.criteria-layout { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 18px; }
+.criteria-layout { grid-template-columns: minmax(0,1fr); gap: 18px; }
 .criteria-layout .passage-lookup > #workspace-message:not([hidden]) { min-height: 210px; display: grid; place-items: center; margin: 0; padding: 28px; font-size: 21px; text-align: center; }
-.criteria-layout > section:last-child .inspection-table th,.criteria-layout > section:last-child .inspection-table td { padding: 22px 16px; font-size: 18px; }
+.criteria-layout .criteria-scope .panel-heading h2 { font-size: 18px; }
+.criteria-layout .criteria-scope .inspection-table th,.criteria-layout .criteria-scope .inspection-table td { padding: 22px 16px; font-size: 16px; }
 .criteria-layout #workspace-record { padding-bottom: 18px; }
 .alerts-layout { grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap: 16px 18px; }
 .alerts-layout #quality-alert-selection:not([hidden]) { min-height: 260px; display: grid; place-items: center; text-align: center; font-size: 21px; padding: 30px; }
@@ -385,4 +386,19 @@ body { line-height: 1.4; }
 .work-record-panel #work-order-id { width: 180px; max-width: 100%; padding-inline: 12px; }
 @media (max-width: 700px) {
   .work-record-panel #work-order-form .filter-field { min-width: 0; }
+}
+
+/* The inspection cameras supply 640x480 photos. Fit the frame to the full image. */
+#camera-grid .api-image[data-image-state="ready"] {
+  height: auto;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+}
+#camera-grid .api-image[data-image-state="ready"] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
 }

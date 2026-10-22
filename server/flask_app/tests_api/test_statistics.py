@@ -148,7 +148,7 @@ def test_non_json_response_and_write_rejected(client, server):
 
 
 def test_ui_keeps_statistics_on_analytics_and_removes_overview_summary(client, server):
-    overview, analytics = client.get('/').text, client.get('/analytics').text
+    overview, analytics = client.get('/overview').text, client.get('/analytics').text
     assert 'data-period-statistics' not in overview and 'period_statistics.js' not in overview
     assert 'id="record-title"' in overview and 'id="connection-open"' in overview
     assert analytics.index('data-stats-device="MCP3008"') < analytics.index('data-stats-device="CAMERA_MODULE"')

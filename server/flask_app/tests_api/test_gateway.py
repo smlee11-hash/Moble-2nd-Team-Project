@@ -103,7 +103,7 @@ assert app.test_client().get('/api/health').json['data']['database_access'] is F
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize("path", ["/", "/inspections", "/operations", "/analytics", "/alerts", "/criteria"])
+@pytest.mark.parametrize("path", ["/", "/overview", "/inspections", "/operations", "/analytics", "/alerts", "/criteria"])
 def test_pages_do_not_query_database_or_api(client, server, path):
     response = client.get(path)
     assert response.status_code == 200
@@ -112,6 +112,30 @@ def test_pages_do_not_query_database_or_api(client, server, path):
     assert not server.requests
     assert 'compact.css' in response.text
     assert '조회 전용' in response.text
+
+
+def test_history_landing_and_overview_navigation(client, server):
+    from html.parser import HTMLParser
+
+    class Links(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.links = []
+        def handle_starttag(self, tag, attrs):
+            if tag == 'a':
+                self.links.append(dict(attrs))
+
+    for path in ['/', '/inspections']:
+        html = client.get(path).text
+        assert '<h1>검사 이력</h1>' in html and 'id="history-form"' in html
+        links = Links()
+        links.feed(html)
+        nav = [a for a in links.links if 'nav-link' in a.get('class', '')]
+        assert [a['href'] for a in nav[:2]] == ['/inspections', '/overview']
+        assert nav[0].get('aria-current') == 'page'
+        assert any(a.get('href') == '/overview' and 'button' in a.get('class', '') for a in links.links)
+    assert '<h1>검사 현황</h1>' in client.get('/overview').text
+    assert not server.requests
 
 
 def test_actual_read_contract_and_pin_details(client, server):

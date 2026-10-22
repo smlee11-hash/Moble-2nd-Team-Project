@@ -12,6 +12,29 @@
 
 `카메라확인_MFC실행.cmd`는 로컬 전용 과거 편의 실행기이며 제외된 `*.local.ini`가 필요하다. 일반 사용은 아래 EXE 기본 설정 경로를 따른다. `verify_ui_mcu_sources.py`/원본 출처 감사는 이 PC의 보존 원본 폴더를 대조하는 별도 도구이므로 새 checkout의 기능 실행 필수조건이 아니다.
 
+## 담당자 원본과 통합 추가의 구분 — MFC 제외
+
+비교 기준은 GitHub의 최신 담당 HEAD다: 우지훈 `feature/opencv@965ead3`, 김승환 `feature/flask@4922017`, 홍석민 `feature/yolo@46fd595`, 조민경 `feature/sorting@5095e91`. 줄바꿈 CRLF/LF 차이는 수정으로 세지 않았다. **양승희 MFC는 이번 비교에서 제외했다.** 아래는 담당 브랜치를 수정했다는 뜻이 아니라 이 통합본에 담긴 원본·별도 연결부의 차이다.
+
+| 담당 영역 | 최신 원본과 비교한 실제 차이 |
+| --- | --- |
+| 우지훈 API `server/api/` | 88파일 전부 동일, 원본 수정·추가·누락0 |
+| 우지훈 SIDE `vision/side_opencv/`, 수집 `vision/camera/` | 각각9·4파일 전부 동일, 원본 수정·추가·누락0 |
+| 김승환 Flask `server/flask_app/`, DB `server/database/` | 각각115·20파일 실질 동일, 원본 수정·추가·누락0 |
+| 조민경 원본 `sorting/` | 10파일 동일. 실행용 별도 `arduino/manual_v03_20261023/sorting/` 사본은 보조 자동 구동의 기본/허용 시간과 관련 검증·출력 문자열을8000→9500ms로 맞춘1파일 차이. 사용자 승인값이며 기준각5/60/160·PWM192는 유지 |
+| 공동 비전 묶음의 카메라 소스2개 | `vision/top_yolo/opencv_memory_api/automatic/camera_frames.h/.cpp`: 기존 촬영 소유자의 프레임·순번·실제 수신 시각·오류를 조회하는 CameraSample/latest 접점 추가. 정규화 diff +38/-2행. 장치 설정·촬영 스레드·fresh 계약 유지 |
+| TOP 판정 연결1개 | 같은 묶음의 `automatic/yolo_top_inspector.cpp`: `judge()`의 whole_product 분기에서 기존0.60 기준 이상 유한 후보를 먼저 선별하고 정확히1개일 때 기존 품종/불량으로 대응. 0개/여러개는 UNKNOWN/HOLD. 사용자 승인된 qualified-v2 연결(+14/-5행)이며 추론·전후처리·NMS·원검출 결과·다른 판정 경로는 유지 |
+
+모델은 새 학습/편집본이 아니다. **실제 추론용 `integration/pc/assets/top_yolo_46fd595.onnx`는 최신 원격46fd595의 루트 ONNX(모델 업데이트28aeacd)와 바이트 동일**하다. `vision/top_yolo/best.onnx`·`best.pt`는 최초e145fa3의 학습 폴더 보존본으로 최신 루트 모델과 다르며 현재 추론에 사용하지 않는다. 원격 TOP의 별도 실행 패키지/중첩 모델·독립 실행기 중46항목은 이 통합본에 가져오지 않은 것이며 담당 브랜치에서 삭제한 것이 아니다. 데이터/학습 원본과 통합 추론 경로를 혼동하지 않는다.
+
+### 원본 교체 없이 별도로 추가한 연결 구조
+
+- `integration/pc/` 공유19파일: 기존 검사기를 MCU SESSION/PASSAGE/REQUEST·실제 작업/제품별 레시피에 연결한다. `Engine::inspect`가 TOP/SIDE 결과 명령·저장 묶음을 만들고, `RequestGate`/`AsyncWorker`가 중복·만료·취소·늦은 결과를 제한한다.
+- `Engine::preview`는 위 CameraSample/latest를 통해 기존 촬영 소유자의 영상을 전달한다. 별도 카메라를 중복 개방하는 구조가 아니다.
+- `persist_upload`는 담당 API의 기존 저장 계약을 사용하며 검사 UUID·작업ID·MCU문맥·제품별 레시피를 로컬 증거/영수증과 연결한다. 서버 DTO·DB 스키마를 새로 만든 기능이라고 세지 않는다. API의 WorkOrders·검사/사진저장·이력/통계/품질 기능은 최신 우지훈 원본이고 Flask 화면·조회 기능은 최신 김승환 원본이다.
+- 별도 Mega 통합 `MainAuxController`와 `ManualControl.inc`: 메인/보조 인계, 라벨 SIDE필수·경로 고정·복수 원인 보존, 수동 명령/기한/PING/STOP을 연결한다. 담당 보조 원본을 덮어쓰지 않고 별도 실행 폴더에 유지한다.
+- 추가 시험·설정·빌드 연결은 기능과 함께 포함했다. 기존 SIDE/수집 원본 경로는 보존하지만 **현재 CMake는 `vision/top_yolo/opencv_memory_api/`의 검사·촬영 묶음을 링크**한다. 원본 보존과 실제 링크 경로를 구분한다.
+
 **실행:** `mfc/x64/Release/ManufacturingHMI.exe` 더블클릭. EXE 옆 `ManufacturingHMI.ini`에서 기본 TOP0/LEFT1/RIGHT2 카메라 설정을 자동 적용한다. 별도 실행 명령 불필요, 검사 업로드는 기본 비활성이다.
 
 **수동 제어:** [MFC·Mega 수동 연결 보고](docs/MFC_MANUAL_CONTROL_20261023.md). **v0.4를 COM4에 업로드·플래시 검증하고 MANUAL_STATUS V=1 / 보조9500ms / 초기 정지 출력을 실제 조회했다.** 기존 flash/EEPROM·복원 소스는 별도 로컬 백업으로 보존했다. [적용·백업·현재 사용 순서](docs/MFC_MANUAL_DEPLOYMENT_20261023.md). 실제 수동 구동은 아직 미시험이다. [운전·점검 화면 항목 전체 설명](docs/MFC_화면항목_검토_20261023.md).

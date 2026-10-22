@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-23T05:55:00.920283+09:00",
+  "at": "2026-10-23T06:08:29.285138+09:00",
   "baseline": "UI_MCU_BASELINE_20261023.json",
   "changed_or_added": [
     {
@@ -21,7 +21,7 @@
     {
       "path": "README.md",
       "status": "modified",
-      "sha256": "228833a236b0544efbe55b5a0a9b846c91acf2b3792e677667cdad09744dc709",
+      "sha256": "b187fad7ae3a0bd7c73b67bc295f1ed9aa22fdf09a5b0543f93a572ecb84297a",
       "before_sha256": "6b76a4a146bbad9d9944b5265f5adf621e351b81bb0eebaf255160dd3657c8ca",
       "zip_sha256": null,
       "source": "integrated baseline + current request"

@@ -45,9 +45,29 @@ def main():
                        f'{args.commit}:server/flask_app/app/history_contract.py'],
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
         history_files = ['app/history_contract.py', 'app/static/live_history.js']
+    chart_files = []
+    if subprocess.run(['git', '-C', str(repo), 'cat-file', '-e',
+                       f'{args.commit}:server/flask_app/app/static/quality_chart.js'],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        chart_files = ['app/static/quality_chart.js']
+    statistics_files = []
+    if subprocess.run(['git', '-C', str(repo), 'cat-file', '-e',
+                       f'{args.commit}:server/flask_app/app/statistics_contract.py'],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        statistics_files = ['app/statistics_contract.py', 'app/static/period_statistics.js',
+                            'app/templates/_period_statistics.html']
+    image_files = []
+    if subprocess.run(['git', '-C', str(repo), 'cat-file', '-e',
+                       f'{args.commit}:server/flask_app/app/static/inspection_images.js'],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        image_files = ['app/static/inspection_images.js']
+    equipment_page = subprocess.run(['git', '-C', str(repo), 'cat-file', '-e',
+                                    f'{args.commit}:server/flask_app/app/templates/_workspace_equipment.html'],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    templates = [name for name in ADDITIONS if equipment_page or name != '_workspace_equipment.html']
     replace('    "app/static/api_dashboard.css",',
-            '    "app/quality_contract.py",\n' + ''.join(f'    "{name}",\n' for name in history_files)
-            + ''.join(f'    "app/templates/{name}",\n' for name in ADDITIONS) + '    "app/static/api_dashboard.css",')
+            '    "app/quality_contract.py",\n' + ''.join(f'    "{name}",\n' for name in history_files + chart_files + statistics_files + image_files)
+            + ''.join(f'    "app/templates/{name}",\n' for name in templates) + '    "app/static/api_dashboard.css",')
     if history_files:
         replace("if status != 200 or 'id=\"csv-dialog\"' in text or 'data-mode=\"live\"' not in text:",
                 "if status != 200 or 'id=\"csv-dialog\"' not in text or 'data-mode=\"live\"' not in text:")
@@ -77,8 +97,22 @@ def main():
     if history_files:
         replace('    for name in ("api_dashboard.css", "api_dashboard.js"):',
                 '    for name in ("api_dashboard.css", "api_dashboard.js", "live_history.js"):')
+    if chart_files:
+        if equipment_page:
+            replace('("equipment", "service-diagnostics")', '("equipment", "equipment-from")')
+        old_static = '    for name in ("api_dashboard.css", "api_dashboard.js"' + (', "live_history.js"' if history_files else '') + '):'
+        replace(old_static, old_static[:-2] + ', "quality_chart.js"):')
+    if not equipment_page:
+        replace(', ("equipment", "service-diagnostics")', '')
+    if statistics_files:
+        old_static = '    for name in ("api_dashboard.css", "api_dashboard.js"' + (', "live_history.js"' if history_files else '') + (', "quality_chart.js"' if chart_files else '') + '):'
+        replace(old_static, old_static[:-2] + ', "period_statistics.js"):')
+    if image_files:
+        old_static = '    for name in ("api_dashboard.css", "api_dashboard.js"' + (', "live_history.js"' if history_files else '') + (', "quality_chart.js"' if chart_files else '') + (', "period_statistics.js"' if statistics_files else '') + '):'
+        replace(old_static, old_static[:-2] + ', "inspection_images.js"):')
     replace("for path in ('/','/inspections','/inspections/1'):",
-            "for path in ('/','/inspections','/inspections/1','/operations','/analytics','/alerts','/equipment','/criteria'):")
+            "for path in ('/','/inspections','/inspections/1','/operations','/analytics','/alerts'," +
+            ("'/equipment'," if equipment_page else '') + "'/criteria'):")
     replace('print("Real CSV still requires the real history API. No API-readiness claim.")',
             'print("Workspace pages verified. Real API responses are not tested by this installer.")\n'
             '        print("Quality GET is wired; server activation/database readiness must be checked separately.")\n'
@@ -87,6 +121,9 @@ def main():
             'print("Workspace pages verified. Real API responses are not tested by this installer.")\n'
             '        print("Quality GET is wired; server activation/database readiness must be checked separately.")\n'
             '        print("Real history/CSV/period aggregate/event/rule APIs remain separate work.")')
+    if statistics_files:
+        source = source.replace('Period aggregate/event/rule APIs remain pending.',
+                                'Period statistics GET is wired; actual server validation is separate. Event/rule APIs remain pending.')
     ast.parse(source)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)

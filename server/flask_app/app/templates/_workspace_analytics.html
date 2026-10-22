@@ -1,23 +1,7 @@
-<div class="workspace-content" data-workspace="analytics">
-  {% include '_quality_summary.html' %}
-  {% include '_workspace_lookup.html' %}
-  <h2 class="workspace-section-title">기간 전체 통계 · API 연동 대기</h2>
-  <form class="panel history-filters workspace-filters"><fieldset disabled><legend class="sr-only">불량 분석 조건 · 연동 대기</legend>
-    <div class="filter-field"><label for="analytics-from">시작일 · 한국 시간</label><input id="analytics-from" type="date"></div>
-    <div class="filter-field"><label for="analytics-to">종료일 · 한국 시간</label><input id="analytics-to" type="date"></div>
-    <div class="filter-field"><label for="analytics-component">품종</label><select id="analytics-component"><option>전체 품종</option><option>MCP3008</option><option>Pi 카메라 모듈</option></select></div>
-    <div class="filter-actions"><button class="button button-dark" type="button">집계 조회</button></div>
-  </fieldset><p class="api-hint">집계 기간·유효 검사 수·시험 자료 제외 기준을 포함한 데이터가 필요합니다.</p></form>
-  <div class="metrics workspace-metrics">{% for label in ['유효 검사 제품 수', '불량 제품 수', '불량률'] %}<article class="metric"><div class="metric-label">{{ label }}</div><div class="api-status">—</div><p class="api-hint">집계 데이터 미수신</p></article>{% endfor %}</div>
-  <section class="panel workspace-section"><div class="panel-heading"><div><h2>불량 유형별 분석</h2><p>프로젝트 검사 유형 안내입니다. 수량·분모·비율은 수신 전까지 표시하지 않습니다.</p></div></div>
-    <div class="table-scroll"><table class="inspection-table"><caption class="sr-only">불량 유형별 제품 수와 불량률</caption><thead><tr><th>불량 유형</th><th>유효 검사 제품</th><th>불량 제품</th><th>불량률</th><th>집계 시각</th></tr></thead><tbody>
-    {% for label in ['MCP 라벨 누락', 'MCP 핀 누락', '카메라 모듈 렌즈 누락'] %}<tr><td>{{ label }}</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>{% endfor %}
-    </tbody></table></div>
-  </section>
-  <section class="panel workspace-section"><div class="panel-heading"><div><h2>품종별 검사 결과</h2><p>품질 판정 수량과 실제 배출 확인 수량을 구분합니다.</p></div></div>
-    <div class="table-scroll"><table class="inspection-table"><caption class="sr-only">품종별 정상·불량·보류 집계</caption><thead><tr><th>품종</th><th>정상</th><th>불량</th><th>보류</th><th>집계 제외</th></tr></thead><tbody>
-    {% for component in ['MCP3008', 'Pi 카메라 모듈'] %}<tr><td>{{ component }}</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>{% endfor %}
-    </tbody></table></div>
-  </section>
-  <p class="api-hint workspace-footnote">같은 제품에서 좌우 핀 누락이 함께 발생해도 핀 불량 제품은 한 번 집계합니다. 미검사·실행 오류를 정상으로 포함하지 않습니다. 상세 분모·기간 정책은 서버와 맞춰야 합니다.</p>
+<div class="workspace-content analysis-layout" data-workspace="analytics">
+  <div class="analysis-main">{% include '_period_statistics.html' %}</div>
+  <aside class="analysis-context" aria-label="회차 조회와 최근 품질">
+    {% include '_workspace_lookup.html' %}
+    {% include '_quality_summary.html' %}
+  </aside>
 </div>

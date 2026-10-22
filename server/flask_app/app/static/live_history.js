@@ -12,7 +12,7 @@
   const element=(tag,value,cls)=>{const e=document.createElement(tag);if(value!=null)e.textContent=value;if(cls)e.className=cls;return e;};
   let active={},page=1,snapshot=null,lastSuccess=null,loaded=null,requestId=0,controller;
   let csvController,csvRequest=0;
-  function message(value){text('history-error',value);$('history-error').hidden=!value;}
+  function message(value){text('history-error',value);$('history-error').hidden=!value;$('history-retry').hidden=!value;$('history-error-details').hidden=true;text('history-error-detail','');}
   function empty(value){const tr=element('tr'),td=element('td',value,'history-empty');td.colSpan=6;tr.append(td);$('history-rows').replaceChildren(tr);}
   function saveUrl(){
     const q=new URLSearchParams(active);q.set('page',page);q.set('size',$('history-size').value);
@@ -53,37 +53,47 @@
       const action=element('td'),link=element('a','상세 보기 →','text-link');link.href='/inspections/'+item.passage_id;
       link.setAttribute('aria-label','회차 '+item.passage_id+' 상세 보기');action.append(link);row.append(action);return row;
     });
-    if(rows.length)$('history-rows').replaceChildren(...rows);else empty('선택한 기간·출처·조건에 맞는 검사 기록이 없습니다. 시험 회차는 출처를 전체 또는 시험 기록으로 선택하세요.');
+    if(rows.length)$('history-rows').replaceChildren(...rows);else empty('선택한 기간·조건의 검사 기록이 없습니다.');
     const pages=Math.max(1,Math.ceil(data.total_count/data.page_size));
-    text('history-count','검색 결과 '+data.total_count+'회차 · '+sources[data.source_filter]+' · 마지막 성공 '+lastSuccess+' · API 응답 '+formatTime(data.generated_at));
+    text('history-count',data.total_count+'건 · '+(data.source_filter==='VISION_PC'?'실제 검출':data.source_filter==='SIMULATOR'?'시험 기록':'전체 출처')+' · 조회 '+formatTime(data.generated_at));
     text('history-page',page+' / '+pages+' 페이지');
     $('history-prev').disabled=page<=1;$('history-next').disabled=!data.has_next;
   }
   async function load(reset=false){
     if(reset){snapshot=null;page=1;}
     controller?.abort();controller=new AbortController();const own=++requestId;
-    loaded=null;message('');empty('검사 이력을 조회 중입니다. 이전 목록은 표시하지 않습니다.');
+    loaded=null;message('');$('history-rows').dataset.stale='true';
+    if(!lastSuccess)empty('검사 이력 조회 중');
+    document.querySelectorAll('#history-form input,#history-form select,#history-form button,#history-size,#history-retry').forEach(el=>el.disabled=true);
     $('history-prev').disabled=true;$('history-next').disabled=true;text('history-page','조회 중');text('history-count','조회 중 · '+sources[active.source]);
     try{
       const response=await fetch('/api/dashboard/history?'+query(),{cache:'no-store',signal:controller.signal});
       if(!response.ok)throw new Error(await safeError(response));
       const body=await response.json();if(own!==requestId)return;
       const data=body.data;snapshot=data.snapshot_max_passage_id;loaded=data;lastSuccess=formatTime(new Date().toISOString());
-      saveUrl();render(data);
+      saveUrl();render(data);delete $('history-rows').dataset.stale;
     }catch(error){
       if(error.name==='AbortError'||own!==requestId)return;
-      empty('조회에 실패했습니다. 가상 데이터나 이전 조회 결과로 대체하지 않습니다.');
-      message(error.message);text('history-count','조회 실패'+(lastSuccess?' · 마지막 성공 '+lastSuccess:''));text('history-page','갱신 중단');
-    }
+      empty('검사 기록을 불러오지 못했습니다. 다시 시도해 주세요.');
+      delete $('history-rows').dataset.stale;
+      message('검사 이력 조회 실패');text('history-error-detail',error.message);$('history-error-details').hidden=false;text('history-count','조회 실패'+(lastSuccess?' · 마지막 성공 '+lastSuccess:''));text('history-page','갱신 중단');
+    }finally{if(own===requestId)document.querySelectorAll('#history-form input,#history-form select,#history-form button,#history-size,#history-retry').forEach(el=>el.disabled=false);}
   }
   function search(){try{active=readFields();load(true);}catch(error){message(error.message);}}
   const params=new URLSearchParams(location.search);
+  function chooseRange(days){
+    const end=today(),start=new Date(end+'T00:00:00Z');start.setUTCDate(start.getUTCDate()-days+1);
+    $('history-from').value=start.toISOString().slice(0,10);$('history-to').value=end;
+  }
   for(const [key,id] of Object.entries(fields))$(id).value=params.get(key)||((key==='from'||key==='to')?today():key==='source'?'VISION_PC':'');
+  if(!params.has('from')&&!params.has('to')&&['today','week'].includes(params.get('period')))chooseRange(params.get('period')==='week'?7:1);
   if(!$('history-source').value)$('history-source').value='VISION_PC';
-  $('history-size').value=params.get('size')==='5'?'5':'10';
+  $('history-size').value=params.get('size')==='10'?'10':'5';
   const requested=Number(params.get('page'));page=Number.isSafeInteger(requested)&&requested>0&&requested<=2147483647?requested:1;
   if(params.has('snapshot')&&/^\d{1,10}$/.test(params.get('snapshot'))&&Number(params.get('snapshot'))<=2147483647)snapshot=Number(params.get('snapshot'));
   $('history-form').addEventListener('submit',event=>{event.preventDefault();search();});
+  document.querySelectorAll('[data-history-days]').forEach(button=>button.addEventListener('click',()=>{chooseRange(Number(button.dataset.historyDays));search();}));
+  $('history-retry').addEventListener('click',search);
   $('history-reset').addEventListener('click',()=>{$('history-form').reset();$('history-from').value=today();$('history-to').value=today();search();});
   $('history-size').addEventListener('change',()=>load(true));
   $('history-prev').addEventListener('click',()=>{if(loaded&&page>1){--page;load();}});

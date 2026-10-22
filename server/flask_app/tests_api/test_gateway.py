@@ -103,16 +103,15 @@ assert app.test_client().get('/api/health').json['data']['database_access'] is F
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize("path", ["/", "/inspections", "/operations", "/analytics", "/alerts", "/equipment", "/criteria"])
+@pytest.mark.parametrize("path", ["/", "/inspections", "/operations", "/analytics", "/alerts", "/criteria"])
 def test_pages_do_not_query_database_or_api(client, server, path):
     response = client.get(path)
     assert response.status_code == 200
-    assert "API 연결 웹" in response.text
+    assert "사무실 조회 화면" in response.text
     assert "가상 데이터 불러오기" not in response.text
     assert not server.requests
-    if path not in ("/", "/inspections"):
-        assert "지원 범위와 연동 대기 기능" in response.text
-        assert "가상 데이터로 대신 표시하지 않습니다." in response.text
+    assert 'compact.css' in response.text
+    assert '조회 전용' in response.text
 
 
 def test_actual_read_contract_and_pin_details(client, server):
@@ -131,7 +130,7 @@ def test_actual_read_contract_and_pin_details(client, server):
 def test_history_and_detail_are_separate_without_fetching(client, server):
     history = client.get('/inspections')
     detail = client.get('/inspections/1')
-    assert 'history-rows' in history.text and 'API 검사 이력 조회' in history.text
+    assert 'history-rows' in history.text and '조회 기간 바로 선택' in history.text
     assert '<fieldset disabled>' not in history.text and '9001' not in history.text
     assert 'data-detail-id="1"' in detail.text and 'record-facts' in detail.text
     assert not server.requests
@@ -481,8 +480,8 @@ def test_current_work_order_must_be_running_and_invalid_id_is_not_forwarded(clie
     assert not server.requests
 
 
-@pytest.mark.parametrize('page,control', [('operations','work-order-form'),('analytics','workspace-defects'),
-    ('criteria','workspace-versions'),('equipment','service-diagnostics'),('alerts','quality-alert-form')])
+@pytest.mark.parametrize('page,control', [('operations','work-order-form'),('analytics','workspace-cameras'),
+    ('criteria','workspace-versions'),('alerts','quality-alert-form')])
 def test_workspaces_have_distinct_controls_and_no_fixture_data(client, server, page, control):
     from html.parser import HTMLParser
     class Ids(HTMLParser):
@@ -644,3 +643,28 @@ def test_right_pin_number_contract(client, server, pin, accepted):
     raw['results'][2]['defects']=[{'defect_id':3,'defect_type':'PIN_MISSING','location':'RIGHT','pin_number':pin}]
     server.put('/api/v1/passages/1',raw);server.put('/api/v1/mfc/inspections/1',data)
     assert client.get('/api/dashboard/passages/1').status_code==(200 if accepted else 502)
+
+
+@pytest.mark.parametrize('source', ['SIMULATOR', 'VISION_PC', 'LEGACY_TOOL'])
+def test_optional_detail_source_is_preserved_without_claiming_discharge(client, server, source):
+    raw = passage()
+    raw.update(source=source, product_inspection_id='0123456789abcdef0123456789abcdef')
+    server.put('/api/v1/passages/1', raw)
+    response = client.get('/api/dashboard/passages/1')
+    assert response.status_code == 200
+    bundle = response.json['data']
+    assert bundle['inspection_source_available'] is True
+    assert bundle['passage']['source'] == source
+    assert bundle['passage']['product_inspection_id'] == raw['product_inspection_id']
+    assert bundle['discharge_confirmation_available'] is False
+    assert server.requests == [('GET', '/api/v1/mfc/inspections/1'), ('GET', '/api/v1/passages/1')]
+
+
+@pytest.mark.parametrize('extra', [{'source': ''}, {'source': 1}, {'product_inspection_id': 'passage:1'}])
+def test_malformed_optional_detail_identity_is_not_displayed(client, server, extra):
+    raw = passage()
+    raw.update(extra)
+    server.put('/api/v1/passages/1', raw)
+    response = client.get('/api/dashboard/passages/1')
+    assert response.status_code == 502
+    assert response.json['error']['code'] == 'API_BAD_RESPONSE'

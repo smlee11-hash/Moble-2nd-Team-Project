@@ -63,6 +63,9 @@ class ApiClient:
             elif path in ("/api/v1/passages", "/api/v1/passages/export.csv"):
                 from .history_contract import history_query
                 query = history_query(query, export=path.endswith(".csv"))
+            elif path == "/api/v1/statistics/inspections":
+                from .statistics_contract import statistics_query
+                query = statistics_query(query)
             else:
                 raise ValueError("Only dedicated read filters are supported.")
             suffix = "?" + urlencode(query)
@@ -83,6 +86,20 @@ class ApiClient:
                 code = None
             finally:
                 error.close()
+            if path == "/api/v1/statistics/inspections":
+                messages = {
+                    "INVALID_STATISTICS_FILTER": "기간·품종·출처 조건을 확인하세요.",
+                    "STATISTICS_RANGE_LIMIT": "시작일·종료일을 포함해 최대 31일까지 조회할 수 있습니다.",
+                    "STATISTICS_RESULT_LIMIT": "검사 기록이 1만 제품을 초과합니다. 기간이나 품종을 좁혀 다시 조회하세요.",
+                    "STATISTICS_DATABASE_UNAVAILABLE": "통계 DB 조회가 불가능합니다. API 담당자에게 연결·읽기 권한을 확인하세요.",
+                    "STATISTICS_DATA_INVALID": "서버의 통계 자료·설정을 확인해야 합니다.",
+                }
+                if error.code in (400, 503) and code in messages:
+                    raise ApiError(messages[code], error.code, code) from None
+                if error.code == 404:
+                    raise ApiError("기간 통계 API가 실행 서버에 아직 적용되지 않았습니다. API 담당자에게 버전을 확인하세요.", 404, "STATISTICS_API_NOT_APPLIED") from None
+                if error.code == 400:
+                    raise ApiError("기간·품종·출처 조건을 확인하세요.", 400, "INVALID_STATISTICS_FILTER") from None
             if path in ("/api/v1/passages", "/api/v1/passages/export.csv"):
                 if error.code == 400:
                     raise ApiError("날짜·출처·검색 조건을 확인하세요.", 400, "INVALID_HISTORY_QUERY") from None
@@ -136,6 +153,12 @@ class ApiClient:
         query = history_query(query)
         content, mime = self._request("/api/v1/passages", self.JSON_LIMIT, "application/json", query=query)
         return validate_history(self._decode_json(content, mime), query)
+
+    def get_statistics(self, query):
+        from .statistics_contract import statistics_query, validate_statistics
+        query = statistics_query(query)
+        content, mime = self._request("/api/v1/statistics/inspections", self.JSON_LIMIT, "application/json", query=query)
+        return validate_statistics(self._decode_json(content, mime), query)
 
     def get_history_csv(self, query):
         from .history_contract import history_query
@@ -281,8 +304,14 @@ def validate_bundle(passage, view, expected_id=None):
                 if len(matching) != 1 or matching[0]["result_id"] != rid:
                     bad_contract()
                 camera["image_proxy_url"] = f"/api/images/{rid}"
+        source = passage.get("source")
+        if source is not None and (not isinstance(source, str) or not 1 <= len(source) <= 64):
+            bad_contract()
+        product_id = passage.get("product_inspection_id")
+        if product_id is not None and (not isinstance(product_id, str) or not re.fullmatch(r"[0-9a-f]{32}", product_id)):
+            bad_contract()
         return {"passage": passage, "display": view, "scope": "SINGLE_PASSAGE",
-                "inspection_source_available": False, "discharge_confirmation_available": False}
+                "inspection_source_available": source is not None, "discharge_confirmation_available": False}
     except (KeyError, TypeError, ValueError, ApiError) as error:
         if isinstance(error, ApiError) and error.code == "API_BAD_RESPONSE":
             raise

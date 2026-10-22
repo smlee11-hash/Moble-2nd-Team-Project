@@ -6,15 +6,15 @@ from .api_client import bad_contract, identifier, validate_bundle, validate_work
 from .validation import ApiError
 from .quality_contract import validate_alerts, validate_summary
 from .history_contract import history_query
+from .statistics_contract import statistics_query
 
 web = Blueprint("api_web", __name__)
 PAGES = {"overview": "검사 현황", "operations": "공정 모니터링", "inspections": "검사 이력",
-         "analytics": "불량 분석", "alerts": "점검 알림", "equipment": "설비 이벤트", "criteria": "검사 기준"}
+         "analytics": "불량 분석", "alerts": "점검 알림", "criteria": "검사 기준"}
 PENDING = {
     "operations": "최근 공정 품질 감시와 작업 기록을 조회합니다. 센서·모터·배출 확인은 웹 우선 범위에서 보류하며 작업 상태로 장비 동작을 추정하지 않습니다.",
-    "analytics": "최근 공정 감시와 한 회차의 검사 결과를 구분해 조회합니다. 기간 전체·누적 통계는 별도 API 준비 중입니다.",
+    "analytics": "선택 기간의 수량·소자별 구성비·유형별 불량률·일별 변화를 조회합니다. 최근 60분 점검 감시는 별도 기준입니다.",
     "alerts": "점검 알림과 확인·해제 상태를 조회합니다. 확인·조치 입력·해제는 현장 MFC에서 담당합니다.",
-    "equipment": "서비스 연결 진단만 제공합니다. 설비 이벤트·분류·배출 확인은 현재 웹 우선 범위에서 보류합니다.",
     "criteria": "지정 회차에 기록된 검사 항목·기준 버전을 조회합니다. 현재 장비 설정이나 규칙 편집 기능은 제공하지 않습니다.",
 }
 
@@ -24,7 +24,7 @@ def client():
 
 
 @web.get("/")
-@web.get("/<any(operations,inspections,analytics,alerts,equipment,criteria):page>")
+@web.get("/<any(operations,inspections,analytics,alerts,criteria):page>")
 def page(page="overview"):
     if page == "inspections" and request.args.get("passage_id"):
         value = request.args["passage_id"]
@@ -159,6 +159,14 @@ def history_list():
     return jsonify(data=client().get_history(read_history_query()))
 
 
+@web.get("/api/dashboard/statistics")
+def statistics():
+    if any(len(request.args.getlist(key)) != 1 for key in request.args):
+        raise ApiError("통계 조건은 항목마다 하나씩 입력하세요.", 400, "INVALID_STATISTICS_FILTER")
+    query = statistics_query(request.args.to_dict())
+    return jsonify(data=client().get_statistics(query))
+
+
 @web.get("/api/dashboard/export.csv")
 def history_csv():
     query = read_history_query(export=True)
@@ -223,6 +231,5 @@ def reject_writes(unused):
 @web.get("/api/catalog")
 @web.get("/api/alert-rules")
 @web.get("/api/alerts")
-@web.get("/api/equipment-events")
 def pending_api():
     raise ApiError("이 기능에 필요한 ASP.NET Core API가 아직 제공되지 않았습니다.", 501, "API_CAPABILITY_PENDING")

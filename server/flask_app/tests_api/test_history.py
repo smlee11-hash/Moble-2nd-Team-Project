@@ -151,7 +151,15 @@ def test_live_controls_and_preview_remain_separate(app, client, server):
     page=client.get('/inspections').text
     assert '<fieldset disabled>' not in page and 'live_history.js' in page
     assert 'id="history-source"' in page and 'id="csv-source"' in page
-    assert page.index('id="history-csv"')<page.index('최신 회차순')
+    assert '<select id="history-source">' in page
+    assert '<select id="csv-source" name="source">' in page
+    assert '<option value="SIMULATOR">' not in page
+    assert '<option value="all">전체 · 시험 기록 포함</option>' in page
+    analytics = client.get('/analytics').text
+    assert '<select id="stats-source" data-stats-source>' in analytics
+    assert '<option value="SIMULATOR">' not in analytics
+    assert '<option value="all">전체 출처</option>' in analytics
+    assert page.index('id="history-csv"')<page.index('최신순')
     assert 'value="FAULT"' not in page and '/preview/inspections.csv' not in page
     app.config['UI_PREVIEW_ENABLED']=True
     preview=client.get('/preview/inspections').text

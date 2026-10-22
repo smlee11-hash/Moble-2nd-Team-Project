@@ -9,7 +9,7 @@ namespace Manufacturing.Server.Controllers;
 [ApiController]
 [Route("api/v1/mfc")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class MfcController(InspectionQueryService queries, MfcInspectionService views, InspectionImageService images, IConfiguration configuration) : ControllerBase
+public sealed class MfcController(InspectionQueryService queries, InspectionResultMapper views, MfcDemoService demos, InspectionImageService images, IConfiguration configuration) : ControllerBase
 {
     [HttpGet("inspections/latest")]
     public async Task<IActionResult> Latest(CancellationToken cancellationToken)
@@ -80,10 +80,10 @@ public sealed class MfcController(InspectionQueryService queries, MfcInspectionS
             )
                 if (images.ResolveDemoPhoto(role) is not null)
                     urls[role] = $"/api/v1/mfc/demo/photos/{role}";
-            return Ok(views.PhotoPreview(urls));
+            return Ok(demos.PhotoPreview(urls));
         }
 
-        return Ok(views.Demo(scenario));
+        return Ok(demos.Demo(scenario));
     }
 
     [HttpGet("demo/images/{role}")]
@@ -91,7 +91,7 @@ public sealed class MfcController(InspectionQueryService queries, MfcInspectionS
     {
         if (!configuration.GetValue<bool>("MfcDemo:Enabled"))
             return NotFound();
-        return role is "TOP" or "LEFT" or "RIGHT" ? File(views.DemoImage(role), "image/bmp") : NotFound();
+        return role is "TOP" or "LEFT" or "RIGHT" ? File(demos.DemoImage(role), "image/bmp") : NotFound();
     }
 
     [HttpGet("demo/photos/{role}")]

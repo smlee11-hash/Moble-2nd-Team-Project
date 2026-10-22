@@ -16,6 +16,10 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
 // 요청마다 필요한 처리 객체를 제공하도록 등록한다. 등록 시점에 DB 연결이나 검출을 시작하지 않는다.
 builder.Services.AddScoped<InspectionDatabase>();
 builder.Services.AddScoped<InspectionRepository>();
+builder.Services.AddScoped<PassageHistoryRepository>();
+builder.Services.AddScoped<PassageHistoryService>();
+builder.Services.AddScoped<PeriodStatisticsCalculator>();
+builder.Services.AddScoped<PeriodStatisticsService>();
 builder.Services.AddScoped<WorkOrderRepository>();
 builder.Services.AddScoped<WorkOrderService>();
 builder.Services.AddScoped<InspectionQueryService>();
@@ -24,8 +28,14 @@ builder.Services.AddScoped<InspectionSubmissionService>();
 builder.Services.AddScoped<InspectionSubmissionSaveService>();
 builder.Services.AddScoped<InspectionImageStorageService>();
 builder.Services.AddScoped<IInspectionSubmissionRepository, InspectionSubmissionRepository>();
-builder.Services.AddScoped<MfcInspectionService>();
+// 공통 결과 변환과 시험용 자료 생성을 분리한다. 실제 이력·통계는 Mapper만 사용한다.
+builder.Services.AddScoped<InspectionResultMapper>();
+builder.Services.AddScoped<MfcDemoService>();
 builder.Services.AddScoped<InspectionImageService>();
+builder.Services.AddScoped<QualityRepository>();
+builder.Services.AddScoped<QualityCalculator>();
+builder.Services.AddScoped<QualityService>();
+builder.Services.AddHostedService<QualityMonitorWorker>();
 // JSON의 한글을 읽기 쉽게 출력하고 Controller의 API를 등록한다.
 builder.Services.AddControllers().AddJsonOptions(options =>
 {

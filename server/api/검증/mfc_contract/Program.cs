@@ -3,7 +3,7 @@ using Manufacturing.Server.DTOs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.FileProviders;
-var service = new MfcInspectionService();
+var service = new InspectionResultMapper();
 int count = 0;
 void Check(bool value) { if (!value) throw new Exception($"검증 실패 {count+1}"); count++; }
 PassageResponse Passage(string product = "MCP3008", string? final = "NG") => new() { PassageId = 17, ComponentType = product, FinalJudgment = final };
@@ -26,7 +26,7 @@ p.Results[0].Defects.Add(new(){DefectType="LENS_MISSING"});
 Check(service.FromDatabase(p).Cameras[0].DefectCodes[0]=="CAM_LENS_MISSING");
 var folder=Path.Combine(Path.GetTempPath(), "mfc-images-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
 try {
- File.WriteAllBytes(Path.Combine(folder,"a.bmp"),service.DemoImage("TOP"));File.WriteAllText(Path.Combine(folder,"secret.txt"),"not an image");
+ File.WriteAllBytes(Path.Combine(folder,"a.bmp"),new MfcDemoService().DemoImage("TOP"));File.WriteAllText(Path.Combine(folder,"secret.txt"),"not an image");
  var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> { ["InspectionImages:RootPath"]=folder }).Build();
  var images=new InspectionImageService(config,new Env());
  Check(images.Resolve("a.bmp")==Path.Combine(folder,"a.bmp"));

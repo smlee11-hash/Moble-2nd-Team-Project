@@ -75,16 +75,21 @@ def main():
             try: api.wait(timeout=10)
             except subprocess.TimeoutExpired: api.kill(); api.wait(timeout=5)
             api = None
-    def start_api(user='root'):
+    def start_api(user='root', quality=False, auto=False):
         nonlocal api
         stop_api()
-        env = {k:v for k,v in os.environ.items() if not k.lower().startswith(('connectionstrings', 'mfcdemo', 'inspectionstorage', 'inspectionimages', 'aspnetcore_', 'dotnet_'))}
+        env = {k:v for k,v in os.environ.items() if not k.lower().startswith(('connectionstrings', 'mfcdemo', 'inspectionstorage', 'inspectionimages', 'qualitymonitoring', 'aspnetcore_', 'dotnet_'))}
         env.update(DOTNET_CLI_HOME=str(ROOT/'build/dotnet_home'), DOTNET_ENVIRONMENT='Production')
         log = open(folder/f'api-{len(logs)}.log','w',encoding='utf-8');logs.append(log)
         connection=f'Server=127.0.0.1;Port={PORT};Database=component_inspection;UserID={user};Password=;Pooling=true;SslMode=None;'
+        quality_args = ['--QualityMonitoring:Enabled='+str(quality).lower(),
+            '--QualityMonitoring:AutoEvaluate='+str(auto).lower(), '--QualityMonitoring:EvaluationIntervalSeconds=1',
+            '--QualityMonitoring:WindowMinutes=60', '--QualityMonitoring:MinimumCount=100',
+            '--QualityMonitoring:WarningPercent=3', '--QualityMonitoring:InspectionRequestPercent=5',
+            '--QualityMonitoring:PolicyStatus=TEMPORARY']
         api = subprocess.Popen(['dotnet',str(http.DLL),'--urls',URL,
             '--InspectionStorage:Enabled=true',f'--InspectionImages:RootPath={images}',
-            f'--ConnectionStrings:InspectionDb={connection}'], cwd=folder,env=env,stdout=log,stderr=subprocess.STDOUT)
+            f'--ConnectionStrings:InspectionDb={connection}', *quality_args], cwd=folder,env=env,stdout=log,stderr=subprocess.STDOUT)
         for _ in range(150):
             if api.poll() is not None: raise RuntimeError('시험 API 시작 실패')
             try:
@@ -268,6 +273,15 @@ def main():
         start_api()
         after_restart=api_json('POST','/api/v1/work-orders/start',same)
         check(after_restart[1]['code']=='ALREADY_STARTED' and after_restart[1]['work_order']['work_order_id']==same_id,'API 재시작 후 작업 시작 중복 방지')
+        if '--quality' in __import__('sys').argv:
+            import quality_mysql_checks
+            quality_mysql_checks.run(sql, start_api, api_json, check)
+        if '--history' in __import__('sys').argv:
+            import history_mysql_checks
+            history_mysql_checks.run(sql, api_json, check, URL)
+        if '--statistics' in __import__('sys').argv:
+            import statistics_mysql_checks
+            statistics_mysql_checks.run(sql, start_api, api_json, check)
         print(f'실제 임시 MySQL 통합 검증: {CHECKS}건 통과',flush=True)
     except Exception:
         for log in logs:log.flush()

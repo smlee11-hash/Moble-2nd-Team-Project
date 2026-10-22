@@ -22,7 +22,8 @@ public sealed class InspectionRepository(InspectionDatabase database)
             SELECT p.id, p.work_order_id, p.component_type, p.final_judgment, p.created_at,
                    r.id AS result_id, r.position, r.inspection_item, r.judgment,
                    r.criteria_version, r.image_path, r.inspected_at,
-                   d.id AS defect_id, d.defect_type, d.location, d.pin_number
+                   d.id AS defect_id, d.defect_type, d.location, d.pin_number,
+                   p.finalization_source,p.request_id
             FROM passages AS p
             LEFT JOIN inspection_results AS r ON r.passage_id = p.id
             LEFT JOIN defect_details AS d ON d.inspection_result_id = r.id
@@ -43,7 +44,10 @@ public sealed class InspectionRepository(InspectionDatabase database)
                 WorkOrderId = reader.GetInt32(1),
                 ComponentType = reader.GetString(2),
                 FinalJudgment = reader.IsDBNull(3) ? null : reader.GetString(3),
-                CreatedAt = AsUtc(reader.GetDateTime(4))
+                CreatedAt = AsUtc(reader.GetDateTime(4)),
+                Source = reader.IsDBNull(16) ? null : reader.GetString(16),
+                ProductInspectionId = !reader.IsDBNull(16) && reader.GetString(16) == "VISION_PC" &&
+                    System.Text.RegularExpressions.Regex.IsMatch(reader.GetString(17), "^[0-9a-f]{32}$") ? reader.GetString(17) : null
             };
             if (reader.IsDBNull(5))
                 continue;

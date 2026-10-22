@@ -10,11 +10,16 @@ public sealed class PassageResponse
     public string ComponentType { get; init; } = "";
     public string? FinalJudgment { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
+    public string? Source { get; init; }
+    public string? ProductInspectionId { get; init; }
     public List<InspectionResultResponse> Results { get; } = [];
 }
 
 public sealed class InspectionResultResponse
 {
+    // 내부 집계 검증용 출처. 기존 단건·이력 응답 계약은 확장하지 않는다.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Source { get; init; }
     public int ResultId { get; init; }
     public string Position { get; init; } = "";
     public string InspectionItem { get; init; } = "";

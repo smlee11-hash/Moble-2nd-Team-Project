@@ -86,7 +86,7 @@ def main():
             shutil.rmtree(directory)
     
     with test_directory() as directory:
-        env = {k: v for k, v in os.environ.items() if not k.lower().startswith(('connectionstrings', 'mfcDemo'.lower(), 'aspnetcore_', 'dotnet_'))}
+        env = {k: v for k, v in os.environ.items() if not k.lower().startswith(('connectionstrings', 'mfcdemo', 'qualitymonitoring', 'inspectionstorage', 'inspectionimages', 'aspnetcore_', 'dotnet_'))}
         env.update(DOTNET_CLI_HOME=str(ROOT / 'build/dotnet_home'), DOTNET_ENVIRONMENT='Production')
         if '--regression' in __import__('sys').argv: env['MfcDemo__Enabled']='true'
         with open(Path(directory) / 'server.log', 'w', encoding='utf-8') as log:
@@ -176,7 +176,7 @@ def main():
                 assert work_request('POST','/api/v1/work-orders/start',dict(name='missing id'))[0]==400
                 checks+=1
                 if '--regression' in __import__('sys').argv:
-                    for script in ['server_api_checks.ps1','database_api_checks.ps1','bundle_api_checks.ps1','mfc_api_checks.ps1']:
+                    for script in ['server_api_checks.ps1','database_api_checks.ps1','bundle_api_checks.ps1','mfc_api_checks.ps1','quality_api_checks.ps1']:
                         subprocess.run(['powershell','-NoProfile','-ExecutionPolicy','Bypass','-File',str(ROOT/'검증'/script),'-BaseUrl',URL],check=True,timeout=60)
 
             finally:

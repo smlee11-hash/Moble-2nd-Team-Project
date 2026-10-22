@@ -30,7 +30,7 @@ struct ApiInspectionSnapshot
 
 struct ApiReadEvent
 {
-    enum class Kind { Health, Inspection, Images, Failure };
+    enum class Kind { Health, Inspection, Images, NoInspection, Failure };
     Kind kind = Kind::Failure;
     std::uint64_t generation = 0, requestSequence = 0;
     bool success = false;

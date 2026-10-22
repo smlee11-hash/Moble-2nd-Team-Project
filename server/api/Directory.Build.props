@@ -1,7 +1,11 @@
 ﻿<Project>
-  <PropertyGroup>
-    <!-- 자동 생성 파일은 공통 build 아래에서 관리한다. -->
-    <BaseOutputPath>$(MSBuildThisFileDirectory)..\..\build\server\bin\</BaseOutputPath>
-    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\build\server\obj\</BaseIntermediateOutputPath>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Manufacturing.Server'">
+    <!-- 서버 산출물은 서버 폴더 안에서만 관리한다. -->
+    <BaseOutputPath>$(MSBuildThisFileDirectory)build\bin\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)build\obj\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Manufacturing.Server'">
+    <BaseOutputPath>$(MSBuildThisFileDirectory)build\tests\$(MSBuildProjectName)\bin\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)build\tests\$(MSBuildProjectName)\obj\</BaseIntermediateOutputPath>
   </PropertyGroup>
 </Project>

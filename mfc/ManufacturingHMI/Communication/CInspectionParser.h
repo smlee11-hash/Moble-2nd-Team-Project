@@ -9,3 +9,4 @@ CString ApiCameraStatusLabel(const CString& status);
 CString ApiDefectLabel(const CString& code);
 // Only the server's public top-level code/message, never arbitrary error bodies.
 CString ApiServerErrorLabel(const CString& json);
+CString ApiServerErrorCode(const CString& json);

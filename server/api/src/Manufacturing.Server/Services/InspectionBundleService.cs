@@ -1,4 +1,6 @@
-﻿using Manufacturing.Server.DTOs;
+﻿// 제품 종류·채널·상태·불량 상세의 관계를 검사하고 제품 최종 판정을 모은다.
+// 영상에서 불량을 검출하는 코드가 아니다. PC가 보낸 판정의 일관성을 확인한다.
+using Manufacturing.Server.DTOs;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -16,10 +18,10 @@ public sealed class InspectionBundleService
             errors.Add("카메라 결과에 null을 넣을 수 없습니다.");
             return errors;
         }
+
         var positions = cameras.Select(camera => camera!.Position).ToHashSet();
         if (positions.Count != 3 || !positions.SetEquals(["TOP", "LEFT", "RIGHT"]))
             errors.Add("TOP·LEFT·RIGHT를 각각 한 번씩 보내 주세요.");
-
         foreach (var item in cameras)
         {
             var camera = item!;
@@ -34,13 +36,9 @@ public sealed class InspectionBundleService
             bool inspected = camera.Status is "PASS" or "DEFECT" or "HOLD";
             if (inspected && string.IsNullOrWhiteSpace(camera.InspectedAt))
                 errors.Add($"{camera.Position}의 실제 검사 시각이 필요합니다.");
-            if (camera.InspectedAt is not null &&
-                (!Regex.IsMatch(camera.InspectedAt, @"T.*(Z|[+-]\d{2}:\d{2})$") ||
-                 !DateTimeOffset.TryParse(camera.InspectedAt, CultureInfo.InvariantCulture,
-                     DateTimeStyles.None, out _)))
+            if (camera.InspectedAt is not null && (!Regex.IsMatch(camera.InspectedAt, @"T.*(Z|[+-]\d{2}:\d{2})$") || !DateTimeOffset.TryParse(camera.InspectedAt, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)))
                 errors.Add($"{camera.Position}의 검사 시각에 Z 또는 시간대 오프셋을 넣어 주세요.");
-            if (camera.Status is "PENDING" or "NOT_REQUIRED" &&
-                (camera.InspectedAt is not null || camera.ImagePath is not null || camera.CriteriaVersion is not null))
+            if (camera.Status is "PENDING" or "NOT_REQUIRED" && (camera.InspectedAt is not null || camera.ImagePath is not null || camera.CriteriaVersion is not null))
                 errors.Add($"{camera.Position}의 미검사 상태에는 이전 검사 시각·사진·기준 버전을 넣지 않습니다.");
             if (camera.Status is "HOLD" or "ERROR" && string.IsNullOrWhiteSpace(camera.Reason))
                 errors.Add($"{camera.Position}의 보류·오류 사유를 적어 주세요.");
@@ -53,6 +51,7 @@ public sealed class InspectionBundleService
                 errors.Add($"{camera.Position} 불량 목록에 null을 넣을 수 없습니다.");
                 continue;
             }
+
             var keys = new HashSet<(string?, int?)>();
             foreach (var defectItem in defects)
             {
@@ -68,12 +67,12 @@ public sealed class InspectionBundleService
                 else
                 {
                     int first = camera.Position == "LEFT" ? 1 : 9;
-                    if (defect.DefectType != "MCP_PIN_MISSING" || defect.PinNumber is null ||
-                        defect.PinNumber < first || defect.PinNumber > first + 7)
+                    if (defect.DefectType != "MCP_PIN_MISSING" || defect.PinNumber is null || defect.PinNumber < first || defect.PinNumber > first + 7)
                         errors.Add($"{camera.Position} 핀 누락 번호는 {first}~{first + 7}입니다.");
                 }
             }
         }
+
         return errors;
     }
 
@@ -81,8 +80,10 @@ public sealed class InspectionBundleService
     public string GetExecutionStatus(InspectionBundleRequest request)
     {
         var required = request.Cameras!.Where(camera => camera!.Status != "NOT_REQUIRED");
-        if (required.Any(camera => camera!.Status == "ERROR")) return "FAULT";
-        if (required.Any(camera => camera!.Status == "PENDING")) return "PENDING";
+        if (required.Any(camera => camera!.Status == "ERROR"))
+            return "FAULT";
+        if (required.Any(camera => camera!.Status == "PENDING"))
+            return "PENDING";
         return "COMPLETED";
     }
 
@@ -90,9 +91,13 @@ public sealed class InspectionBundleService
     public string? GetFinalJudgment(InspectionBundleRequest request)
     {
         var required = request.Cameras!.Where(camera => camera!.Status != "NOT_REQUIRED").ToList();
-        if (GetExecutionStatus(request) != "COMPLETED") return null;
-        if (required.Any(camera => camera!.Status == "HOLD")) return "HOLD";
-        if (required.Any(camera => camera!.Status == "DEFECT")) return "DEFECT";
+        if (GetExecutionStatus(request) != "COMPLETED")
+            return null;
+        // 필수 채널이 모두 끝난 경우 HOLD → DEFECT → PASS 우선순위로 제품 판정을 정한다.
+        if (required.Any(camera => camera!.Status == "HOLD"))
+            return "HOLD";
+        if (required.Any(camera => camera!.Status == "DEFECT"))
+            return "DEFECT";
         return "PASS";
     }
 }

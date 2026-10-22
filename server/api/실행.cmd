@@ -1,9 +1,9 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0src\Manufacturing.Server"
-set "DOTNET_CLI_HOME=%~dp0..\..\build\dotnet_home"
+set "DOTNET_CLI_HOME=%~dp0build\dotnet_home"
 set "DOTNET_CLI_TELEMETRY_OPTOUT=1"
-set "NUGET_PACKAGES=%~dp0..\..\build\nuget_packages"
+set "NUGET_PACKAGES=%~dp0build\nuget_packages"
 where dotnet >nul 2>nul
 if errorlevel 1 (
     echo .NET SDK가 없습니다. 서버 개발가이드의 실행 준비를 확인해 주세요.

@@ -33,6 +33,13 @@ void Label(CDC& dc, const CString& text, CRect r, CFont& font, COLORREF color, U
 }
 }
 
+void CHmiButton::SetNotificationCount(unsigned count)
+{
+    if (m_notificationCount == count) return;
+    m_notificationCount = count;
+    if (GetSafeHwnd()) Invalidate(FALSE);
+}
+
 void CHmiButton::DrawItem(LPDRAWITEMSTRUCT item)
 {
     CDC dc; dc.Attach(item->hDC);
@@ -54,7 +61,28 @@ void CHmiButton::DrawItem(LPDRAWITEMSTRUCT item)
     CFont* font = GetFont(); CFont* oldFont = font ? dc.SelectObject(font) : nullptr;
     dc.SetTextColor(disabled ? RGB(152, 163, 176) : navigation ? RGB(232,241,251) : down || (solid && !outlined) ? RGB(255,255,255) : Hmi::Foreground(tone));
     dc.SetBkMode(TRANSPARENT);
+    const CRect bounds = r;
+    CRect badge;
+    if (m_notificationCount)
+    {
+        const int height = (std::min)(22, (std::max)(16, r.Height() - 8));
+        const int width = height + (m_notificationCount >= 10 ? 6 : 0) + (m_notificationCount > 99 ? 4 : 0);
+        badge = CRect(r.right - width - 5, r.top + (r.Height() - height) / 2,
+            r.right - 5, r.top + (r.Height() + height) / 2);
+        r.right = badge.left - 2;
+    }
     r.DeflateRect(5, 1); dc.DrawText(caption, r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    if (!badge.IsRectEmpty())
+    {
+        CBrush badgeBrush(RGB(224, 49, 67)); CPen badgePen(PS_SOLID, 1, RGB(224, 49, 67));
+        auto previousBrush = dc.SelectObject(&badgeBrush); auto previousPen = dc.SelectObject(&badgePen);
+        dc.RoundRect(badge, CPoint(badge.Height(), badge.Height()));
+        dc.SelectObject(previousPen); dc.SelectObject(previousBrush);
+        CString count; if (m_notificationCount > 99) count = L"99+"; else count.Format(L"%u", m_notificationCount);
+        CFont badgeFont; Hmi::Font(badgeFont, badge.Height() >= 20 ? 9 : 8, true);
+        Hmi::Label(dc, count, badge, badgeFont, RGB(255, 255, 255), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
+    r = bounds;
     if (item->itemState & ODS_FOCUS) { r.DeflateRect(2, 2); dc.DrawFocusRect(r); }
     if (oldFont) dc.SelectObject(oldFont); dc.Detach();
 }
@@ -127,9 +155,9 @@ void CHmiLiveView::DrawCanvas(CDC& target)
     if (!m_image.IsNull())
     {
         const double scale = (std::min)(bounds.Width() / static_cast<double>(m_image.GetWidth()),
-            (bounds.Height() - 28.0) / m_image.GetHeight());
+            bounds.Height() / static_cast<double>(m_image.GetHeight()));
         const int width = static_cast<int>(m_image.GetWidth() * scale), height = static_cast<int>(m_image.GetHeight() * scale);
-        const int x = (bounds.Width() - width) / 2, y = (bounds.Height() - 28 - height) / 2;
+        const int x = (bounds.Width() - width) / 2, y = (bounds.Height() - height) / 2;
         const int mode = dc.SetStretchBltMode(HALFTONE); m_image.Draw(dc, x, y, width, height); dc.SetStretchBltMode(mode);
         CPen pen(PS_SOLID, 2, RGB(84,208,163)); auto previousPen = dc.SelectObject(&pen); auto previousBrush = dc.SelectStockObject(NULL_BRUSH);
         for (const auto& overlay : m_overlays)
@@ -148,10 +176,6 @@ void CHmiLiveView::DrawCanvas(CDC& target)
         CRect message(12, bounds.Height() / 3, bounds.right - 12, bounds.Height() * 2 / 3);
         Hmi::Label(dc, center, message, normal, RGB(201,214,228), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
     }
-    const CString note = m_demo ? L"시연 프레임 · 검사 수량 / 확정 판정에 반영하지 않음" :
-        !m_applicable ? L"영상 수신과 검사 필요 여부는 별개입니다." : L"실시간 검출 표시 · 제품의 확정 판정과 별개";
-    Hmi::Label(dc, note, CRect(8, bounds.bottom - 25, bounds.right - 8, bounds.bottom - 4), smallFont,
-        RGB(144,167,190), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     target.BitBlt(0, 0, bounds.Width(), bounds.Height(), &dc, 0, 0, SRCCOPY); dc.SelectObject(old);
 }
 
@@ -282,8 +306,9 @@ void CHmiApiImage::SetInspection(const ApiInspectionSnapshot* snapshot, const Ap
     const CString imageState = valid ? camera->imageState : CString();
     const CString url = valid ? camera->imageUrl : CString();
     const bool demo = valid && snapshot->dataSource == L"DEMO";
+    const bool local = valid && snapshot->dataSource == L"LOCAL_INSPECTION";
     const bool permitted = valid && !stale && status != L"PENDING" && status != L"NOT_REQUIRED"
-        && status != L"ERROR" && !url.IsEmpty() && imageState == L"READY";
+        && status != L"ERROR" && (local || !url.IsEmpty()) && imageState == L"READY";
     const auto bytes = permitted ? camera->imageBytes : nullptr;
     CString notice;
     if (!valid) notice = L"검사 결과 수신 대기";
@@ -291,20 +316,20 @@ void CHmiApiImage::SetInspection(const ApiInspectionSnapshot* snapshot, const Ap
     else if (status == L"NOT_REQUIRED") notice = L"해당 없음 (N/A)";
     else if (status == L"PENDING") notice = L"검사 대기";
     else if (status == L"ERROR") notice = L"검사 실행 오류 · 이미지 표시 안 함";
-    else if (url.IsEmpty() || imageState == L"NONE" || imageState == L"MISSING") notice = L"이미지 없음";
+    else if ((!local && url.IsEmpty()) || imageState == L"NONE" || imageState == L"MISSING") notice = L"이미지 없음";
     else if (imageState == L"ERROR") notice = L"이미지 수신 실패";
-    else if (!bytes || bytes->empty()) notice = L"이미지 다운로드 대기";
+    else if (!bytes || bytes->empty()) notice = local ? L"검사 이미지 대기" : L"이미지 다운로드 대기";
 
     const bool changed = m_inspectionId != id || m_requestSequence != sequence || m_bytes != bytes
         || m_status != status || m_imageState != imageState || m_imageUrl != url
-        || m_demo != demo || m_stale != stale;
+        || m_demo != demo || m_stale != stale || m_local != local;
     if (changed)
     {
         // Reset before decoding so another product's photograph cannot survive a
         // missing/invalid/new channel response, even when an URL is reused.
         m_image.Destroy(); m_decodeError.Empty(); m_bytes = bytes;
         m_inspectionId = id; m_requestSequence = sequence; m_status = status;
-        m_imageState = imageState; m_imageUrl = url; m_demo = demo; m_stale = stale;
+        m_imageState = imageState; m_imageUrl = url; m_demo = demo; m_stale = stale; m_local = local;
         if (bytes && !bytes->empty())
         {
             const size_t size = bytes->size();
@@ -357,18 +382,17 @@ void CHmiApiImage::DrawCanvas(CDC& target)
     if (!m_image.IsNull())
     {
         const double scale = (std::max)(0.01, (std::min)(bounds.Width() / static_cast<double>(m_image.GetWidth()),
-            (bounds.Height() - 28.0) / m_image.GetHeight()));
+            bounds.Height() / static_cast<double>(m_image.GetHeight())));
         const int width = static_cast<int>(m_image.GetWidth() * scale), height = static_cast<int>(m_image.GetHeight() * scale);
-        const int x = (bounds.Width() - width) / 2, y = (bounds.Height() - 28 - height) / 2;
+        const int x = (bounds.Width() - width) / 2, y = (bounds.Height() - height) / 2;
         const int mode = dc.SetStretchBltMode(HALFTONE); m_image.Draw(dc, x, y, width, height); dc.SetStretchBltMode(mode);
     }
     if (!m_notice.IsEmpty())
         Hmi::Label(dc, m_notice, CRect(12, bounds.Height() / 3, bounds.right - 12, bounds.Height() * 2 / 3),
             normal, RGB(201, 214, 228), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
-    const CString note = m_demo ? L"DEMO · 시험 색상 막대 / 실제 촬영 이미지 아님" :
-        m_stale ? L"과거 결과 · 서버 연결 / 최신 상태 확인 필요" : L"동일 검사 ID의 정지 이미지 · 실시간 영상 아님";
-    Hmi::Label(dc, note, CRect(8, bounds.bottom - 25, bounds.right - 8, bounds.bottom - 4), smallFont,
-        m_demo ? RGB(242, 202, 125) : RGB(144, 167, 190), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    if (m_demo || m_stale)
+        Hmi::Label(dc, m_demo ? L"시험" : L"마지막 결과", CRect(8, 7, bounds.right - 8, 29),
+            smallFont, RGB(242, 202, 125), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
     target.BitBlt(0, 0, bounds.Width(), bounds.Height(), &dc, 0, 0, SRCCOPY); dc.SelectObject(old);
 }
 

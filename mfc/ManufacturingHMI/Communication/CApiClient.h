@@ -25,9 +25,9 @@ public:
     ApiResponse CheckHealth(const std::atomic_bool* cancelled = nullptr);
     ApiResponse Get(const CString& path, const std::atomic_bool* cancelled = nullptr);
     ApiResponse GetBinary(const CString& path, const std::atomic_bool* cancelled = nullptr);
-    ApiResponse Post(const CString& path, const CString& jsonBody);
+    ApiResponse Post(const CString& path, const CString& jsonBody, const std::atomic_bool* cancelled = nullptr);
 
 private:
     CString m_baseUrl = L"http://127.0.0.1:5000"; // Suggested local development URL only.
-    ApiResponse Request(const CString& path, bool binary, const std::atomic_bool* cancelled);
+    ApiResponse Request(const CString& path, bool binary, const std::atomic_bool* cancelled, const CString* jsonBody = nullptr);
 };

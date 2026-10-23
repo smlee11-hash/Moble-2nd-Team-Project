@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(pc_integration LANGUAGES CXX)
 find_package(OpenCV REQUIRED COMPONENTS core imgcodecs highgui imgproc videoio dnn)
 get_filename_component(ROOT "../.." ABSOLUTE)
-set(VISION "${ROOT}/vision/top_yolo/opencv_memory_api")
+set(VISION "${ROOT}/vision/runtime")
 add_library(pc_integration STATIC
     src/IntegrationPipeline.cpp
     ${VISION}/automatic/yolo_top_inspector.cpp

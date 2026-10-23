@@ -1,9 +1,9 @@
-param([Parameter(Mandatory=$true)][string]$FirmwareRoot)
+param([string]$FirmwareRoot='')
 $ErrorActionPreference='Stop'
 $repoRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$firmware=[IO.Path]::GetFullPath($FirmwareRoot)
+$firmware=if($FirmwareRoot){[IO.Path]::GetFullPath($FirmwareRoot)}else{$repoRoot}
 $controller=Join-Path $firmware 'arduino/integration/main_aux_sorting/MainAuxController.cpp'
-if((Get-Content -Raw $controller) -notmatch 'v0.3 LABEL_SIDE_REQUIRED'){throw 'v0.3 LABEL_SIDE_REQUIRED reference required'}
+if((Get-Content -Raw $controller) -notmatch 'v0\.[34].*LABEL_SIDE_REQUIRED'){throw 'Current LABEL_SIDE_REQUIRED firmware reference required'}
 $fixture=Join-Path $firmware 'tests/integration/main_aux_sorting/test.cpp'
 $stubs=Join-Path $firmware 'tests/bench/main_sorting/stubs'
 $out=Join-Path $repoRoot 'build/mixed-mcu-checks'

@@ -16,11 +16,22 @@ PROTECTED=('arduino/','sorting/','vision/','server/','integration/pc/src/',
     'mfc/ManufacturingHMI/Core/CInspectionWorker','mfc/ManufacturingHMI/Core/COperatorManagement',
     'mfc/ManufacturingHMI/Models/CurrentInspection')
 EXCLUDED={'.git','.vs','build','bin','obj','debug','release','x64','__pycache__','.pytest_cache'}
+LAYOUT=ROOT/'tests/fixtures/source_layout_20261023.json'
+
+def preserved_path(relative):
+    """Resolve pre-layout evidence without replacing the historical manifests."""
+    if LAYOUT.exists():
+        moves=json.loads(LAYOUT.read_text(encoding='utf-8'))['moves']
+        relative=next((m['to'] for m in moves if m['from']==relative),relative)
+    return ROOT/relative
 
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 def current_paths():
     return {p.relative_to(ROOT).as_posix():p for p in ROOT.rglob('*') if p.is_file()
-        and not any(x.lower() in EXCLUDED for x in p.relative_to(ROOT).parts)}
+        and not any(x.lower() in EXCLUDED for x in p.relative_to(ROOT).parts)
+        # Per-PC settings are intentionally excluded by the shared .gitignore.
+        and not (p.relative_to(ROOT).as_posix().startswith('integration/pc/config/')
+                 and p.name.endswith('.local.ini'))}
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--capture',action='store_true');args=parser.parse_args()
@@ -28,7 +39,7 @@ def main():
     original={f['path']:f for f in b['files']};paths=current_paths()
     source_changes=[p for p,f in original.items() if digest(source/p)!=f['sha256']]
     protected=[p for p in original if p.startswith(PROTECTED)]
-    protected_changes=[p for p in protected if p not in paths or digest(paths[p])!=original[p]['sha256']]
+    protected_changes=[p for p in protected if not preserved_path(p).is_file() or digest(preserved_path(p))!=original[p]['sha256']]
     assert not source_changes,source_changes
     manual_base=ROOT/'docs/MANUAL_CONTROL_BASELINE_20261023.json'
     approved={}
@@ -41,10 +52,13 @@ def main():
         v03=(ROOT/manual['source_relative']).resolve();candidate=ROOT/manual['candidate']
         allowed_v03={'arduino/integration/main_aux_sorting/MainAuxController.cpp',
             'arduino/integration/main_aux_sorting/compile.ps1', # deployment: reject wrong sibling source dependencies
-            'tests/final_handoff/run_checks.cmd'}
+            'tests/final_handoff/run_checks.cmd',
+            'tests/final_handoff/README.md'} # approved canonical path documentation
         for f in manual['source_files']:
             assert digest(v03/f['path'])==f['sha256'],f['path']
-            if f['path'] not in allowed_v03:assert digest(candidate/f['path'])==f['sha256'],f['path']
+            if f['path'] not in allowed_v03:
+                relative=(candidate/f['path']).relative_to(ROOT).as_posix()
+                assert digest(preserved_path(relative))==f['sha256'],f['path']
     assert not set(protected_changes)-set(approved),protected_changes
     if args.capture:
         zip_rows={f['path']:f for f in b['zip_source_files']};rows=[]

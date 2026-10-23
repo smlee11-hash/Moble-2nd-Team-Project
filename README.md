@@ -1,4 +1,8 @@
-# 최신 UI·MCU 결합 후보 — 2026-10-23
+# 최종 통합 공통 개발 기준 — 2026-10-23
+
+**현재 수정할 위치:** [담당별 실행 소스·빌드·동기화 안내](docs/SOURCE_LAYOUT.md). 실제 Mega 코드는 `arduino/integration/main_aux_sorting/`와 루트의 메인·보조 코어, 실제 TOP/SIDE/촬영 코드는 `vision/runtime/`으로 정리했다. 예전 독립 코드는 `archive/standalone/`에 보존했다. 아래 이전 보고의 경로·해시는 당시 기록이다.
+
+사용자 승인으로 이 통합본을 main과 모든 작업 브랜치의 공통 파일 구성으로 맞춘다. 기존 담당자 커밋은 병합 이력에 남기며 force/rebase/브랜치 삭제를 하지 않는다. 이후 각자 최신 자기 브랜치를 받아 담당 부분의 디버깅·추가 개발을 계속한다. `arduino_test`도 이번부터 전체 프로젝트를 포함하는 동일 기준 브랜치다. 과거 테스트 전용 묶음·독립 YOLO 실행 패키지는 이전 커밋에 남아 있다.
 
 **현재 공유 기준:** MFC 최신 2차 ZIP UI + 혼합 자동 검사/저장 + Mega v0.4 수동 제어를 결합한 통합본. 사용자가 본인 `feature/arduino` 게시를 승인했으며 main/다른 담당 브랜치 병합은 이번 범위가 아니다. 아래 과거 게시 금지·미연결 문구는 해당 시점 이력이다. 최신 실제 결과는 [PROJECT_STATUS](PROJECT_STATUS.md)부터 읽는다.
 
@@ -6,7 +10,7 @@
 
 **새 PC에서 빌드:** VS2022 C++/MFC·OpenCV4.13 환경에서 `powershell -ExecutionPolicy Bypass -File integration/pc/build.ps1 -Configuration Release`를 실행한다. 기본 OpenCV 경로는 `C:\opencv\build`이며 환경이 다르면 `-OpenCvRoot`로 지정한다. 실행 파일·DLL·빌드 캐시는 Git에 포함하지 않는다. 모델은 `integration/pc/assets/top_yolo_46fd595.onnx`를 포함한다. 실제 COM 연결·장비 이동은 빌드에서 수행하지 않는다.
 
-**적용된 Mega 진입점:** `arduino/manual_v03_20261023/arduino/integration/main_aux_sorting/main_aux_sorting.ino`. 전체 하위 폴더 구조를 유지한다. 과거 `arduino/integration/...` 및 단독 벤치는 이력 보존용이다. 새 후보 helper의 기본 build 경로를 사용하며 source-tree 검증을 통과해야 한다. 자동 보조9500ms·라벨 SIDE필수·기존 메인 시간/각도를 유지한다. 실제 flash/EEPROM 백업은 로컬 전용으로 Git에 없다.
+**적용된 Mega 진입점:** `arduino/integration/main_aux_sorting/main_aux_sorting.ino`. 루트 메인·보조 코어를 포함하는 전체 저장소 구조를 유지한다. 같은 폴더의 helper는 루트 `build/mega`에서 컴파일하고 실제 source-tree 참조를 검증한다. 자동 보조9500ms·라벨 SIDE필수·기존 메인 시간/각도를 유지한다. 실제 flash/EEPROM 백업은 로컬 전용으로 Git에 없다.
 
 **서버·저장:** 서버 설정/비밀번호·운영 DB·실물 사진/outbox는 Git에 없다. API/DB/Flask는 기존 환경을 사용하고 새 PC에서 실제 주소/자격 정보를 별도로 구성한다. `ManufacturingHMI.ini`의 기본 `ApiEnabled=0`이며 실제 검사 저장을 하려면 `ApiEnabled=1`, `ApiMode=store`를 명시 설정한다. 새 설정만으로 실제 작업을 생성하거나 장비를 시작하지 않는다. 현재 작업 조회가 반환한 혼합 RUNNING 작업을 사용하며 제품마다 레시피를 바꾸지 않는다.
 
@@ -18,7 +22,7 @@
 
 | 담당 영역 | 최신 원본과 비교한 실제 차이 |
 | --- | --- |
-| 우지훈 API `server/api/` | 88파일 전부 동일, 원본 수정·추가·누락0 |
+| 우지훈 API `server/api/` | 최신 원본88파일 전부 동일·누락0. 과거 main의 미사용 `MfcInspectionService.cs` 1개도 보존되어 있으나 현재 DI/실행 경로에 연결하지 않음 |
 | 우지훈 SIDE `vision/side_opencv/`, 수집 `vision/camera/` | 각각9·4파일 전부 동일, 원본 수정·추가·누락0 |
 | 김승환 Flask `server/flask_app/`, DB `server/database/` | 각각115·20파일 실질 동일, 원본 수정·추가·누락0 |
 | 조민경 원본 `sorting/` | 10파일 동일. 실행용 별도 `arduino/manual_v03_20261023/sorting/` 사본은 보조 자동 구동의 기본/허용 시간과 관련 검증·출력 문자열을8000→9500ms로 맞춘1파일 차이. 사용자 승인값이며 기준각5/60/160·PWM192는 유지 |
@@ -33,7 +37,7 @@
 - `Engine::preview`는 위 CameraSample/latest를 통해 기존 촬영 소유자의 영상을 전달한다. 별도 카메라를 중복 개방하는 구조가 아니다.
 - `persist_upload`는 담당 API의 기존 저장 계약을 사용하며 검사 UUID·작업ID·MCU문맥·제품별 레시피를 로컬 증거/영수증과 연결한다. 서버 DTO·DB 스키마를 새로 만든 기능이라고 세지 않는다. API의 WorkOrders·검사/사진저장·이력/통계/품질 기능은 최신 우지훈 원본이고 Flask 화면·조회 기능은 최신 김승환 원본이다.
 - 별도 Mega 통합 `MainAuxController`와 `ManualControl.inc`: 메인/보조 인계, 라벨 SIDE필수·경로 고정·복수 원인 보존, 수동 명령/기한/PING/STOP을 연결한다. 담당 보조 원본을 덮어쓰지 않고 별도 실행 폴더에 유지한다.
-- 추가 시험·설정·빌드 연결은 기능과 함께 포함했다. 기존 SIDE/수집 원본 경로는 보존하지만 **현재 CMake는 `vision/top_yolo/opencv_memory_api/`의 검사·촬영 묶음을 링크**한다. 원본 보존과 실제 링크 경로를 구분한다.
+- 추가 시험·설정·빌드 연결은 기능과 함께 포함했다. **현재 CMake는 `vision/runtime/`의 검사·촬영 묶음을 링크**한다. 위 비교 표는 경로 정리 전 출처 대조이며, 독립 SIDE/수집 원본은 `archive/standalone/vision/`, 실행용 MCU는 공식 루트 경로로 이동했다. 새 위치와 원본 해시 대응은 `tests/fixtures/source_layout_20261023.json`에 있다.
 
 **실행:** `mfc/x64/Release/ManufacturingHMI.exe` 더블클릭. EXE 옆 `ManufacturingHMI.ini`에서 기본 TOP0/LEFT1/RIGHT2 카메라 설정을 자동 적용한다. 별도 실행 명령 불필요, 검사 업로드는 기본 비활성이다.
 

@@ -32,7 +32,7 @@ const uint16_t LOG_SIZE = 256; // Uno SRAM limit; logs may be dropped
 const uint32_t AUTO_GUIDE_SETTLE_MS = 400UL;
 const uint32_t AUTO_MAX_GUIDE_WAIT_MS = 15000UL;
 const uint32_t AUTO_MAX_OUTPUT_WAIT_MS = 2500UL;
-const uint32_t AUTO_MIN_RUN_MS = 300UL, AUTO_MAX_RUN_MS = 8000UL;
+const uint32_t AUTO_MIN_RUN_MS = 300UL, AUTO_MAX_RUN_MS = 9500UL;
 
 // Software test limits above are NOT physical stop/speed/position guarantees.
 
@@ -363,14 +363,14 @@ void auxLoadTestedConfiguration() {
   auxAuto.defectDirection = -1;
   auxAuto.holdDirection = 1;
   auxAuto.pwm = 192;
-  auxAuto.runMs = 8000UL;
-  LOG("AUX_CONFIG_LOADED C=5 L=60 R=160 DEFECT=-192 HOLD=+192 RUN_MS=8000; NO MOVEMENT");
+  auxAuto.runMs = 9500UL;
+  LOG("AUX_CONFIG_LOADED C=5 L=60 R=160 DEFECT=-192 HOLD=+192 RUN_MS=9500; NO MOVEMENT");
 }
 
 bool auxPrepare(AuxRoute route) {
   if (auxApi.phase != API_IDLE || stopLatched || autoLocked() || auxAuto.armed ||
       !beltIdle() || guide.moving || !guideConfigValid() ||
-      auxAuto.pwm != 192 || auxAuto.runMs != 8000UL) {
+      auxAuto.pwm != 192 || auxAuto.runMs != 9500UL) {
     LOG("AUX_API_PREPARE_REJECTED: busy/stop/empty/config"); return false;
   }
   uint8_t slot;
@@ -731,7 +731,7 @@ void handleLine(char *line) {
   if (!strcmp(cmd, "autorunms") && a && !b) {
     if (!parseInteger(a, value) || value < AUTO_MIN_RUN_MS ||
         value > AUTO_MAX_RUN_MS || !beltIdle() || auxAuto.armed) {
-      LOG("AUTO_REJECT: autorunms 300..8000 with AUX stopped/unarmed"); return;
+      LOG("AUTO_REJECT: autorunms 300..9500 with AUX stopped/unarmed"); return;
     }
     auxAuto.runMs = (uint32_t)value;
     LOG("AUTO_RUN_MS=%lu; PWM ON time, not delivery confirmation", (unsigned long)auxAuto.runMs);

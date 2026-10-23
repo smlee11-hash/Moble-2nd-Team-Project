@@ -1,5 +1,6 @@
 ﻿// 합성 사진과 이미지 순서 입력으로 함수 전달을 확인한다. 실제 USB 카메라 시험은 아니다.
-#include "../../vision/camera/top_capture.h"
+// 보존한 독립 촬영 모듈의 계약 시험이며 현재 vision/runtime 카메라 회귀가 아니다.
+#include "../../archive/standalone/vision/camera/top_capture.h"
 #include <opencv2/core/utils/logger.hpp>
 #include <fstream>
 #include <iostream>

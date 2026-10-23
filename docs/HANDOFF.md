@@ -1,4 +1,8 @@
-# 현재 인계 — 최신 UI와 MCU 제어 결합 후보 (2026-10-23)
+# 현재 인계 — 최종 통합 공통 개발 기준 (2026-10-23)
+
+먼저 [실제 수정할 소스 위치](SOURCE_LAYOUT.md) → [PROJECT_STATUS](../PROJECT_STATUS.md) → [루트 README](../README.md)를 읽는다. 현재 Mega 진입점은 `arduino/integration/main_aux_sorting/`, 실제 검사·촬영 묶음은 `vision/runtime/`이다. 이전 중복·독립 시험 코드는 `archive/standalone/`에 원문 보존했다. 기존 출처/시험 문서의 옛 경로는 당시 기록이다.
+
+사용자가 경로 정리 후 main과 모든 작업 브랜치를 동일 파일 기준으로 맞추도록 승인했다. 팀원은 자기 로컬 변경을 보존하고 깨끗한 자기 브랜치에서 최신 원격을 받아 담당 부분의 수정·추가를 이어간다. 오래된 전체 폴더 복사나 reset/force를 사용하지 않는다. 기존 각 브랜치 커밋 이력은 유지한다. `arduino_test`는 이제 전체 통합본 기준이며 과거 최소 배포와 YOLO 독립 패키지는 이전 커밋에서 확인한다.
 
 **최신:** 사용자 승인으로 현재 최종 통합본을 `feature/arduino`에 공유한다. main·담당자 브랜치 병합은 아직 하지 않는다. [PROJECT_STATUS](../PROJECT_STATUS.md)의 최상단 새 실물 결과 → [루트 README](../README.md)의 새 PC 빌드/현재 펌웨어/설정 → [쉬운 사용법](MFC_쉬운_사용설명서_20261023.md) 순서로 읽는다. 아래 과거 미업로드/실물 미실행/Git 금지는 해당 시점 이력이다.
 

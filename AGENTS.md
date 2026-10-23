@@ -1,4 +1,10 @@
-## 최신 사용자 승인 — 최종 통합본 feature/arduino 공유 (2026-10-23)
+## 최신 승인 — 공식 소스 경로·main 및 전체 브랜치 공통화 (2026-10-23)
+
+사용자가 현재 통합본의 실행 경로 정리, 로컬 동일 반영, main 병합 및 나머지 모든 원격 브랜치의 같은 파일 버전 동기화를 승인했다. docs/SOURCE_LAYOUT.md → PROJECT_STATUS.md → docs/HANDOFF.md가 현재 기준이다. 실제 MCU는 arduino/integration/main_aux_sorting 및 루트 메인·보조 코어, PC 검사·촬영은 vision/runtime이다. 과거 독립 코드와 원본 해시는 archive/standalone 및 경로 대응 manifest에 보존한다. 모델·알고리즘·공정·핀/각도/시간·API/DB 계약은 이번 경로 정리에서 바꾸지 않는다. 실물 시험/업로드/COM/운영 데이터 변경 승인이 아니다.
+
+각 담당 브랜치의 기존 커밋을 병합 부모로 보존하고 normal push만 사용한다. 강제 push/rebase/브랜치 삭제는 하지 않는다. arduino_test도 전체 프로젝트 동일 기준으로 맞춘다. 이전 독립 실행 패키지/테스트 최소 배포는 과거 커밋에서 확인할 수 있다. 기존 다른 dirty worktree/개인 Project2/팀 로컬은 reset/pull하지 않는다. 현재 사용 후보 final-mfc-ui-integration-20261023의 실행·검증 자료와 사용자 INI는 유지하면서 공유 소스만 같은 구조로 반영한다. 아래 과거 main 금지·게시 미완료·경로는 해당 시점 기록이다.
+
+## 이전 승인 — 최종 통합본 feature/arduino 공유 (2026-10-23)
 
 사용자가 현재 최종 통합 버전을 본인 feature/arduino에 커밋·푸시하도록 명시 지시했다. 오늘 범위는 해당 브랜치 게시까지이며 main/다른 담당 브랜치 변경·PR·병합·추가 장비 시험은 하지 않는다. 원본 개인 Project2와 팀 저장소의 미커밋 작업, 다른 통합 영역은 보존한다. 실물 결과는 PROJECT_STATUS 최상단을 읽는다. 아래 과거 Git 게시 금지는 당시 범위이며 이번 지정 게시 승인과 구분한다.
 

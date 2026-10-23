@@ -187,27 +187,6 @@ const char *stateName() {
     default: return "INVALID";
   }
 }
-
-#if defined(MAIN_AUX_S1_BEAM_GUARD)
-// Integration-only guard; standalone bench keeps its original fault rules.
-uint32_t lastS1IgnoredBeamSequence = 0;
-bool s1BeamInterferenceWindow(uint8_t sensorIndex) {
-  return sensorIndex == MainAuxSettings::S1_INTERFERENCE_SENSOR &&
-         cycle.id && cycle.route == CAMERA_OK && ejectAxis == 0 && !motorOutput &&
-         (state == EJECT_OUT || state == EJECT_HOLD || state == EJECT_HOME || state == EJECT_SETTLE);
-}
-void logS1IgnoredBeam(uint8_t sensorIndex) {
-  const uint32_t seq = sensors[sensorIndex].sequence;
-  if (lastS1IgnoredBeamSequence != seq) {
-    lastS1IgnoredBeamSequence = seq;
-    LOG("S1_BEAM_GUARD_IGNORED SENSOR=%s SEQUENCE=%lu STAGE=%s BELT_OFF=1",
-        sensorIndex == 0 ? "TOP" : "SIDE", seq, stateName());
-  }
-}
-#else
-bool s1BeamInterferenceWindow(uint8_t) { return false; }
-#endif
-
 const char *productName() {
   return cycle.product == CAMERA_MODULE ? "CAMERA_MODULE" : cycle.product == MCP3008 ? "MCP3008" : "UNKNOWN";
 }
@@ -421,13 +400,6 @@ void ejectProduct(uint8_t i) {
     halt(true, "EJECT_INTERLOCK"); return;
   }
   ejectAxis = i; moveAxis(i, axes[i].eject); enter(EJECT_OUT);
-#if defined(MAIN_AUX_S1_BEAM_GUARD)
-  if (i == 0 && MainAuxSettings::S1_INTERFERENCE_SENSOR < 2) {
-    lastS1IgnoredBeamSequence = sensors[MainAuxSettings::S1_INTERFERENCE_SENSOR].sequence;
-    LOG("S1_BEAM_GUARD_ARMED SENSOR=%s BELT_OFF=1 WINDOW=EJECT_ONLY",
-        MainAuxSettings::S1_INTERFERENCE_SENSOR == 0 ? "TOP" : "SIDE");
-  }
-#endif
 }
 void waitAux(Route route) {
   stopMotor(); cycle.route = route; cycle.request = 0; enter(WAIT_AUX_READY);
@@ -441,16 +413,9 @@ void askInspection(bool side) {
   LOG("INSPECT SESSION=%s PASSAGE=%lu REQUEST=%lu VIEW=%s PRODUCT=%s", session, cycle.id, cycle.request, side ? "SIDE_LEFT_RIGHT" : "TOP", productName());
 }
 void applyLabelPolicy() {
-#if defined(MAIN_AUX_LABEL_SIDE_REQUIRED)
-  // A confirmed TOP label defect fixes the route now. SIDE adds all pin evidence.
-  cycle.route = LABEL_ROUTE;
-  labelPolicy = INSPECT_SIDE;
-  requestMove(TO_SIDE);
-#else
   if (labelPolicy == POLICY_UNSET) { enter(WAIT_LABEL_POLICY); LOG("POLICY_REQUIRED: LABEL_POLICY DIRECT or SIDE (bench selection, not a team decision)"); }
   else if (labelPolicy == DIRECT_AUX) { cycle.left = cycle.right = SKIPPED; waitAux(LABEL_ROUTE); }
   else requestMove(TO_SIDE);
-#endif
 }
 bool parseVerdict(const char *text, Verdict &v) {
   if (!strcmp(text, "PASS")) v = PASS;
@@ -476,10 +441,6 @@ void applySide(Verdict left, Verdict right, bool simulated) {
   cycle.left = left; cycle.right = right; cycle.simulated |= simulated; cycle.request = 0;
   if (left == DEFECT || right == DEFECT) cycle.defects |= 2;
   LOG("INSPECTION_ACCEPTED VIEW=SIDE LEFT=%s RIGHT=%s DEFECT_BITS=%u SIMULATED=%u", verdictName(left), verdictName(right), cycle.defects, simulated);
-#if defined(MAIN_AUX_LABEL_SIDE_REQUIRED)
-  // Do not discard SIDE results or reselect an already fixed LABEL destination.
-  if (cycle.defects & 1) { waitAux(LABEL_ROUTE); return; }
-#endif
   const bool uncertain = left == HOLD || right == HOLD;
   if ((cycle.defects & 3) == 3 || (uncertain && cycle.defects)) {
     enter(WAIT_ROUTE_CHOICE); LOG("POLICY_REQUIRED: CHOOSE <observed-defect> or HOLD; no automatic priority");
@@ -498,21 +459,13 @@ void serviceControl() {
   // A fresh TOP re-entry while a product is active is treated as an extra input.
   // A product placed downstream of TOP cannot be detected with these two sensors.
   if (processActive() && cycle.id && state != SEEK_TOP && sensors[0].sequence != topConsumed) {
-    if (s1BeamInterferenceWindow(0)) {
-#if defined(MAIN_AUX_S1_BEAM_GUARD)
-      logS1IgnoredBeam(0);
-#endif
-    } else { halt(true, "UNEXPECTED_TOP_REENTRY"); return; }
+    halt(true, "UNEXPECTED_TOP_REENTRY"); return;
   }
   const bool sideTooEarly = state == SEEK_TOP || state == TOP_DELAY || state == TOP_SETTLE ||
                             state == WAIT_TOP_RESULT ||
                             ((state == EJECT_OUT || state == EJECT_HOLD || state == EJECT_HOME || state == EJECT_SETTLE) && ejectAxis == 0);
   if (processActive() && sideTooEarly && sensors[1].sequence != sideBaseline) {
-    if (s1BeamInterferenceWindow(1)) {
-#if defined(MAIN_AUX_S1_BEAM_GUARD)
-      logS1IgnoredBeam(1);
-#endif
-    } else { halt(true, "UNEXPECTED_SIDE_BEFORE_SIDE_MOVE"); return; }
+    halt(true, "UNEXPECTED_SIDE_BEFORE_SIDE_MOVE"); return;
   }
   if (motorOutput && elapsedMs(now, motorAt) >= MAX_RUN_MS) { halt(true, "MOTOR_10000MS_LIMIT"); return; }
   const bool expectsMotor = state == SEEK_TOP || state == TOP_DELAY || state == SEEK_SIDE ||
@@ -762,16 +715,9 @@ void handleLine(char *line) {
   }
   if (count == 2 && !strcmp(cmd, "LABEL_POLICY")) {
     if (state != IDLE && state != WAIT_LABEL_POLICY) { LOG("ERROR LABEL_POLICY_IDLE_OR_POLICY_WAIT_ONLY"); return; }
-#if defined(MAIN_AUX_LABEL_SIDE_REQUIRED)
-    if (!strcmp(t[1], "DIRECT")) { LOG("ERROR LABEL_SIDE_REQUIRED; no policy or output change"); return; }
-#endif
     if (strcmp(t[1], "DIRECT") && strcmp(t[1], "SIDE")) { badInput("LABEL_POLICY_VALUE"); return; }
     labelPolicy = !strcmp(t[1], "DIRECT") ? DIRECT_AUX : INSPECT_SIDE;
-#if defined(MAIN_AUX_LABEL_SIDE_REQUIRED)
-    LOG("LABEL_POLICY=SIDE LABEL_ROUTE_FIXED=1");
-#else
     LOG("BENCH_LABEL_POLICY=%s: not a finalized team recipe", t[1]);
-#endif
     if (state == WAIT_LABEL_POLICY) applyLabelPolicy(); return;
   }
   if (count == 2 && !strcmp(cmd, "CHOOSE")) {

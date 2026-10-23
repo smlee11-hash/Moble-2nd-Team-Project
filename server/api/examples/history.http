@@ -1,0 +1,10 @@
+﻿@server = http://127.0.0.1:5000
+
+### 선택한 한국 날짜의 실제 검출 목록. 같은 조건의 다음 페이지는 응답 ID상한 유지.
+GET {{server}}/api/v1/passages?from_date=2026-10-21&to_date=2026-10-21&source=VISION_PC&page=1&page_size=10
+
+### 실제/시험 전체를 명시적으로 조회
+GET {{server}}/api/v1/passages?from_date=2026-10-21&to_date=2026-10-21&source=all
+
+### 선택한 날짜 전체 실제검출 CSV. 페이지 인자를 붙이지 않음.
+GET {{server}}/api/v1/passages/export.csv?date=2026-10-21&source=VISION_PC

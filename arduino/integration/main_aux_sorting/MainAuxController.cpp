@@ -12,9 +12,14 @@
 
 // Include the maintained originals, rather than copy/rename their algorithms.
 // Their namespaced setup/loop are helpers, NOT Arduino entry points.
+// Narrow integration-only optical-beam workaround. Standalone MAIN is unchanged.
+#define MAIN_AUX_S1_BEAM_GUARD 1
+#define MAIN_AUX_LABEL_SIDE_REQUIRED 1
 namespace MainCore {
 #include "../../bench/main_sorting_test/main_sorting_test.ino"
 }
+#undef MAIN_AUX_S1_BEAM_GUARD
+#undef MAIN_AUX_LABEL_SIDE_REQUIRED
 #undef LOG
 namespace AuxCore {
 #include "../../../sorting/bench/aux_sensorless_main_bridge_D11/aux_sensorless_main_bridge_D11.ino"
@@ -32,14 +37,14 @@ namespace MainAux {
 // These are MAIN-owned substates of WAIT_AUX_READY/TRANSFER_AUX/WAIT_CLEAR.
 // AuxCore only manages its own device sequence; it never releases the next item.
 enum Origin : uint8_t { TOP_ORIGIN, SIDE_ORIGIN, UNKNOWN_ORIGIN };
-enum Phase : uint8_t { NONE, NEED_SETTINGS, PREPARING, WAIT_OUTPUT, TRANSFERRING,
+enum Phase : uint8_t { NONE, NEED_SETTINGS, PREPARING, WAIT_MAIN_PWM, AUX_START_DELAY, WAIT_OUTPUT, TRANSFERRING,
                        WAIT_MOTOR_DONE, WAIT_EMPTY, EMPTY_CONFIRMED, ABORTED };
 struct Handoff {
   Phase phase;
   Origin origin;
   MainCore::Route route;
   AuxCore::AuxRoute destination;
-  uint32_t passage, duration;
+  uint32_t passage, duration, auxStartDelay;
   char session[17];
   uint8_t missing;
 };
@@ -54,7 +59,8 @@ bool preferAux = false;
 const char *phaseName() {
   switch (handoff.phase) {
     case NONE: return "NONE"; case NEED_SETTINGS: return "NEED_SETTINGS";
-    case PREPARING: return "PREPARING"; case WAIT_OUTPUT: return "WAIT_AUX_OUTPUT";
+    case PREPARING: return "PREPARING"; case WAIT_MAIN_PWM: return "WAIT_MAIN_PWM";
+    case AUX_START_DELAY: return "AUX_START_DELAY"; case WAIT_OUTPUT: return "WAIT_AUX_OUTPUT";
     case TRANSFERRING: return "TRANSFERRING"; case WAIT_MOTOR_DONE: return "WAIT_AUX_MOTOR_DONE";
     case WAIT_EMPTY: return "WAIT_OPERATOR_EMPTY"; case EMPTY_CONFIRMED: return "EMPTY_CONFIRMED";
     default: return "ABORTED";
@@ -75,10 +81,16 @@ void cancelAux(bool release = false) {
   if (release) AuxCore::stopAll(true);
   handoff.phase = ABORTED;
 }
-void haltAll(bool fault, const char *reason, bool release = false) {
+void manualStatus();
+void haltAll(bool fault, const char *reason, bool release = false);
+#include "ManualControl.inc"
+void haltAll(bool fault, const char *reason, bool release) {
+  const bool wasManual = manual.active;
+  manual.active = false; if (wasManual) manual.result = "CANCELLED";
   // STOP is not a recovery command for an existing FAULT.
   MainCore::halt(fault || MainCore::state == MainCore::FAULT, reason, release);
   cancelAux(release);
+  if (wasManual) manualStatus();
 }
 void afterCore(MainCore::State before) {
   if ((MainCore::state == MainCore::FAULT || MainCore::state == MainCore::STOPPED) &&
@@ -118,7 +130,8 @@ void service() {
   }
   const AuxCore::AuxApiPhase oldAux = AuxCore::auxApi.phase;
   AuxCore::auxUpdate();
-  if (handoff.phase == NONE && !AuxCore::auxIsReady() &&
+  serviceManual();
+  if (!manual.active && handoff.phase == NONE && !AuxCore::auxIsReady() &&
       MainCore::state != MainCore::STOPPED && MainCore::state != MainCore::FAULT) {
     haltAll(true, "AUX_UNEXPECTED_STATE_WITHOUT_MAIN_REQUEST"); return;
   }
@@ -130,6 +143,7 @@ void service() {
     const bool matching =
       (handoff.phase == NEED_SETTINGS && AuxCore::auxIsReady()) ||
       (handoff.phase == PREPARING && (p == AuxCore::API_PREPARING || p == AuxCore::API_SETTLING || p == AuxCore::API_PREPARED)) ||
+      ((handoff.phase == WAIT_MAIN_PWM || handoff.phase == AUX_START_DELAY) && p == AuxCore::API_PREPARED) ||
       (handoff.phase == WAIT_OUTPUT && (p == AuxCore::API_WAIT_OUTPUT || p == AuxCore::API_RUNNING)) ||
       ((handoff.phase == TRANSFERRING || handoff.phase == WAIT_MOTOR_DONE) && (p == AuxCore::API_RUNNING || p == AuxCore::API_DONE)) ||
       (handoff.phase == WAIT_EMPTY && p == AuxCore::API_DONE);
@@ -164,25 +178,56 @@ void service() {
       haltAll(true, "AUX_PREPARE_REJECTED"); return;
     }
     handoff.destination = static_cast<AuxCore::AuxRoute>(dest); handoff.duration = duration;
+    const uint32_t wantedDelay = handoff.origin == TOP_ORIGIN ?
+        MainAuxSettings::TOP_AUX_START_DELAY_MS : MainAuxSettings::SIDE_AUX_START_DELAY_MS;
+    // Small bench transfers still start AUX as soon as MAIN starts.
+    handoff.auxStartDelay = duration > MainAuxSettings::MIN_AUX_BEFORE_ARRIVAL_MS ?
+        (wantedDelay < duration - MainAuxSettings::MIN_AUX_BEFORE_ARRIVAL_MS ?
+         wantedDelay : duration - MainAuxSettings::MIN_AUX_BEFORE_ARRIVAL_MS) : 0;
     handoff.phase = PREPARING;
     LINK_LOG("LINK_PREPARING DEST=%d TRANSFER_MS=%lu ORIGIN=%s", dest, duration, originName(handoff.origin));
   } else if (handoff.phase == PREPARING && AuxCore::mainAuxReadyForHandoff()) {
-    // Initiate handoff once, then wait for actual AUX PWM application before MAIN.
-    // AUX's original 8-second clock remains anchored to its actual PWM-on time.
-    if (!AuxCore::mainAuxOnHandoffEvent()) { haltAll(true, "AUX_START_REJECTED"); return; }
-    handoff.phase = WAIT_OUTPUT;
+    // Avoid an AUX restart-gap delay after MAIN has already started moving cargo.
+    // Its guide is already settled. Both motors remain stoppable by STOP/FAULT.
+    const uint32_t now = millis();
+    if (AuxCore::belt.hasStopped && AuxCore::elapsedMs(now, AuxCore::belt.stoppedAt) < AuxCore::RESTART_GAP_MS) return;
+    MainCore::timings[MainCore::T_TRANSFER] = handoff.duration;
+    MainCore::timingSet[MainCore::T_TRANSFER] = true;
+    const MainCore::State old = MainCore::state;
+    MainCore::auxiliaryReady(false); afterCore(old);
+    if (handoff.phase != ABORTED) {
+      handoff.phase = WAIT_MAIN_PWM;
+      LINK_LOG("LINK_MAIN_REQUEST ORIGIN=%s TRANSFER_MS=%lu AUX_DELAY_MS=%lu GUIDE_PREPARED=1",
+               originName(handoff.origin), handoff.duration, handoff.auxStartDelay);
+    }
+  } else if (handoff.phase == WAIT_MAIN_PWM) {
+    if (MainCore::state == MainCore::TRANSFER_AUX && MainCore::motorOutput != 0) {
+      handoff.phase = AUX_START_DELAY;
+      LINK_LOG("LINK_MAIN_PWM_ON AT_MS=%lu AUX_START_DELAY_MS=%lu",
+               MainCore::motorAt, handoff.auxStartDelay);
+    } else if (MainCore::state != MainCore::RESTART_WAIT) {
+      haltAll(true, "MAIN_START_STATE_MISMATCH"); return;
+    }
+  }
+  if (handoff.phase == AUX_START_DELAY) {
+    if (MainCore::state != MainCore::TRANSFER_AUX || !MainCore::motorOutput) {
+      haltAll(true, "MAIN_STOPPED_BEFORE_AUX_STARTED"); return;
+    }
+    // Delay is measured from actual MAIN PWM-on, including any restart gap.
+    if (MainCore::elapsedMs(millis(), MainCore::motorAt) >= handoff.auxStartDelay) {
+      if (!AuxCore::mainAuxOnHandoffEvent()) { haltAll(true, "AUX_START_REJECTED"); return; }
+      handoff.phase = WAIT_OUTPUT;
+      LINK_LOG("LINK_AUX_START_REQUEST AFTER_MAIN_MS=%lu", MainCore::elapsedMs(millis(), MainCore::motorAt));
+    }
   } else if (handoff.phase == WAIT_OUTPUT) {
+    if (MainCore::state != MainCore::TRANSFER_AUX || !MainCore::motorOutput) {
+      haltAll(true, "AUX_OUTPUT_NOT_ON_BEFORE_MAIN_FINISH"); return;
+    }
     if (AuxCore::auxApi.phase == AuxCore::API_RUNNING && AuxCore::belt.output == AuxCore::auxApi.runPwm &&
         !AuxCore::belt.pending) {
-      MainCore::timings[MainCore::T_TRANSFER] = handoff.duration;
-      MainCore::timingSet[MainCore::T_TRANSFER] = true;
-      const MainCore::State old = MainCore::state;
-      MainCore::auxiliaryReady(false); afterCore(old);
-      if (handoff.phase != ABORTED) {
-        handoff.phase = TRANSFERRING;
-        LINK_LOG("LINK_TRANSFER_REQUEST ORIGIN=%s MS=%lu AUX_PWM=%d; POSITION=TIME_ESTIMATE",
-                 originName(handoff.origin), handoff.duration, AuxCore::belt.output);
-      }
+      handoff.phase = TRANSFERRING;
+      LINK_LOG("LINK_BOTH_BELTS_RUNNING ORIGIN=%s MAIN_ELAPSED_MS=%lu AUX_PWM=%d",
+               originName(handoff.origin), MainCore::elapsedMs(millis(), MainCore::motorAt), AuxCore::belt.output);
     }
   } else if (handoff.phase == TRANSFERRING) {
     if (MainCore::state == MainCore::WAIT_CLEAR && !MainCore::motorOutput) handoff.phase = WAIT_MOTOR_DONE;
@@ -200,26 +245,37 @@ bool settingsAllowed() {
 void status() {
   LINK_LOG("LINK_STATUS PHASE=%s ORIGIN=%s PASSAGE=%lu INPUT_ALLOWED=%u",
            phaseName(), originName(lastOrigin), handoff.passage, MainCore::state == MainCore::SEEK_TOP);
+  LINK_LOG("S1_BEAM_GUARD_SENSOR=%s SCOPE=CAMERA_S1_EJECT_ONLY",
+           MainAuxSettings::S1_INTERFERENCE_SENSOR == 0 ? "TOP" :
+           MainAuxSettings::S1_INTERFERENCE_SENSOR == 1 ? "SIDE" : "OFF");
   LINK_LOG("SET_TRANSFER_TOP=%lu SET_TRANSFER_SIDE=%lu ZERO=UNSET MAX=%lu",
            transferMs[0], transferMs[1], MainAuxSettings::MAX_TRANSFER_MS);
+  LINK_LOG("AUX_RUN_MS=%lu AUX_START_TOP_AFTER_MAIN_MS=%lu AUX_START_SIDE_AFTER_MAIN_MS=%lu",
+           AuxCore::auxAuto.runMs, MainAuxSettings::TOP_AUX_START_DELAY_MS, MainAuxSettings::SIDE_AUX_START_DELAY_MS);
   LINK_LOG("MAP_LABEL=%d MAP_PIN=%d MAP_LENS=%d UNSET=-1 LEFT=0 RIGHT=1 END=2 HOLD=3_FIXED",
            mapping[0], mapping[1], mapping[2]);
+  LINK_LOG("LABEL_POLICY=%s BOOT_DEFAULT=SIDE LABEL_ROUTE_FIXED=1 DIRECT_ALLOWED=0",
+           MainCore::labelPolicy == MainCore::DIRECT_AUX ? "DIRECT" :
+           MainCore::labelPolicy == MainCore::INSPECT_SIDE ? "SIDE" : "UNSET");
   LINK_LOG("LINK_AUX PHASE=%u READY=%u PREPARED=%u DONE=%u PWM=%d PENDING=%d STOP_LATCH=%u",
            AuxCore::auxApi.phase, AuxCore::auxIsReady(), AuxCore::auxIsPrepared(), AuxCore::auxIsDone(),
            AuxCore::belt.output, AuxCore::belt.pending, AuxCore::stopLatched);
 }
 void help() {
-  LINK_LOG("MAIN_SORTING_TEST v1.4 | MAIN_AUX_INTEGRATION v0.1 | Mega / 115200 / Newline");
+  LINK_LOG("MAIN_SORTING_TEST v1.4 | MAIN_AUX_INTEGRATION v0.4 MANUAL_V1 LABEL_SIDE_REQUIRED | Mega / 115200 / Newline");
+  LINK_LOG("S1_BEAM_GUARD: sensor=%s ONLY S1 camera eject phases; one product only",
+           MainAuxSettings::S1_INTERFERENCE_SENSOR == 0 ? "TOP" :
+           MainAuxSettings::S1_INTERFERENCE_SENSOR == 1 ? "SIDE" : "OFF");
   LINK_LOG("HOME1 -> HOME2 -> START: original normal paths. TEST CAM_PASS / MCP_PASS / SIDE_PASS");
   LINK_LOG("TEST CAM_LENS_MISSING / MCP_LABEL_MISSING / LEFT_PIN_MISSING / RIGHT_PIN_MISSING / TOP_HOLD / SIDE_HOLD");
-  LINK_LOG("SET_TRANSFER_TOP ms / SET_TRANSFER_SIDE ms: 0=UNSET, max5000; separate origin measurements");
+  LINK_LOG("SET_TRANSFER_TOP ms / SET_TRANSFER_SIDE ms: 0=UNSET, max9000; separate origin measurements");
   LINK_LOG("MAP MCP_LABEL_MISSING|MCP_PIN_MISSING|CAM_LENS_MISSING LEFT|RIGHT|END|UNSET: RAM bench assignment");
   LINK_LOG("VERIFYEMPTY: OPERATOR belt/chute check; after cancel RESUME, then CLEAR; never auto restart");
   LINK_LOG("STOP/! cancels BOTH belts and pending moves; DETACH releases all servo signals");
   LINK_LOG("STATUS / LINK_STATUS / HELP; original TOP/SIDE/MOVE2/S1/S2/SET/SESSION/results remain");
-  LINK_LOG("LABEL_POLICY and CHOOSE remain explicit bench choices, not finalized team policies");
+  LINK_LOG("LABEL_POLICY fixed SIDE; label route set at TOP, all SIDE causes retained; DIRECT rejected");
   LINK_LOG("SET_TRANSFER and external/TEST AUX_READY are disabled: same-Mega adapter owns readiness");
-  LINK_LOG("NO automatic physical exit/empty/DB proof; original AUX presets/time/directions retained");
+  LINK_LOG("NO automatic physical exit/empty/DB proof; AUX starts AFTER actual MAIN PWM-on for measured arrival window");
 }
 void dispatch(char *line) {
   for (char *p = line; *p; ++p) if (*p >= 'a' && *p <= 'z') *p -= 'a' - 'A';
@@ -232,9 +288,11 @@ void dispatch(char *line) {
     if (!strcmp(cmd, "BENCH")) MainCore::liveMode = false;
     haltAll(false, !strcmp(cmd, "BENCH") ? "BENCH_MANUAL_TAKEOVER" : "USER_STOP", !strcmp(cmd, "DETACH")); return;
   }
-  if (n == 1 && !strcmp(cmd, "STATUS")) { status(); MainCore::printStatus(); return; }
-  if (n == 1 && !strcmp(cmd, "LINK_STATUS")) { status(); return; }
+  if (n == 1 && !strcmp(cmd, "STATUS")) { status(); MainCore::printStatus(); manualStatus(); return; }
+  if (n == 1 && !strcmp(cmd, "LINK_STATUS")) { status(); manualStatus(); return; }
   if (n == 1 && !strcmp(cmd, "HELP")) { help(); return; }
+  if (dispatchManual(tokens, n)) return;
+  if (manual.active && strcmp(cmd, "PING")) { LINK_LOG("REJECT MANUAL_BUSY_STOP_OR_WAIT"); return; }
   if (!strcmp(cmd, "SET_TRANSFER") || !strcmp(cmd, "AUX_READY") ||
       (n == 2 && !strcmp(cmd, "TEST") && !strcmp(tokens[1], "AUX_READY"))) {
     LINK_LOG("REJECT INTEGRATION_OWNS_AUX_READY: use separate transfer settings; no movement"); return;
@@ -309,14 +367,17 @@ void pumpLogs() {
 }
 void begin() {
   // MAIN's unused D5/D6/D10 LOW initialization happens BEFORE AUX takes D5/D6/D11.
+  manual = ManualState{};
   MainCore::setup(); AuxCore::setup();
+  // Integration policy only. No motor/servo command is created at boot.
+  MainCore::labelPolicy = MainCore::INSPECT_SIDE;
   // Suppress obsolete standalone help only. No queued motion/servo is created.
   MainCore::logHead = MainCore::logTail = 0; MainCore::droppedLogs = 0;
   AuxCore::logHead = AuxCore::logTail = 0; AuxCore::droppedLogs = 0;
   help();
 }
 void inputFailure(const char *reason) {
-  if (active()) haltAll(true, reason);
+  if (active() || manual.active) haltAll(true, reason);
   else {
     const MainCore::State before = MainCore::state;
     MainCore::badInput(reason); afterCore(before);

@@ -1,4 +1,4 @@
-// Known-issue reproduction, not a firmware fix. No physical devices.
+// Regression check after integration S1 beam-guard fix. No physical devices.
 #define main originalIntegrationTestMain
 #include "test.cpp"
 #undef main
@@ -29,14 +29,16 @@ int main() {
     cameraEjectWithTopOccupied();
     hostInputs[22]=HIGH; I::update(); tick(5);
     hostInputs[22]=LOW; I::update(); tick(5);
-    checkFrozen("UNEXPECTED_TOP_REENTRY");
+    state(M::WAIT_CLEAR);
+    CHECK(M::homeReady(0));
+    std::cout << "FIXED: S1 TOP reentry ignored during camera eject; S1 returned HOME\n";
     cameraEjectWithTopOccupied();
     hostInputs[24]=LOW; I::update(); tick(5);
     checkFrozen("UNEXPECTED_SIDE_BEFORE_SIDE_MOVE");
-    std::cout << "PASS 3 known-issue reproduction/control groups; defect reproduced, not fixed; no physical access\n";
+    std::cout << "PASS 3 sensor-servo guard regression/control groups; no physical access\n";
     return 0;
   } catch(const std::exception &e) {
-    std::cerr << "FAIL known-issue reproduction: " << e.what() << "\n";
+    std::cerr << "FAIL sensor-servo guard regression: " << e.what() << "\n";
     return 1;
   }
 }

@@ -1,40 +1,40 @@
 #pragma once
-#include "HmiTheme.h"
-#include <vector>
+#include "afxdialogex.h"
+#include "../Core/CDataManager.h"
 
-// Flask quality warnings never change the MCU's equipment FAULT or motion state.
-class CAlarmDlg : public CHmiPage
+class CAlarmDlg : public CDialogEx
 {
 public:
-    CAlarmDlg(CDataManager& data, CCommandManager& commands, CWnd* parent = nullptr);
-    void Build() override;
-    void Refresh() override;
-
-protected:
-    enum : UINT
+    enum { IDD = 133 };
+    enum ControlId : UINT
     {
-        FaultState = 2200,
-        FaultDetail = 2201,
-        FaultSource = 2202,
-        AlertList = 2207,
-        AlertHeading = 2208,
-        AlertCreated = 2212,
-        AlertStatus = 2215,
-        Acknowledge = 2216,
-        AlertSource = 2250,
-        ActionResult = 2251
+        Fault = 2630, Code = 2631, Alerts = 2632, Acknowledge = 2633,
+        Note = 2634, Record = 2635, Detail = 2636, Availability = 2637,
+        Reason = 2638, Close = 2639
     };
-
-    afx_msg void OnAlertSelection(NMHDR* header, LRESULT* result);
+    CAlarmDlg(CDataManager&, CWnd* parent = nullptr);
+    void Open(bool activate = true);
+    void Refresh();
+protected:
+    BOOL OnInitDialog() override;
+    void OnOK() override {}
+    void OnCancel() override;
     afx_msg void OnAcknowledge();
+    afx_msg void OnRecord();
+    afx_msg void OnSelection(NMHDR*, LRESULT*);
+    afx_msg void OnTimer(UINT_PTR);
+    afx_msg void OnDestroy();
+    afx_msg void OnCloseButton();
+    afx_msg void OnClose();
     DECLARE_MESSAGE_MAP()
-
 private:
-    CString m_listSignature;
-    CString m_selectedAlertId;
-    std::vector<CString> m_rowAlertIds;
-    bool m_rebuildingList = false;
-
-    int FindAlert(const CString& id) const;
-    void RebuildAlertList();
+    CDataManager& m_data;
+    CWnd* m_owner = nullptr;
+    CListCtrl m_list;
+    bool m_rebuilding = false;
+    CString m_selectedId, m_selectedCreatedAt, m_selectedInspection;
+    CString m_feedback;
+    const QualityAlert* Selected() const;
+    bool SourceAvailable() const;
+    void RefreshSelection();
 };

@@ -1,182 +1,186 @@
 #include "pch.h"
 #include "CAlarmDlg.h"
-#include "../resource.h"
-#include "../Core/CDataManager.h"
-#include "../Core/CCommandManager.h"
 
-namespace
-{
-CString AlertStatusLabel(const CString& status)
-{
-    if (status == L"REQUESTED") return L"확인 필요";
-    if (status == L"ACKNOWLEDGED") return L"확인됨 · 미해결";
-    if (status == L"ACTION_RECORDED") return L"조치 기록 · 미해결";
-    return L"상태 확인 필요";
-}
-}
-
-BEGIN_MESSAGE_MAP(CAlarmDlg, CHmiPage)
-    ON_NOTIFY(LVN_ITEMCHANGED, AlertList, &CAlarmDlg::OnAlertSelection)
+BEGIN_MESSAGE_MAP(CAlarmDlg, CDialogEx)
     ON_BN_CLICKED(Acknowledge, &CAlarmDlg::OnAcknowledge)
+    ON_BN_CLICKED(Record, &CAlarmDlg::OnRecord)
+    ON_BN_CLICKED(Close, &CAlarmDlg::OnCloseButton)
+    ON_NOTIFY(LVN_ITEMCHANGED, Alerts, &CAlarmDlg::OnSelection)
+    ON_WM_TIMER()
+    ON_WM_DESTROY()
+    ON_WM_CLOSE()
 END_MESSAGE_MAP()
 
-CAlarmDlg::CAlarmDlg(CDataManager& data, CCommandManager& commands, CWnd* parent)
-    : CHmiPage(IDD_ALARM_DLG, data, commands, parent)
+CAlarmDlg::CAlarmDlg(CDataManager& data, CWnd* parent)
+    : CDialogEx(IDD, parent), m_data(data), m_owner(parent) {}
+
+void CAlarmDlg::Open(bool activate)
 {
+    if (!GetSafeHwnd() && !Create(IDD, m_owner)) return;
+    Refresh();
+    if (activate) { CenterWindow(m_owner); ShowWindow(SW_SHOW); SetForegroundWindow(); }
 }
 
-void CAlarmDlg::Build()
+BOOL CAlarmDlg::OnInitDialog()
 {
-    Text(0, L"알람 및 품질", {0, 0, 1420, 34}, 18, Hmi::Navy, true);
-
-    Panel({0, 50, 700, 620}, L"설비 FAULT", L"Arduino");
-    Text(FaultState, L"설비 상태 확인 중", {20, 111, 680, 158}, 25, Hmi::Green, true);
-    Text(FaultDetail, L"오류 코드: 확인 중", {20, 199, 680, 230}, 12, Hmi::Ink, true);
-    Text(FaultSource, L"설비 정지 원인: 확인 중", {20, 255, 680, 323}, 11, Hmi::Muted);
-    Text(0, L"통신이 끊기면 설비 상태를 ‘확인 불가’로 표시합니다.",
-        {20, 367, 680, 403}, 10, Hmi::Muted);
-    Text(0, L"품질 경고 증가는 설비 FAULT 및 자동 정지와 구분합니다.",
-        {20, 425, 680, 464}, 10, Hmi::Muted);
-
-    Panel({714, 50, 1420, 620}, L"최근 품질 점검 알림", L"Flask");
-    Text(AlertSource, L"품질 경고 수신 대기", {734, 108, 1400, 136}, 10, Hmi::Muted);
-    List(AlertList, {734, 149, 1400, 383},
-        {{L"발생 시각", 185}, {L"제품", 113}, {L"품질 경고", 175}, {L"상태", 165}});
-    Text(AlertHeading, L"알림을 선택하세요", {734, 401, 1400, 431}, 11, Hmi::Ink, true);
-    Text(AlertCreated, L"", {734, 439, 1400, 466}, 9, Hmi::Muted);
-    Text(AlertStatus, L"", {734, 473, 1400, 500}, 10, Hmi::Amber, true);
-    Button(Acknowledge, L"선택 경고 확인 (시연)", {734, 512, 1400, 555}, Hmi::Tone::Blue);
-    Text(ActionResult, L"경고 확인은 문제 해결 판정과 별개입니다.",
-        {734, 574, 1400, 611}, 10, Hmi::Muted);
+    CDialogEx::OnInitDialog();
+    m_list.SubclassDlgItem(Alerts, this);
+    m_list.SetExtendedStyle(m_list.GetExtendedStyle() | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+    const wchar_t* columns[] = {L"알림 ID", L"발생 시각", L"불량 종류", L"서버 상태", L"로컬 확인"};
+    const int widths[] = {145, 170, 180, 130, 160};
+    for (int index = 0; index < 5; ++index)
+        m_list.InsertColumn(index, columns[index], LVCFMT_LEFT, widths[index]);
+    static_cast<CEdit*>(GetDlgItem(Note))->SetLimitText(1000);
+    Refresh(); SetTimer(1, 500, nullptr);
+    return TRUE;
 }
 
-int CAlarmDlg::FindAlert(const CString& id) const
+bool CAlarmDlg::SourceAvailable() const
 {
-    for (size_t index = 0; index < m_data.alerts.size(); ++index)
-        if (m_data.alerts[index].id == id) return static_cast<int>(index);
-    return -1;
+    return m_data.qualityReceived && m_data.apiConnected && !m_data.apiInspectionStale;
 }
 
-void CAlarmDlg::RebuildAlertList()
+const QualityAlert* CAlarmDlg::Selected() const
 {
-    auto* list = static_cast<CListCtrl*>(Control(AlertList));
-    CString signature;
+    if (m_selectedId.IsEmpty()) return nullptr;
     for (const auto& alert : m_data.alerts)
-        signature += L"|" + alert.id + L"|" + alert.createdAt + L"|" + alert.productType +
-            L"|" + alert.defectType + L"|" + alert.status;
-
-    m_rebuildingList = true;
-    if (signature != m_listSignature)
-    {
-        list->SetRedraw(FALSE);
-        list->DeleteAllItems();
-        m_rowAlertIds.clear();
-        for (const auto& alert : m_data.alerts)
-        {
-            const int row = list->InsertItem(list->GetItemCount(), alert.createdAt);
-            list->SetItemText(row, 1, alert.productType);
-            list->SetItemText(row, 2, alert.defectType + L" 증가");
-            list->SetItemText(row, 3, AlertStatusLabel(alert.status));
-            // ItemData points into this list snapshot's IDs, rather than a mutable data index.
-            list->SetItemData(row, static_cast<DWORD_PTR>(m_rowAlertIds.size()));
-            m_rowAlertIds.push_back(alert.id);
-        }
-        m_listSignature = signature;
-        list->SetRedraw(TRUE);
-        list->Invalidate(FALSE);
-    }
-
-    for (int row = 0; row < list->GetItemCount(); ++row)
-    {
-        const size_t token = static_cast<size_t>(list->GetItemData(row));
-        const bool selected = token < m_rowAlertIds.size() && m_rowAlertIds[token] == m_selectedAlertId;
-        const UINT desired = selected ? LVIS_SELECTED | LVIS_FOCUSED : 0;
-        if (list->GetItemState(row, LVIS_SELECTED | LVIS_FOCUSED) != desired)
-            list->SetItemState(row, desired, LVIS_SELECTED | LVIS_FOCUSED);
-    }
-    m_rebuildingList = false;
+        if (alert.id == m_selectedId && alert.createdAt == m_selectedCreatedAt
+            && alert.inspectionId == m_selectedInspection) return &alert;
+    return nullptr;
 }
 
 void CAlarmDlg::Refresh()
 {
-    if (!Control(AlertList)) return;
+    if (!GetSafeHwnd() || !m_list.GetSafeHwnd()) return;
     const auto& machine = m_data.machine;
     const bool known = machine.connected && machine.fresh;
-    const bool fault = known && (machine.faultCode != 0 || machine.state == L"FAULT");
-    SetText(FaultState, !known ? L"설비 상태 확인 불가" : fault ? L"설비 FAULT 발생" : L"이상 없음");
-    SetTone(FaultState, !known ? Hmi::Tone::Amber : fault ? Hmi::Tone::Red : Hmi::Tone::Green);
-
-    CString code = L"오류 코드: 확인 불가";
+    const bool fault = machine.state == L"FAULT" || machine.reportedMcuState == L"FAULT"
+        || machine.faultCode != 0;
+    CString faultText = L"현재 설비 FAULT: 상태 확인 불가 · 최신 MCU 보고 필요";
+    CString codeText = L"오류 코드: 확인 불가";
     if (known)
     {
-        if (fault) code.Format(L"오류 코드: %d", machine.faultCode);
-        else code = L"오류 코드: 없음";
+        if (fault)
+        {
+            faultText = L"현재 설비 FAULT: 발생 보고";
+            if (!machine.faultMessage.IsEmpty()) faultText += L" · " + machine.faultMessage;
+            if (machine.faultCode != 0) codeText.Format(L"오류 코드: %d", machine.faultCode);
+            else codeText = L"오류 코드: 미제공 · MCU 상태 FAULT";
+        }
+        else
+        {
+            faultText = L"현재 MCU 보고: " + machine.reportedMcuState
+                + L" · FAULT 발생 보고 없음";
+            codeText = L"오류 코드: 발생 보고 없음 · 물리 안전 확인과 별개";
+        }
     }
-    SetText(FaultDetail, code);
-    SetText(FaultSource, !known ? L"설비 정지 원인: 최신 MCU 상태 수신 필요" :
-        fault ? L"설비 정지 원인: " + (machine.faultMessage.IsEmpty() ? CString(L"원인 확인 필요") : machine.faultMessage) :
-        CString(L"설비 정지 원인: —"));
-
-    SetText(AlertSource, m_data.apiConnected ? L"최근 품질 알림 · 시연 데이터" :
-        L"Flask 미연결 · 마지막 수신값 · 갱신 중단");
-    SetTone(AlertSource, m_data.apiConnected ? Hmi::Tone::Neutral : Hmi::Tone::Amber);
-    if (m_selectedAlertId.IsEmpty())
+    if (m_data.simulation) faultText = L"[시연] " + faultText;
+    SetDlgItemText(Fault, faultText); SetDlgItemText(Code, codeText);
+    CString availability;
+    if (m_data.simulation) availability = L"[시연 데이터] 실제 품질 알림이 아니므로 확인·조치 기록을 제한합니다.";
+    else if (!m_data.qualityReceived) availability = L"품질 알림: 미수신 · 품질 알림 조회/API 규약 연결 필요";
+    else if (!SourceAvailable()) availability = L"품질 알림: 마지막 수신 정보 · 최신 확인 불가 / 로컬 기록 제한";
+    else if (m_data.alerts.empty()) availability = L"품질 알림: 수신한 목록 없음";
+    else availability = L"수신한 품질 알림 · 로컬 확인은 서버 상태·문제 해결·설비 정지와 별개입니다.";
+    SetDlgItemText(Availability, availability);
+    m_rebuilding = true;
+    m_list.SetRedraw(FALSE); m_list.DeleteAllItems();
+    int selected = -1;
+    if (m_data.qualityReceived)
     {
-        const auto* initial = m_data.SelectedAlert();
-        if (initial) m_selectedAlertId = initial->id;
+        for (size_t index = 0; index < m_data.alerts.size() && index < 200; ++index)
+        {
+            const auto& alert = m_data.alerts[index];
+            const int row = m_list.InsertItem(static_cast<int>(index), alert.id);
+            m_list.SetItemText(row, 1, alert.createdAt);
+            m_list.SetItemText(row, 2, alert.defectType);
+            m_list.SetItemText(row, 3, alert.status.IsEmpty() ? L"미수신" : alert.status);
+            const auto* local = m_data.operations.AlertRecord(alert);
+            m_list.SetItemText(row, 4, local && !local->acknowledgedAt.IsEmpty()
+                ? local->acknowledgedAt : CString(L"미확인"));
+            m_list.SetItemData(row, static_cast<DWORD_PTR>(index));
+            if (alert.id == m_selectedId && alert.createdAt == m_selectedCreatedAt
+                && alert.inspectionId == m_selectedInspection) selected = row;
+        }
     }
-    int selected = FindAlert(m_selectedAlertId);
-    if (selected < 0 && !m_data.alerts.empty())
-    {
-        selected = 0;
-        m_selectedAlertId = m_data.alerts.front().id;
-    }
-    if (selected < 0) m_selectedAlertId.Empty();
-    m_data.selectedAlert = selected;
-    RebuildAlertList();
-
-    const auto* alert = m_data.SelectedAlert();
-    if (!alert)
-    {
-        SetText(AlertHeading, L"최근 품질 경고 없음");
-        SetText(AlertCreated, L"");
-        SetText(AlertStatus, L"");
-        Enable(Acknowledge, false);
-        return;
-    }
-
-    SetText(AlertHeading, alert->productType + L" · " + alert->defectType + L" 증가");
-    SetText(AlertCreated, L"발생 시각: " + alert->createdAt);
-    SetText(AlertStatus, AlertStatusLabel(alert->status));
-    SetTone(AlertStatus, alert->status == L"REQUESTED" ? Hmi::Tone::Amber : Hmi::Tone::Blue);
-    Enable(Acknowledge, m_data.simulation && m_data.apiConnected && alert->status == L"REQUESTED");
-    Repaint();
+    if (selected >= 0) m_list.SetItemState(selected, LVIS_SELECTED, LVIS_SELECTED);
+    else { m_selectedId.Empty(); m_selectedCreatedAt.Empty(); m_selectedInspection.Empty(); }
+    m_list.SetRedraw(TRUE); m_list.Invalidate();
+    m_rebuilding = false;
+    RefreshSelection();
 }
 
-void CAlarmDlg::OnAlertSelection(NMHDR* header, LRESULT* result)
+void CAlarmDlg::RefreshSelection()
+{
+    const auto* alert = Selected();
+    CString detail = L"품질 알림을 선택해 주세요.\r\n로컬 기록은 프로그램 종료 시 사라지며 서버 저장·해결 상태를 바꾸지 않습니다.";
+    bool allowed = SourceAvailable() && !m_data.simulation && alert;
+    if (alert)
+    {
+        CString lower(alert->id); lower.MakeLower();
+        allowed = allowed && lower.Find(L"demo") < 0 && !alert->createdAt.IsEmpty();
+        detail.Format(L"검사 ID: %s  /  제품: %s  /  서버 상태: %s\r\n관련 공정: %s",
+            alert->inspectionId.IsEmpty() ? L"미제공" : alert->inspectionId.GetString(),
+            alert->productType.GetString(), alert->status.GetString(), alert->relatedProcess.GetString());
+        const auto* local = m_data.operations.AlertRecord(*alert);
+        if (local)
+        {
+            detail += L"\r\n로컬 확인: " + (local->acknowledgedAt.IsEmpty()
+                ? CString(L"미확인") : local->acknowledgedAt);
+            if (!local->actions.empty())
+                detail += L"\r\n최근 로컬 조치: " + local->actions.back().at + L"  " + local->actions.back().note;
+        }
+        if (!alert->note.IsEmpty()) detail += L"\r\n서버 메모: " + alert->note;
+    }
+    SetDlgItemText(Detail, detail);
+    GetDlgItem(Acknowledge)->EnableWindow(allowed);
+    GetDlgItem(Note)->EnableWindow(allowed); GetDlgItem(Record)->EnableWindow(allowed);
+    SetDlgItemText(Reason, m_feedback.IsEmpty()
+        ? L"확인·조치는 이 PC의 세션 기록입니다. FAULT 해제·서버 확인·품질 알림 해결은 연결되지 않았습니다."
+        : m_feedback);
+}
+
+void CAlarmDlg::OnSelection(NMHDR* header, LRESULT* result)
 {
     *result = 0;
+    if (m_rebuilding) return;
     const auto* change = reinterpret_cast<NMLISTVIEW*>(header);
-    if (m_rebuildingList || change->iItem < 0 || !(change->uChanged & LVIF_STATE) ||
-        !(change->uNewState & LVIS_SELECTED)) return;
-
-    auto* list = static_cast<CListCtrl*>(Control(AlertList));
-    const size_t token = static_cast<size_t>(list->GetItemData(change->iItem));
-    if (token >= m_rowAlertIds.size()) return;
-    m_selectedAlertId = m_rowAlertIds[token];
-    m_data.selectedAlert = FindAlert(m_selectedAlertId);
-    SetText(ActionResult, L"경고 확인은 문제 해결 판정과 별개입니다.");
-    Refresh();
+    if (!(change->uChanged & LVIF_STATE)) return;
+    const int row = m_list.GetNextItem(-1, LVNI_SELECTED);
+    if (row < 0) return;
+    const size_t index = static_cast<size_t>(m_list.GetItemData(row));
+    if (index >= m_data.alerts.size()) return;
+    const auto& alert = m_data.alerts[index];
+    const bool changed = m_selectedId != alert.id || m_selectedCreatedAt != alert.createdAt
+        || m_selectedInspection != alert.inspectionId;
+    m_selectedId = alert.id; m_selectedCreatedAt = alert.createdAt;
+    m_selectedInspection = alert.inspectionId;
+    if (changed) { SetDlgItemText(Note, L""); m_feedback.Empty(); }
+    RefreshSelection();
 }
 
 void CAlarmDlg::OnAcknowledge()
 {
-    // Resolve the stable warning ID again at click time before mutating a record.
-    const int selected = FindAlert(m_selectedAlertId);
-    const bool accepted = m_data.AcknowledgeDemoAlert(selected);
-    SetText(ActionResult, accepted ? L"선택 경고를 확인했습니다 (시연). 해결 판정은 별도입니다." :
-        L"경고 확인을 처리하지 못했습니다. 연결 상태와 선택 항목을 확인하세요.");
-    SetTone(ActionResult, accepted ? Hmi::Tone::Blue : Hmi::Tone::Amber);
+    const auto* alert = Selected();
+    if (!alert) { m_feedback = L"품질 알림을 선택해 주세요."; RefreshSelection(); return; }
+    if (m_data.operations.AcknowledgeAlert(*alert, SourceAvailable(), m_data.simulation, m_feedback))
+        m_data.Log(L"[로컬 확인] 품질 알림 " + alert->id + L" · 해결/FAULT 해제 없음");
     Refresh();
-    if (GetParent()) GetParent()->PostMessage(WM_APP + 40);
 }
+void CAlarmDlg::OnRecord()
+{
+    const auto* alert = Selected();
+    if (!alert) { m_feedback = L"품질 알림을 선택해 주세요."; RefreshSelection(); return; }
+    CString note; GetDlgItemText(Note, note);
+    if (m_data.operations.RecordAlertAction(*alert, SourceAvailable(), m_data.simulation, note, m_feedback))
+    {
+        SetDlgItemText(Note, L"");
+        m_data.Log(L"[로컬 조치 메모] 품질 알림 " + alert->id + L" · 서버 저장 없음");
+    }
+    Refresh();
+}
+void CAlarmDlg::OnTimer(UINT_PTR id) { if (id == 1 && IsWindowVisible()) Refresh(); CDialogEx::OnTimer(id); }
+void CAlarmDlg::OnDestroy() { KillTimer(1); CDialogEx::OnDestroy(); }
+void CAlarmDlg::OnCancel() { ShowWindow(SW_HIDE); }
+void CAlarmDlg::OnCloseButton() { OnCancel(); }
+void CAlarmDlg::OnClose() { OnCancel(); }

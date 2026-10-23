@@ -32,9 +32,13 @@ protected:
         IdAuxStop,
         IdServo1,
         IdServo2,
-        IdServo3,
-        IdServo4
+        IdServo3
     };
+    enum : UINT { MainPwm=2170, MainMs, AuxPwm, AuxMs, Angle1, Angle2, Angle3, StepFirst=2180 };
+    bool m_manualConfirmed=false;
+    std::uint64_t m_manualGeneration=0;
+    bool ReadNumber(UINT id,int low,int high,int& value) const;
+    void SubmitManual(const CString& payload,int firstAxis=-1);
 
     afx_msg void OnManualAction(UINT id);
     DECLARE_MESSAGE_MAP()

@@ -1,5 +1,12 @@
 ## 2026-10-23 — 공식 실행 경로와 팀 공통 기준
 
+## TOP YOLO 제공 파일 최신 교체 — 2026-10-23 15:22 KST
+
+사용자 요청으로 feature/yolo의 vision/top_yolo에 제공된 best.pt·best.onnx와 dataset/images·dataset/labels를 교체했다. 사진600장·라벨600개이며 train/val/test는420/120/60개, 네 클래스는 각각150개(105/30/15)다. README의 수량·분할·모델 버전을 갱신했다. PT는 YOLO26n·Ultralytics8.4.184·GPU0·top_yolo_gpu, 저장 시각2026-10-23 14:43 KST이며 ONNX 내보내기 시각은15:11 KST다.
+
+파일 짝·라벨 클래스/좌표 형식·모델 메타데이터와 원격 파일 해시를 대조했다. 이번 작업에서 재학습·추론·성능 평가를 실행하지 않았다. 제공 데이터 전체의 실제 학습 사용 여부와 새 모델의 별도 test 성능은 추가 확인 사항이다. 다음 작업은 현재 모델의 실제 검사 성능 확인이며 새 공통 정책 결정은 없다. 다른 브랜치·실행용 모델 복사본·학습 코드·data.yaml은 변경하지 않았다.
+
+
 사용자 승인으로 실제 실행 소스를 공식 경로로 정리하고 현재 로컬 후보에도 동일 구조를 적용한다. [담당별 수정 위치](docs/SOURCE_LAYOUT.md)가 우선이다. Mega는 `arduino/integration/main_aux_sorting/`·루트 메인/보조 코어, PC 검사는 `vision/runtime/`을 사용한다. 이전 독립 소스는 `archive/standalone/`에 원본 보존한다. 이동 전후 해시 대응은 `tests/fixtures/source_layout_20261023.json`이며 기존 출처 문서는 당시 원본 기록으로 유지한다.
 
 목표는 이 버전을 main 및 모든 담당·시험 브랜치의 동일 파일 구성으로 맞춰 각자 디버깅·개선을 이어가는 것이다. 브랜치별 이전 커밋은 병합 이력으로 보존하며 force/rebase/삭제하지 않는다. Git 반영 결과는 게시 후 실제 원격 HEAD/tree를 대조해 별도로 확인한다. 다른 dirty worktree는 변경하지 않는다.

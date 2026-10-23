@@ -32,7 +32,11 @@ public:
     bool selected = false;
     bool navigation = false;
     bool outlined = false;
+    void SetNotificationCount(unsigned count);
+    unsigned NotificationCount() const { return m_notificationCount; }
     void DrawItem(LPDRAWITEMSTRUCT item) override;
+private:
+    unsigned m_notificationCount = 0;
 };
 
 // Display-only consumer of the capture module's immutable encoded frames.
@@ -99,7 +103,7 @@ private:
     std::shared_ptr<const std::vector<BYTE>> m_bytes;
     CString m_inspectionId, m_status, m_imageState, m_imageUrl, m_notice, m_decodeError;
     std::uint64_t m_requestSequence = 0;
-    bool m_demo = false, m_stale = false;
+    bool m_demo = false, m_stale = false, m_local = false;
     void DrawCanvas(CDC&);
     afx_msg void OnPaint();
     afx_msg LRESULT OnPrintClient(WPARAM, LPARAM);

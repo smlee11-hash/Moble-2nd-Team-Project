@@ -2,6 +2,7 @@
   "profiles": {
     "Manufacturing.Server": {
       "commandName": "Project",
+      "commandLineArgs": "--urls http://0.0.0.0:5000 --AllowedHosts *",
       "launchBrowser": true,
       "launchUrl": "api/v1/health",
       "applicationUrl": "http://127.0.0.1:5000",

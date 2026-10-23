@@ -13,12 +13,19 @@
 #define IDD_JOB_RECIPE_DLG              135
 
 #define IDD_CONFIG_DLG                  137
+#define IDD_ENVIRONMENT_DLG             140
+#define IDD_QUALITY_ALERT_DLG           141
+#define IDC_QUALITY_TITLE              2800
+#define IDC_QUALITY_DETAIL             2801
+#define IDC_QUALITY_LIST               2802
+#define IDC_QUALITY_ACK                2803
+#define IDC_QUALITY_CLOSE              2804
 
 #define IDC_NAV_OPERATION               1100
 #define IDC_NAV_SETTINGS                1101
+#define IDC_NAV_ENVIRONMENT             1102
 #define IDC_HMI_START                   1110
 #define IDC_HMI_STOP                    1111
-#define IDC_HMI_WEB_HISTORY             1112
 #define IDC_HMI_BRAND                   1120
 #define IDC_HMI_TITLE                   1121
 #define IDC_HMI_SUBTITLE                1122
@@ -49,9 +56,9 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        140
+#define _APS_NEXT_RESOURCE_VALUE        142
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         2505
+#define _APS_NEXT_CONTROL_VALUE         2805
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

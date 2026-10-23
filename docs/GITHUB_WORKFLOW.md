@@ -1,5 +1,7 @@
 # GitHub 팀 협업 사용법
 
+**2026-10-23 공통 기준 갱신:** 최종 통합본의 실제 수정 위치는 [SOURCE_LAYOUT](SOURCE_LAYOUT.md)를 따른다. main과 모든 원격 작업 브랜치를 같은 파일 구성으로 동기화하며 기존 담당자 커밋은 보존한다. 이후 자기 브랜치에서 최신 원격을 받은 뒤 개발한다. 아래 과거 담당 경로 표보다 새 실행 경로 표가 우선한다.
+
 - 팀 저장소: [smlee11-hash/Moble-2nd-Team-Project](https://github.com/smlee11-hash/Moble-2nd-Team-Project), Private.
 - 최신 운영 기준: 2026-10-19 사용자 확정. **팀원은 자기 브랜치에 커밋·푸시까지, 팀장 이성민은 브랜치 검토·PR 생성·main 병합을 담당한다.**
 - 이전 안내의 "팀원이 PR을 만든다"는 절차를 이 문서로 대체한다. 기존 작업·커밋·브랜치는 보존한다.
@@ -24,8 +26,8 @@
 | 이성민 | feature/arduino | arduino/, 전체 MCU·통합 |
 | 양승희 | feature/mfc | mfc/ |
 | 조민경 | feature/sorting | sorting/ |
-| 홍석민 | feature/yolo | vision/top_yolo/ |
-| 우지훈 | feature/opencv | vision/camera/, vision/side_opencv/ |
+| 홍석민 | feature/yolo | vision/runtime/automatic/yolo_top_inspector.*, 학습 vision/top_yolo/ |
+| 우지훈 | feature/opencv | vision/runtime/automatic/camera_frames.*, vision/runtime/camera_capture/, vision/runtime/side_inspection/, server/api/ |
 | 김승환 | feature/flask | server/flask_app/, server/database/ |
 
 pc_bridge/ 담당은 미정이다. 다른 담당 폴더나 공통 계약 변경은 먼저 협의하고 작업 보고에 이유·영향·합의 내용을 남긴다.

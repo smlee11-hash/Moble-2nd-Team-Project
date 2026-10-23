@@ -1,4 +1,5 @@
-﻿using Manufacturing.Server.Data;
+﻿// DB에 저장된 제품 검사 회차를 조회한다. DB 판정 코드와 상세 구조를 그대로 제공한다.
+using Manufacturing.Server.Data;
 using Manufacturing.Server.Services;
 using Microsoft.AspNetCore.Mvc;
 

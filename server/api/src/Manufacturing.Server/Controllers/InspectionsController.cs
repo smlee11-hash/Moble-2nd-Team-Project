@@ -1,4 +1,5 @@
-﻿using Manufacturing.Server.DTOs;
+﻿// 초기 측면 검사 JSON의 형식을 확인하는 검증 API다. 실제 저장은 InspectionSubmissionsController를 사용한다.
+using Manufacturing.Server.DTOs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Manufacturing.Server.Controllers;

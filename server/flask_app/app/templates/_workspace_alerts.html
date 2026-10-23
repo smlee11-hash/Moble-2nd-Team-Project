@@ -1,4 +1,13 @@
 <div class="workspace-content alerts-layout" data-workspace="alerts">
+  <section class="panel alert-simulation-tools" aria-label="알림 시험 모드">
+    <div class="alert-source-row"><strong id="alert-source-label">실제 API 알림 조회</strong><button type="button" class="button button-white" id="alert-simulation-start">가상 데이터로 시험</button></div>
+    <div id="alert-simulation-controls" hidden>
+      <div class="scope-notice preview-notice" role="note"><strong>임시 가상 데이터 · 실제 측정값 아님</strong><p>이 브라우저 메모리에서만 검사 예시를 만들고 알림을 시험합니다. 실제 검사 이력·통계·MySQL·API·MFC에 저장하거나 전송하지 않습니다. 새로 접속하면 실제 조회로 돌아갑니다.</p></div>
+      <div class="alert-simulation-actions"><label for="alert-simulation-scenario">시험 상황</label><select id="alert-simulation-scenario"><option value="inspection">점검 요청 · 기준 초과</option><option value="warning">주의 · 경계 기준</option><option value="normal">정상 · 알림 없음</option><option value="collecting">표본 부족 · 20개씩</option><option value="expired">최근 60분 기록 없음</option></select><button type="button" class="button button-dark" id="alert-simulation-generate">가상 데이터 생성</button><button type="button" class="button button-white" id="alert-simulation-clear">가상 데이터 삭제·실제 조회</button></div>
+      <p class="api-hint" id="alert-simulation-description" role="status"></p>
+      <div class="table-scroll"><table class="inspection-table simulation-summary"><caption>가상 검사 평가 결과 · 최근 60분 / 최소 100개 / 주의 3% / 점검 5% · 실제 정책 변경 없음</caption><thead><tr><th>검사 유형</th><th>유효 검사</th><th>불량</th><th>불량률</th><th>시험 결과</th></tr></thead><tbody id="alert-simulation-summary"></tbody></table></div>
+    </div>
+  </section>
   <form class="panel filter-bar api-search" id="quality-alert-form">
     <div class="filter-field"><label for="quality-alert-status">처리 상태</label><select id="quality-alert-status"><option value="active">활성 · 미확인/확인</option><option value="all">전체 상태</option><option value="OPEN">미확인</option><option value="ACKNOWLEDGED">확인</option><option value="RESOLVED">해제</option></select></div>
     <div class="filter-field"><label for="quality-alert-limit">표시 건수</label><input id="quality-alert-limit" type="number" min="1" max="100" step="1" value="5" required></div><button class="button button-dark" type="submit">조회</button>
@@ -13,7 +22,7 @@
   <section class="panel workspace-section alert-detail-panel"><div class="panel-heading"><div><h2>선택한 알림</h2></div></div>
     <p class="scope-notice quality-message" id="quality-alert-selection">조회 후 상세 보기를 선택하세요.</p><dl class="workspace-facts" id="quality-alert-facts" hidden></dl><button class="text-button alert-evidence" type="button" data-open-dialog="alert-evidence-dialog" disabled>발생 근거·시각 상세 ↗</button>
   </section>
-  <p class="panel-note alert-note">확인·조치·해제는 MFC에서 처리합니다. 웹은 조회 전용입니다.</p>
+  <p class="panel-note alert-note" id="alert-action-note">확인·조치·해제는 MFC에서 처리합니다. 웹은 조회 전용입니다.</p>
 </div>
 
 <dialog class="detail-dialog" id="alert-evidence-dialog" aria-labelledby="alert-evidence-title"><div class="dialog-heading"><h2 id="alert-evidence-title">알림 발생 근거·시각</h2><button class="button button-white" type="button" data-close-dialog>닫기</button></div><dl class="workspace-facts" id="quality-alert-extra"></dl></dialog>

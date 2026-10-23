@@ -11,8 +11,9 @@
   <script src="{{ url_for('static', filename='inspection_images.js') }}" defer></script>
   {% if page in ('operations','analytics') %}<script src="{{ url_for('static', filename='quality_chart.js') }}" defer></script>{% endif %}
   {% if page == 'analytics' and not preview %}<script src="{{ url_for('static', filename='period_statistics.js') }}" defer></script>{% endif %}
+  {% if page == 'alerts' %}<script src="{{ url_for('static', filename='alert_simulation.js') }}" defer></script>{% endif %}
   <script src="{{ url_for('static', filename='api_dashboard.js') }}" defer></script>
-  {% if history and not preview %}<script src="{{ url_for('static', filename='live_history.js') }}" defer></script>{% endif %}
+  {% if history and not preview %}<script src="{{ url_for('static', filename='period_csv.js') }}" defer></script><script src="{{ url_for('static', filename='live_history.js') }}" defer></script>{% endif %}
 </head>
 <body data-page="{{ page }}" data-records="{{ 'false' if pending or history else 'true' }}" data-mode="{{ 'preview' if preview else 'live' }}" data-history="{{ 'true' if history else 'false' }}" data-detail-id="{{ detail_id if detail_id is not none else '' }}">
 <a class="skip-link" href="#main">본문으로 이동</a>
@@ -39,7 +40,7 @@
 <div class="app-shell">
   <header class="topbar"><div class="breadcrumb"><button type="button" class="icon-button mobile-menu" id="menu-button" aria-label="메뉴 열기" aria-controls="sidebar" aria-expanded="false">{{ icon('menu') }}</button><span>검사 관리</span><b>/</b><strong>{{ title }}</strong></div><div class="topbar-right"><span class="simulation-tag">{{ '가상 데이터 · 화면 검토용' if preview else '조회 전용' }}</span><span class="topbar-date" id="today-label"></span></div></header>
   <main id="main">
-    <div class="page-heading"><h1>{{ title }}</h1><div class="heading-actions">{% if preview %}<a class="button button-white" href="/inspections">실제 조회 화면</a>{% elif preview_enabled %}<a class="button button-white" href="/preview/inspections">가상 화면 미리보기</a>{% endif %}{% if page == 'overview' and not preview %}<button type="button" class="button button-white" id="connection-open" aria-haspopup="dialog" aria-controls="connection-dialog">연결 진단</button>{% endif %}<button type="button" class="button button-white" id="refresh-button">{{ icon('refresh') }}새로고침</button></div></div>
+    <div class="page-heading"><h1>{{ title }}</h1><div class="heading-actions">{% if preview %}<a class="button button-white" href="/inspections">실제 조회 화면</a>{% elif preview_enabled %}<a class="button button-white" href="/preview/inspections">가상 화면 미리보기</a>{% endif %}{% if history and not preview %}<button type="button" class="button button-white" id="connection-open" aria-haspopup="dialog" aria-controls="connection-dialog">연결 진단</button>{% endif %}<button type="button" class="button button-white" id="refresh-button">{{ icon('refresh') }}새로고침</button></div></div>
     {% if preview %}
     <div class="scope-notice preview-notice" role="note"><strong>가상 데이터 · 화면 검토용</strong><p>아래 기록은 UI 확인을 위해 만든 예시입니다. 실제 검사·생산 실적이 아니며 MySQL 저장과 ASP.NET Core 호출을 하지 않습니다.</p></div>
     {% endif %}
@@ -68,8 +69,16 @@
     </div>
     {% endif %}
 
+    {% if not pending and not history %}
+    <dialog class="image-viewer-dialog" id="image-viewer-dialog" aria-labelledby="image-viewer-title" aria-describedby="image-viewer-caption">
+      <div class="dialog-heading"><h2 id="image-viewer-title">검사 사진 크게 보기</h2><button type="button" class="button button-white" data-close-dialog autofocus>닫기</button></div>
+      <p class="api-hint" id="image-viewer-caption"></p>
+      <img id="image-viewer-image" alt="">
+      <p class="api-hint image-viewer-hint">현재 회차에서 불러온 검사 사진입니다. 닫기 또는 Esc로 돌아갑니다.</p>
+    </dialog>
+    {% endif %}
     {% if detail_id is not none %}<dialog class="detail-dialog" id="record-info-dialog" aria-labelledby="record-info-title"><div class="dialog-heading"><h2 id="record-info-title">회차 정보</h2><button type="button" class="button button-white" data-close-dialog>닫기</button></div><dl class="record-facts" id="record-facts" aria-label="회차 기본 정보"></dl></dialog>{% endif %}
-    {% if page == 'overview' and not preview %}
+    {% if history and not preview %}
     <dialog class="connection-dialog" id="connection-dialog" aria-labelledby="connection-title"><div class="dialog-heading"><h2 id="connection-title">연결 진단</h2><button type="button" class="button button-white" id="connection-close">닫기</button></div>
       <p id="connection-summary" class="diagnostic-status" role="status">확인 전</p>
       <dl class="connection-rows"><div><dt>API 서버</dt><dd><strong id="connection-api">확인 전</strong><p id="connection-api-note"></p></dd></div><div><dt>DB 읽기 연결</dt><dd><strong id="connection-db">확인 전</strong><p id="connection-db-note"></p></dd></div></dl>

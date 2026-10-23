@@ -63,6 +63,9 @@ def test_one_get_same_snapshot_preserves_server_counts_rates_no_history_scan(cli
     assert data['types'][0]['rate'] == 0 and data['types'][1]['rate'] == 50
     assert data['types'][1]['valid'] == 2 and data['types'][1]['excluded'] == 2
     assert data['types'][2]['rate'] is None
+    assert data['daily'][0]['rates'][0] == {'type':'MCP_LABEL_MISSING','value':0,'valid':2,'defect':0}
+    assert data['daily'][0]['rates'][1] == {'type':'MCP_PIN_MISSING','value':50,'valid':2,'defect':1}
+    assert data['daily'][1]['rates'][0] == {'type':'CAM_LENS_MISSING','value':None,'valid':0,'defect':0}
     assert data['generatedAt'] == '2026-10-22T03:00:00+00:00'
     assert len(server.requests) == 1 and server.requests[0] == ('GET', '/api/v1/statistics/inspections?' + urlencode(q))
     assert response.headers['Cache-Control'] == 'no-store'
@@ -150,7 +153,7 @@ def test_non_json_response_and_write_rejected(client, server):
 def test_ui_keeps_statistics_on_analytics_and_removes_overview_summary(client, server):
     overview, analytics = client.get('/overview').text, client.get('/analytics').text
     assert 'data-period-statistics' not in overview and 'period_statistics.js' not in overview
-    assert 'id="record-title"' in overview and 'id="connection-open"' in overview
+    assert 'id="record-title"' in overview and 'id="connection-open"' not in overview
     assert analytics.index('data-stats-device="MCP3008"') < analytics.index('data-stats-device="CAMERA_MODULE"')
     assert analytics.index('data-period-statistics') < analytics.index('id="workspace-cameras"') < analytics.index('id="quality-summary"')
     assert 'data-stats-rate-chart' in analytics and 'data-stats-daily' in analytics

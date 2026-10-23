@@ -1,8 +1,10 @@
-#pragma once
+﻿#pragma once
 #include "resource.h"
 #include "Dialogs/HmiTheme.h"
 #include "Communication/CInspectionReader.h"
+#include "Communication/CCameraFrameInbox.h"
 #include "Dialogs/CCameraPreviewDlg.h"
+#include "Dialogs/CQualityAlertDlg.h"
 #include "Core/CInspectionWorker.h"
 #include <array>
 
@@ -11,11 +13,12 @@ class CManufacturingHMIDlg : public CDialogEx
 public:
     CManufacturingHMIDlg(CWnd* parent = nullptr, bool preview = false);
     enum { IDD = IDD_MANUFACTURINGHMI_DIALOG };
-    // Hand this shared inbox to the capture worker; workers never touch CWnd or data.
+    std::shared_ptr<CCameraFrameInbox> GetCameraFrameInbox() const { return m_liveFrames; }
+    // UI-thread adapter hooks; quality aggregates are independent of result polling.
+    void SetQualitySourceConnection(bool connected, std::uint64_t generation);
+    bool PublishQualitySummary(const QualitySummary& summary, CString& error);
     std::shared_ptr<CCameraFrameInbox> LiveFrameInbox() const { return m_liveFrames; }
-    // UI-thread setup only. The handler must own its captures, honour cancellation,
-    // and never touch CWnd, command sending, production counts or DB writes.
-    void SetInspectionHandler(CInspectionWorker::Handler handler, unsigned timeoutMs = 5000);
+    void SetInspectionHandler(CInspectionWorker::Handler handler, unsigned timeoutMs=5000);
 protected:
     BOOL OnInitDialog() override;
     void OnOK() override {}
@@ -29,12 +32,14 @@ protected:
     afx_msg void OnTimer(UINT_PTR);
     afx_msg void OnDestroy();
     afx_msg void OnNavigate(UINT);
+    afx_msg LRESULT OnOperatorAction(WPARAM,LPARAM);
     afx_msg void OnStart();
     afx_msg void OnStop();
-    afx_msg void OnWebHistory();
     afx_msg LRESULT OnDataChanged(WPARAM, LPARAM);
     afx_msg LRESULT OnApiReadRequested(WPARAM, LPARAM);
+    afx_msg LRESULT OnApiReadStopped(WPARAM, LPARAM);
     afx_msg LRESULT OnCameraPreviewRequested(WPARAM, LPARAM);
+    afx_msg LRESULT OnQualityDetailsRequested(WPARAM, LPARAM);
     DECLARE_MESSAGE_MAP()
 private:
     friend class CHmiUiSmokeApp;
@@ -45,13 +50,16 @@ private:
     std::unique_ptr<CInspectionReader> m_apiReader;
     std::unique_ptr<CInspectionWorker> m_inspectionWorker;
     CInspectionWorker::Handler m_inspectionHandler;
-    unsigned m_inspectionTimeoutMs = 5000;
+    unsigned m_inspectionTimeoutMs=5000;
+    void PumpInspection();
     std::shared_ptr<CCameraFrameInbox> m_liveFrames = std::make_shared<CCameraFrameInbox>();
     std::unique_ptr<CCameraPreviewDlg> m_cameraPreview;
-    // The operator interface owns the monitoring and configuration pages.
-    std::array<std::unique_ptr<CHmiPage>, 2> m_pages;
-    std::array<CHmiButton, 2> m_navigation;
-    CHmiButton m_start, m_stop, m_webHistory;
+    std::unique_ptr<CQualityAlertDlg> m_qualityDialog;
+    // Alarm/Job/Recipe classes and resources remain in the project.
+    // The normal operator interface creates only these two pages.
+    std::array<std::unique_ptr<CHmiPage>, 3> m_pages;
+    std::array<CHmiButton, 3> m_navigation;
+    CHmiButton m_start, m_stop;
     CStatic m_mark, m_title, m_subtitle, m_jobLabel, m_jobValue;
     CStatic m_recipeLabel, m_recipeValue, m_demo, m_pageTitle, m_pageDescription;
     CStatic m_sideState, m_sideNotice, m_footer, m_clock, m_clockLabel;
@@ -65,5 +73,5 @@ private:
     void SwitchPage(int);
     void DrawCanvas(CDC&);
     void DrainApiEvents();
-    void PumpInspection();
+    void PumpQualityNotifications();
 };

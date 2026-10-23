@@ -57,6 +57,13 @@ static std::string Status(const char* state,unsigned passage,unsigned request) {
 static void Apply(CDataManager& data,const std::string& line,ULONGLONG tick=100) {
     data.ApplyMegaMessage(ParseMegaBenchLine(line),data.machine.serialGeneration,tick);
 }
+// Existing inspection fixtures now explicitly include the external SESSION
+// write/echo/STATUS precondition. Full transport negotiation is tested separately.
+static void BindFixtureSession(CDataManager& data,const std::string& session,ULONGLONG tick=100) {
+    data.ExpectMegaSession(CString(CStringA(session.c_str())));data.machine.sessionWritten=true;
+    Apply(data,"SESSION="+session+": use a fresh non-reused session name after reset; same-session counters retained",tick);
+    Apply(data,"STATUS STATE=IDLE MODE=BENCH SESSION="+session+" PASSAGE=0 REQUEST=0",tick);
+}
 static void ProtocolTests() {
     Check(ParseMegaBenchLine(ready).valid,"boot status");
     Check(ParseMegaBenchLine("STATE=IDLE SESSION= PASSAGE=0 MOTOR_PWM=0").valid,"empty boot session");
@@ -85,6 +92,7 @@ static void ProtocolTests() {
 static void RequestTests() {
     CDataManager d;d.SetSerialLink(true,7);
     Check(d.machine.connected&&!d.machine.fresh,"open is not fresh");
+    BindFixtureSession(d,"UNIT");
     Apply(d,Status("WAIT_TOP_RESULT",1,1));
     Apply(d,"INSPECT SESSION=UNIT PASSAGE=1 REQUEST=1 VIEW=TOP PRODUCT=UNKNOWN");
     Check(d.machine.requestContext.valid && d.machine.requestContext.connection==7,"context accepted");
@@ -219,6 +227,7 @@ static void WholeConnectionTests() {
     CSerialManager serial(std::move(channel));CDataManager data;CCommandManager commands(data);
     Check(serial.Connect(L"MEMORY",115200),"full chain mock connect");
     const auto generation=serial.Generation();data.SetSerialLink(true,generation);
+    BindFixtureSession(data,"UNIT",GetTickCount64());
     commands.SetSerialSender([&](const CString& line){return serial.SendLine(line);});
     auto pump=[&] {
         for(const auto& event:serial.DrainEvents()) {

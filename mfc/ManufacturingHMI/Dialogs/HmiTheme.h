@@ -32,7 +32,11 @@ public:
     bool selected = false;
     bool navigation = false;
     bool outlined = false;
+    void SetNotificationCount(unsigned count);
+    unsigned NotificationCount() const { return m_notificationCount; }
     void DrawItem(LPDRAWITEMSTRUCT item) override;
+private:
+    unsigned m_notificationCount = 0;
 };
 
 // Display-only consumer of the capture module's immutable encoded frames.

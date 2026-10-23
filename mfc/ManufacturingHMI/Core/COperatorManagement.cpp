@@ -13,7 +13,7 @@ namespace
     }
     bool SupportedProduct(const CString& value)
     {
-        return value == L"MCP3008" || value == L"CAMERA_MODULE";
+        return value == L"MCP3008" || value == L"CAMERA_MODULE" || value == L"MIXED";
     }
     bool ValidText(const CString& value, int maxLength, bool required = true)
     {
@@ -46,7 +46,7 @@ bool COperatorManagement::SaveDraft(const OperatorJobDraft& input, bool locked, 
     draft.recipeId.Trim(); draft.recipeVersion.Trim();
     if (!ValidText(draft.jobId, 80) || !SupportedProduct(draft.productType))
     {
-        reason = L"작업 ID는 1~80자, 제품 종류는 MCP3008 또는 카메라 모듈이어야 합니다.";
+        reason = L"작업 이름은 1~80자, 작업 범위는 혼합 자동 인식/MCP3008/카메라 모듈이어야 합니다.";
         return false;
     }
     if (draft.recipeId.IsEmpty() != draft.recipeVersion.IsEmpty())

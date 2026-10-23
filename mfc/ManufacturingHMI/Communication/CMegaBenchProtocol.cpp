@@ -16,6 +16,11 @@ bool MegaMessage::UInt(const char* key, std::uint32_t& value) const {
     }
     value = n; return true;
 }
+bool ValidMegaSession(const std::string& s) {
+    if(s.empty()||s.size()>16||s=="BENCH_LOCAL")return false;
+    for(char c:s)if(!((c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-'))return false;
+    return true;
+}
 MegaMessage ParseMegaBenchLine(const std::string& line) {
     MegaMessage m; m.raw = line;
     if (line.size() > 2048) { m.valid=false; m.error="overlong line"; return m; }
@@ -38,6 +43,9 @@ MegaMessage ParseMegaBenchLine(const std::string& line) {
     else if (line.rfind("ERROR ",0)==0 || line.rfind("REJECT ",0)==0) m.kind=MegaMessageKind::Error;
     else if (line.rfind("MAIN_PWM=",0)==0) m.kind=MegaMessageKind::Output;
     else if (!m.fields.empty()) m.kind=MegaMessageKind::Other;
+    // Firmware SESSION echo has a colon; STATUS/INSPECT values do not.
+    if(line.rfind("SESSION=",0)==0 && !m.Get("SESSION").empty() && m.Get("SESSION").back()==':')
+        m.fields["SESSION"].pop_back();
     std::uint32_t n=0;
     auto require=[&](bool ok) { if (!ok) { m.valid=false; m.error="missing/invalid required fields"; } };
     if (m.kind==MegaMessageKind::Status || m.kind==MegaMessageKind::State) {

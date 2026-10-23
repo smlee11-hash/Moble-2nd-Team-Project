@@ -22,6 +22,9 @@ protected:
     void OnOK() override {} // Enter must not imply applying a recipe.
     void OnCancel() override;
     afx_msg void OnSave();
+    afx_msg void OnServerStart();
+    afx_msg void OnServerFinish();
+    afx_msg void OnServerRefresh();
     afx_msg void OnProductChanged();
     afx_msg void OnProductAccepted();
     afx_msg void OnProductCancelled();
@@ -36,7 +39,7 @@ protected:
 private:
     CDataManager& m_data;
     CWnd* m_owner = nullptr;
-    int m_selectedProduct = 0, m_selectedRecipe = -1;
+    int m_selectedProduct = 2, m_selectedRecipe = -1;
     CString m_feedback;
     CString m_selectedRecipeId, m_selectedRecipeVersion;
     std::uint64_t m_catalogRevision = 0;

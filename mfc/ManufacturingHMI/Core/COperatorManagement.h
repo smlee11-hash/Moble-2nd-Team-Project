@@ -8,6 +8,8 @@
 struct OperatorRecipe
 {
     CString id, version, productType, label;
+    CString modelVersion, criteriaVersion; // Explicit local catalog; not server recipe fields.
+    CString cameraRecipeToken, mcpRecipeToken; // MIXED work scope, not a YOLO product.
 };
 
 struct OperatorJobDraft

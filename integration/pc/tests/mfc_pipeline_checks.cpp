@@ -3,6 +3,8 @@
 #undef wmain
 #include "Core/CVisionIntegration.h"
 #include "Communication/CInspectionReader.h"
+#include "Communication/CWorkOrderClient.h"
+#include "../../../tests/integration/work_fixture.h"
 #include <filesystem>
 #include <fstream>
 
@@ -38,21 +40,33 @@ static void PipelineChecks(const std::filesystem::path& root,const std::wstring&
     CDataManager data;auto ptr=std::make_unique<MemoryChannel>();auto* memory=ptr.get();
     CSerialManager serial(std::move(ptr));Check(serial.Connect(L"MEMORY",115200),"pipeline memory connect");
     data.SetSerialLink(true,serial.Generation());
+    BindFixtureSession(data,"PC_FIXTURE",GetTickCount64());
     Apply(data,"STATUS STATE=WAIT_TOP_RESULT MODE=BENCH SESSION=PC_FIXTURE PASSAGE=1 REQUEST=1",GetTickCount64());
     Apply(data,"INSPECT SESSION=PC_FIXTURE PASSAGE=1 REQUEST=1 VIEW=TOP PRODUCT=UNKNOWN",GetTickCount64());
     CVisionIntegration pipeline(data,serial);
-    Wait([&]{pipeline.Pump();return memory->Last()=="TOP_RESULT PC_FIXTURE 1 1 MCP3008 PASS\n";},"MFC -> actual TOP -> typed result");
+    CWorkOrderClient workClient;
+    if(api.empty())BindMockWork(data,root);
+    else {
+        const auto base=api.substr(0,api.find(L"/api/v1/"));
+        CApiClient client;client.SetBaseUrl(base.c_str());const auto current=client.Get(L"/api/v1/work-orders/current");
+        ServerWorkOrder actual;CString error;Check(current.success&&ParseWorkOrderJson(current.body,false,actual,error),"Actual server work-order query");
+        const auto workGeneration=workClient.Connect(base.c_str());data.ConnectWorkOrders(base.c_str(),workGeneration);WorkOrderEvent event;event.generation=data.work.generation;event.sequence=1;event.success=event.found=true;event.work=actual;
+        data.ApplyWorkOrderEvent(event,GetTickCount64());Check(data.WorkBlockedReason().IsEmpty(),"Actual work/recipe binding");
+    }
+    const auto pump=[&]{if(api.empty())data.work.receivedTick=GetTickCount64();else{WorkOrderEvent e;while(workClient.TryPop(e))data.ApplyWorkOrderEvent(e,GetTickCount64());}pipeline.Pump();};
+    Wait([&]{pump();return memory->Last()=="TOP_RESULT PC_FIXTURE 1 1 MCP3008 PASS\n";},"MFC -> actual TOP -> typed result");
     Check(data.liveVision&&data.liveVision->dataSource==L"LOCAL_INSPECTION","local result not separated from DB query");
     Check(data.liveVision->cameras[1].status==L"PENDING"&&data.liveVision->finalJudgment.IsEmpty()&&data.liveVision->executionStatus==L"PENDING","MFC TOP incorrectly completed MCP");
     Check(data.liveVision->cameras[0].imageBytes&&!data.liveVision->cameras[0].imageBytes->empty(),"MFC immutable TOP PNG missing");
     Check(!data.apiInspection,"local vision overwrote API snapshot");
     Apply(data,"STATUS STATE=WAIT_SIDE_RESULT MODE=BENCH SESSION=PC_FIXTURE PASSAGE=1 REQUEST=2",GetTickCount64());
     Apply(data,"INSPECT SESSION=PC_FIXTURE PASSAGE=1 REQUEST=2 VIEW=SIDE_LEFT_RIGHT PRODUCT=MCP3008",GetTickCount64());
-    Wait([&]{pipeline.Pump();return memory->Last()=="SIDE_RESULT PC_FIXTURE 1 2 HOLD HOLD\n";},"MFC -> original SIDE -> typed result");
+    try {Wait([&]{pump();return memory->Last()=="SIDE_RESULT PC_FIXTURE 1 2 HOLD HOLD\n";},"MFC -> original SIDE -> typed result");}
+    catch(...){for(const auto& line:data.events){CW2A utf8(line,CP_UTF8);std::cerr<<static_cast<const char*>(utf8)<<"\n";}throw;}
     Check(data.liveVision->cameras[1].imageBytes&&data.liveVision->cameras[2].imageBytes,"MFC SIDE PNG missing");
     Check(data.liveVision->finalJudgment==L"HOLD","uncertain SIDE evidence not shown as HOLD");
     if(!api.empty()){
-        Wait([&]{pipeline.Pump();return data.liveStorageText.Find(L"DB 저장 응답")>=0;},"MFC background original API storage");
+        Wait([&]{pump();return data.liveStorageText.Find(L"DB 저장 응답")>=0;},"MFC background original API storage");
         const auto offset=data.liveStorageText.Find(L"회차 ");
         Check(offset>=0,"MFC storage receipt missing DB passage id");
         std::ofstream receipt(root/"build/pc-fixtures/mfc-receipt.txt");
@@ -60,13 +74,31 @@ static void PipelineChecks(const std::filesystem::path& root,const std::wstring&
         const CString passage=data.liveStorageText.Mid(offset+3);
         CInspectionReader reader;
         const auto base=api.substr(0,api.find(L"/api/v1/"));
-        reader.Start(base.c_str()); // Preview test only: latest-only API in MFC 417589f.
+        reader.Start(base.c_str()); // Preserve the existing latest-result UI contract.
         std::shared_ptr<const ApiInspectionSnapshot> loaded;
         Wait([&]{ApiReadEvent event;while(reader.TryPop(event))if(event.kind==ApiReadEvent::Kind::Images&&event.success)loaded=event.inspection;
             return loaded!=nullptr;},"Existing MFC HTTP reader -> stored result and image");
         Check(loaded->dataSource==L"DATABASE"&&loaded->componentType==L"MCP3008","MFC stored query mismatch");
         Check(loaded->passageId&&*loaded->passageId==_wtoi64(passage),"Latest result no longer matches isolated stored passage");
         Check(loaded->cameras[0].imageBytes&&loaded->cameras[1].imageBytes&&loaded->cameras[2].imageBytes,"MFC actual HTTP PNG retrieval failed");
+        reader.Stop();
+        loaded.reset();
+        reader.Start(base.c_str(),_wtoi64(passage));
+        Wait([&]{ApiReadEvent event;while(reader.TryPop(event))if(event.kind==ApiReadEvent::Kind::Images&&event.success)loaded=event.inspection;
+            return loaded!=nullptr;},"MFC explicit stored passage and images");
+        Check(loaded->passageId&&*loaded->passageId==_wtoi64(passage),"Explicit stored passage mismatch");
+        Check(loaded->cameras[0].imageBytes&&loaded->cameras[1].imageBytes&&loaded->cameras[2].imageBytes,"Explicit stored passage PNG retrieval failed");
+        reader.Stop();
+        // An earlier stored camera passage must remain readable after the MCP became latest.
+        std::ifstream nativeReceipts(root/"build/pc-fixtures/receipts.txt");
+        std::string earlierProduct,earlierInspection;long long earlierPassage=0;
+        nativeReceipts>>earlierProduct>>earlierPassage>>earlierInspection;
+        Check(earlierPassage>0&&earlierPassage!=_wtoi64(passage),"Earlier stored fixture passage missing");
+        loaded.reset();reader.Start(base.c_str(),earlierPassage);
+        Wait([&]{ApiReadEvent event;while(reader.TryPop(event))if(event.kind==ApiReadEvent::Kind::Images&&event.success)loaded=event.inspection;
+            return loaded!=nullptr;},"MFC explicit non-latest passage");
+        Check(loaded->passageId&&*loaded->passageId==earlierPassage,"Explicit query silently returned latest passage");
+        Check(loaded->cameras[0].imageBytes&&!loaded->cameras[0].imageBytes->empty(),"Earlier passage TOP PNG missing");
         reader.Stop();
     }
     const auto before=memory->Writes();for(int i=0;i<15;++i)pipeline.Pump();

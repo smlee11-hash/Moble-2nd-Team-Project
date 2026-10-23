@@ -201,6 +201,7 @@
     <ClInclude Include="Models\CurrentInspection.h" />
     <ClInclude Include="Core\CInspectionWorker.h" />
     <ClInclude Include="Core\COperatorManagement.h" />
+    <ClInclude Include="Core\CStartupConfiguration.h" />
     <ClInclude Include="Dialogs\CManualDlg.h" />
     <ClInclude Include="Dialogs\CMonitoringDlg.h" />
     <ClInclude Include="framework.h" />
@@ -217,6 +218,7 @@
     <ClInclude Include="Communication\CInspectionReader.h" />
     <ClInclude Include="Models\JobRecipe.h" />
     <ClInclude Include="Models\MachineStatus.h" />
+    <ClInclude Include="Models\ManualControlProtocol.h" />
     <ClInclude Include="Models\QualityAlert.h" />
     <ClInclude Include="Core\CCommandManager.h" />
     <ClInclude Include="Core\CDataManager.h" />
@@ -246,6 +248,7 @@
     <ClCompile Include="Core\CCommandManager.cpp" />
     <ClCompile Include="Core\CDataManager.cpp" />
     <ClCompile Include="Communication\CApiClient.cpp" />
+    <ClCompile Include="Communication\CWorkOrderClient.cpp" />
     <ClCompile Include="Communication\CInspectionParser.cpp" />
     <ClCompile Include="Communication\CInspectionReader.cpp" />
     <ClCompile Include="Communication\CSerialManager.cpp" />
@@ -266,6 +269,22 @@
     <ClInclude Include="Core\CVisionIntegration.h" />
   </ItemGroup>
   <Import Project="..\..\integration\pc\MfcIntegration.props" Condition="'$(EnablePcIntegration)'=='true' And '$(Platform)'=='x64'" />
+  <ItemGroup><ClCompile Include="Core\CQualityMonitor.cpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="Core\CQualityMonitor.h" /></ItemGroup>
+  <ItemGroup><ClCompile Include="Dialogs\COperatorWidgets.cpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="Dialogs\COperatorWidgets.h" /></ItemGroup>
+  <ItemGroup><ClCompile Include="Dialogs\CQualityAlertDlg.cpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="Dialogs\CQualityAlertDlg.h" /></ItemGroup>
+  <ItemGroup><ClCompile Include="EnvironmentMonitoring\CEnvironmentData.cpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="EnvironmentMonitoring\CEnvironmentData.h" /></ItemGroup>
+  <ItemGroup><ClCompile Include="EnvironmentMonitoring\CEnvironmentDlg.cpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="EnvironmentMonitoring\CEnvironmentDlg.h" /></ItemGroup>
+  <ItemGroup><ClCompile Include="EnvironmentMonitoring\CEnvironmentGraph.cpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="EnvironmentMonitoring\CEnvironmentGraph.h" /></ItemGroup>
+  <ItemGroup><ClInclude Include="Models\QualityStatus.h" /></ItemGroup>
+  <ItemGroup><ClCompile Include="Core\COperatorSequence.cpp" /></ItemGroup>
+  <ItemGroup><ClCompile Include="Dialogs\CAdvancedMcuDlg.cpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="Dialogs\CAdvancedMcuDlg.h" /></ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

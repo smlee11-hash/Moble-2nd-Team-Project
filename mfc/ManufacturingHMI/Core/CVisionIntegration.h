@@ -12,6 +12,9 @@ public:
     ~CVisionIntegration();
     void Pump();
     void Cancel();
+    // UI-thread handoff shared with device-free checks. It changes camera
+    // evidence only; it cannot start an inspection or send an equipment command.
+    static void PublishCameraFrames(CDataManager&,const std::vector<integration::CameraPreview>&);
 private:
     CDataManager& m_data;
     CSerialManager& m_serial;
@@ -24,9 +27,17 @@ private:
     std::filesystem::path m_outbox;
     std::future<integration::UploadReceipt> m_upload;
     std::string m_uploadInspectionId;
-    std::deque<std::shared_ptr<const integration::Upload>> m_uploadQueue;
+    struct UploadTask {std::shared_ptr<const integration::Upload> upload;std::wstring url;std::uint64_t revision=0;};
+    std::deque<UploadTask> m_uploadQueue;
+    std::shared_ptr<const integration::Upload> m_activeUpload;
+    InspectionWorkBinding m_cycleWork;
+    std::vector<integration::ProductRecipe> m_cycleRecipes;
+    CString m_appliedRecipe;
+    MegaRequestContext m_cycleContext;
+    integration::Request BoundRequest(const MegaRequestContext&) const;
     MegaRequestContext m_activeContext;
     ULONGLONG m_deadlineTick=0;
+    void PumpUploads();
     void Pending(const MegaRequestContext&);
     void SetCurrent(const MegaRequestContext&,std::shared_ptr<const ApiInspectionSnapshot>,const CString&,const CString&);
     void Publish(const integration::Reply&);

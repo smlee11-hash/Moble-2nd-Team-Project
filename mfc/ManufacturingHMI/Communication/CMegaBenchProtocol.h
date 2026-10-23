@@ -19,3 +19,4 @@ struct MegaMessage {
 };
 // Existing firmware ASCII text, not JSON or a newly imposed MCU wire contract.
 MegaMessage ParseMegaBenchLine(const std::string&);
+bool ValidMegaSession(const std::string&);

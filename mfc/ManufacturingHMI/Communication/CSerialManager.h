@@ -49,10 +49,11 @@ public:
     bool Connect(const CString&,unsigned);
     void Disconnect();
     bool IsConnected() const;
-    // Stage-1 whitelist: STATUS, HELP, STOP/!. No movement/results injection.
+    // v0.3 preparation/recovery plus bounded typed v0.4 manual commands; no arbitrary config.
     bool SendLine(const CString&);
     bool SendPriorityStop();
-    // Typed stage results only; general SendLine still rejects motion/results.
+    bool AcknowledgeRecovered(std::uint64_t generation);
+    // Typed inspection results remain separate from preparation/control commands.
     void ArmInspection(const MegaRequestContext&);
     bool SendInspectionResult(const MegaRequestContext&,const std::string&);
     std::vector<SerialEvent> DrainEvents();
@@ -73,6 +74,9 @@ private:
     std::atomic<size_t> m_framingErrors{0};
     bool m_stopQueued=false;
     bool m_resultStopLatched=false;
+    bool m_clearWritten=false,m_clearEcho=false,m_clearRecoveryReady=false;
+    std::string m_sessionCandidate;
+    bool m_sessionWritten=false,m_sessionEcho=false,m_sessionConfirmed=false;
     MegaRequestContext m_resultContext;
     std::string m_resultLine;
     CString m_lastError;

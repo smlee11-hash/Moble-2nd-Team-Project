@@ -36,6 +36,27 @@ struct MachineStatus
     CString lastReceived;
     CString faultMessage;
     int faultCode = 0;
+    // FINAL-02: reported command preparation, never a second product FSM.
+    CString requestedSession;
+    bool sessionWritten=false, sessionEcho=false, externalSessionConfirmed=false;
+    ULONGLONG lastPongTick=0, preparationTick=0, statusBeginTick=0, auxTick=0;
+    unsigned preparationParts=0;
+    bool preparationComplete=false;
+    bool homeReady[2]={false,false}, axisMoving[2]={false,false};
+    int homeAngle[2]={-1,-1};
+    bool timingReady[3]={false,false,false};
+    bool topClear=false, sideClear=false;
+    bool mainPwmKnown=false, auxKnown=false, auxReady=false, auxStopLatch=false;
+    unsigned mainPwm=0, auxPhase=0;
+    int auxPwm=0, auxPending=0;
+    CString linkPhase;
+    bool operatorEmptyConfirmed=false, resumeConfirmed=false, clearEcho=false;
+    // Optional v0.4 manual extension. Never inferred from old v0.3 reports.
+    bool manualProtocol=false, manualActive=false;
+    ULONGLONG manualTick=0;
+    std::uint32_t manualToken=0;
+    CString manualSession, manualKind, manualResult;
+    int manualTarget[3]={-1,-1,-1};
 };
 
 struct CommandResult

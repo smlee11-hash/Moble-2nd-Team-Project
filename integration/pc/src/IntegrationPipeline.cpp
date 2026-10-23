@@ -14,10 +14,19 @@
 #include <mutex>
 #include <stdexcept>
 #include <thread>
+#include <array>
+#include <optional>
+#include <chrono>
 
 namespace integration {
+ModelIdentity model_identity(const std::filesystem::path& path){
+    cv::FileStorage file(path.string(),cv::FileStorage::READ);ModelIdentity value;
+    file["model_version"]>>value.model;file["criteria_version"]>>value.criteria;
+    if(value.model.empty()||value.criteria.empty())throw std::runtime_error("Model/criteria identity missing");return value;
+}
 bool Request::operator==(const Request& x) const {
-    return connection==x.connection && session==x.session && passage==x.passage && request==x.request && view==x.view;
+    return connection==x.connection && session==x.session && passage==x.passage && request==x.request && view==x.view &&
+        work_order_id==x.work_order_id&&work_revision==x.work_revision&&recipe_token==x.recipe_token&&work_product==x.work_product&&model_version==x.model_version&&criteria_version==x.criteria_version&&product_recipes==x.product_recipes;
 }
 static bool valid(const Request& r) {
     return r.connection && r.passage && r.request && !r.session.empty() && r.session.size()<=31 &&
@@ -25,8 +34,11 @@ static bool valid(const Request& r) {
         (r.view=="TOP" || r.view=="SIDE_LEFT_RIGHT");
 }
 bool RequestGate::begin(const Request& r,std::uint64_t now,std::uint64_t timeout) {
+    const bool repeated=std::any_of(seen_.begin(),seen_.end(),[&](const Request& old){
+        return old.connection==r.connection&&old.session==r.session&&old.passage==r.passage&&old.request==r.request&&old.view==r.view;
+    });
     if(!valid(r)||pending_||!timeout||timeout>120000||seen_.size()>=100000||
-        std::find(seen_.begin(),seen_.end(),r)!=seen_.end())return false;
+        repeated)return false;
     current_=r;seen_.push_back(r);deadline_=now+timeout;pending_=true;return true;
 }
 bool RequestGate::accept(const Request& r,std::uint64_t now) {
@@ -44,6 +56,9 @@ struct Engine::Impl {
     std::unique_ptr<CameraFrames> cameras;
     CycleResult cycle;
     Request top_context;
+    std::string applied_recipe;
+    std::array<std::uint64_t,3> preview_sequence{};
+    std::array<std::string,3> preview_error{};
     explicit Impl(Options o):options(std::move(o)),yolo(options.model_config) {
         if(options.live_cameras){
             if(!options.camera_mapping_confirmed || options.top_device<0 || options.left_device<0 || options.right_device<0)
@@ -78,7 +93,30 @@ struct Engine::Impl {
 };
 Engine::Engine(Options options):impl_(std::make_unique<Impl>(std::move(options))){}
 Engine::~Engine()=default;
-void Engine::reset(){impl_->cycle={};impl_->top_context={};}
+void Engine::reset(){impl_->cycle={};impl_->top_context={};impl_->applied_recipe.clear();}
+std::vector<CameraPreview> Engine::preview() {
+    auto& state=*impl_;std::vector<CameraPreview> frames;
+    if(!state.cameras)return frames; // File fixtures never become live evidence.
+    for(int role=0;role<3;++role) {
+        CameraPreview frame;frame.role=role;
+        try {
+            auto sample=state.cameras->latest(role); // No extra VideoCapture/fresh wait.
+            if(!sample.error.empty())throw std::runtime_error(sample.error);
+            if(sample.image.empty())throw std::runtime_error("Waiting for first camera frame");
+            if(sample.sequence<=state.preview_sequence[role])continue;
+            if(!cv::imencode(".jpg",sample.image,frame.image,{cv::IMWRITE_JPEG_QUALITY,80}))
+                throw std::runtime_error("Preview encoding failed");
+            frame.sequence=sample.sequence;frame.received_tick_ms=sample.received_tick_ms;frame.connected=true;
+            state.preview_sequence[role]=sample.sequence;state.preview_error[role].clear();
+        }catch(const std::exception& e){
+            frame.error=e.what();
+            if(state.preview_error[role]==frame.error)continue;
+            state.preview_error[role]=frame.error;
+        }
+        frames.push_back(std::move(frame));
+    }
+    return frames;
+}
 Reply Engine::inspect(const Request& r) {
     Reply out;out.context=r;
     if(!valid(r)){out.error="Invalid MCU inspection context";return out;}
@@ -87,15 +125,37 @@ Reply Engine::inspect(const Request& r) {
         auto& state=*impl_;
         if(r.view=="TOP") {
             reset();state.top_context=r;
-            state.cycle.inspection_id=new_uuid();state.cycle.work_order_id=state.options.work_order_id;
+            state.cycle.inspection_id=new_uuid();state.cycle.work_order_id=0;
+            out.inspection_id=state.cycle.inspection_id;
             state.cycle.station_id="mfc-mega";state.cycle.event_id=r.session+"_"+std::to_string(r.passage);
             state.cycle.started_at=inspection_time_iso();
             TopCapture capture;capture.inspection_id=state.cycle.inspection_id;
             capture.image=state.frame(0);capture.captured_at=inspection_time_iso();
+            png(capture.image,out.top_png); // Preserve capture even if inference fails.
             // Reuse memory-frame YOLO directly; do not call the standalone
             // runner's STOP/event/DONE protocol or its immediate SIDE sequence.
             state.cycle.top=state.yolo.inspect(capture);
             const auto& t=*state.cycle.top;
+            const auto recognized=t.product_type==TopProductType::MCP3008?std::string("MCP3008"):t.product_type==TopProductType::CameraModule?std::string("CAMERA_MODULE"):std::string("UNKNOWN");
+            out.product=recognized;
+            if((!r.model_version.empty()&&r.model_version!=t.model_version)||(!r.criteria_version.empty()&&r.criteria_version!=t.criteria_version))
+                throw std::runtime_error("Applied local recipe/model/criteria mismatch");
+            if(recognized!="UNKNOWN"&&!r.product_recipes.empty()) {
+                const ProductRecipe* selected=nullptr;
+                for(const auto& recipe:r.product_recipes)if(recipe.product==recognized){
+                    if(selected)throw std::runtime_error("Ambiguous product inspection recipe");selected=&recipe;
+                }
+                if(!selected||selected->token.empty()||selected->model!=t.model_version||selected->criteria!=t.criteria_version)
+                    throw std::runtime_error("Recognized product inspection recipe missing or version mismatch");
+                state.applied_recipe=selected->token;
+            }
+            // A single-product work is a storage scope, never an inference veto.
+            // MFC always provides the explicit scope; legacy standalone fixtures
+            // without one retain their original work-id contract.
+            const bool eligible=recognized!="UNKNOWN"&&(r.work_product.empty()||r.work_product==recognized||
+                (r.work_product=="MIXED"&&!r.product_recipes.empty()&&!state.applied_recipe.empty()));
+            if(eligible)state.cycle.work_order_id=r.work_order_id>0?r.work_order_id:state.options.work_order_id;
+            else out.storage_note="STORAGE_BLOCKED: unverified work/product association; original result retained";
             if(t.execution_status!=TopExecutionStatus::Completed||!t.judgment)
                 throw std::runtime_error(t.reason.empty()?"TOP inference failed":t.reason);
             out.top=judgment(*t.judgment);
@@ -105,6 +165,8 @@ Reply Engine::inspect(const Request& r) {
         } else {
             const auto& c=state.top_context;
             if(c.connection!=r.connection||c.session!=r.session||c.passage!=r.passage||r.request<=c.request||
+                c.work_order_id!=r.work_order_id||c.work_revision!=r.work_revision||c.recipe_token!=r.recipe_token||c.work_product!=r.work_product||c.product_recipes!=r.product_recipes||
+                c.model_version!=r.model_version||c.criteria_version!=r.criteria_version||
                 !state.cycle.top||state.cycle.top->product_type!=TopProductType::MCP3008||!state.cycle.sides.empty())
                 throw std::runtime_error("SIDE request has no matching MCP TOP context");
             state.cycle.sides.push_back(state.side(LEFT_CAMERA_ROLE));
@@ -114,6 +176,7 @@ Reply Engine::inspect(const Request& r) {
             out.command="SIDE_RESULT "+prefix+" "+out.left+" "+out.right;
         }
         out.inspection_id=state.cycle.inspection_id;
+        out.applied_recipe_token=state.applied_recipe;
         png(state.cycle.top->annotated_image,out.top_png);
         if(!state.cycle.sides.empty()){
             png(state.cycle.sides[0].inspection.marked_image,out.left_png);
@@ -123,7 +186,9 @@ Reply Engine::inspect(const Request& r) {
         }
         out.completed=true;
         bool final_ready=state.cycle.top->product_type==TopProductType::CameraModule||state.cycle.sides.size()==2;
-        if(final_ready){
+        if(final_ready&&out.finalization_pending())
+            out.storage_note="STORAGE_BLOCKED: unresolved DEFECT/HOLD finalization policy; raw results retained";
+        else if(final_ready&&state.cycle.work_order_id>0){
             state.cycle.execution="Completed";state.cycle.finished_at=inspection_time_iso();
             state.cycle.request_id=new_uuid();
             // Original uploader checks required views, IDs, PNG and work order.
@@ -132,15 +197,47 @@ Reply Engine::inspect(const Request& r) {
                 auto frozen=build_submission(state.cycle);
                 auto upload=std::make_shared<Upload>();
                 upload->inspection_id=frozen.inspection_id;upload->request_id=frozen.request_id;
+                upload->work_order_id=state.cycle.work_order_id;
+                upload->top_request=state.top_context;upload->final_request=r;
+                upload->applied_recipe_token=state.applied_recipe;
                 upload->metadata=std::move(frozen.metadata);upload->body=std::move(frozen.body);
                 upload->boundary=std::move(frozen.boundary);upload->images=std::move(frozen.images);
                 out.upload=std::move(upload);
             }catch(const std::exception& e){out.storage_note=e.what();}
-        }else out.storage_note="Required MCP SIDE information not yet received; no API submission";
+        }else if(final_ready)out.storage_note="STORAGE_BLOCKED: work_order_id absent or product outside work scope; no API submission";
+        else if(out.product=="UNKNOWN")out.storage_note="STORAGE_BLOCKED: product UNKNOWN; no assumed work/product association";
+        else if(state.cycle.work_order_id==0)out.storage_note="STORAGE_BLOCKED: work/product association unverified; MCP SIDE still required";
+        else out.storage_note="Required MCP SIDE information not yet received; no API submission";
     }catch(const std::exception& e){
         out.completed=false;out.error=e.what();out.upload.reset();
         out.command="INSPECT_ERROR "+prefix;
     }
+    if(out.inspection_id.empty())out.inspection_id=impl_->cycle.inspection_id;
+    if(out.applied_recipe_token.empty())out.applied_recipe_token=impl_->applied_recipe;
+    // Evidence journal is separate from API outbox. It cannot be auto-retried or
+    // reassigned to a later job. Runs on the existing vision worker, not the UI.
+    if(!impl_->options.evidence_dir.empty()&&!out.inspection_id.empty())try {
+        const auto path=impl_->options.evidence_dir/out.inspection_id/std::to_string(r.request);
+        if(!std::filesystem::create_directories(path))throw std::runtime_error("Evidence already exists; refusing overwrite");
+        cv::FileStorage f("",cv::FileStorage::WRITE|cv::FileStorage::MEMORY|cv::FileStorage::FORMAT_JSON);
+        f<<"inspection_id"<<out.inspection_id<<"mcu_session"<<r.session<<"mcu_connection"<<std::to_string(r.connection)
+            <<"mcu_passage"<<std::to_string(r.passage)<<"mcu_request"<<std::to_string(r.request)<<"view"<<r.view
+            <<"candidate_work_id"<<r.work_order_id<<"storage_work_id"<<impl_->cycle.work_order_id
+            <<"work_recipe_token"<<r.recipe_token<<"applied_recipe_token"<<out.applied_recipe_token
+            <<"model_version"<<r.model_version<<"criteria_version"<<r.criteria_version
+            <<"product"<<out.product<<"top"<<out.top<<"left"<<out.left<<"right"<<out.right
+            <<"completed"<<out.completed<<"error"<<out.error<<"storage_note"<<out.storage_note
+            <<"database_saved"<<false<<"automatic_resend"<<false;
+        std::ofstream file(path/"evidence.json",std::ios::binary);file<<f.releaseAndGetString();file.close();
+        if(!file)throw std::runtime_error("Evidence JSON write failed");
+        const std::vector<unsigned char>* images[]={&out.top_png,&out.left_png,&out.right_png};
+        const char* names[]={"TOP.png","LEFT.png","RIGHT.png"};
+        for(unsigned i=0;i<3;++i)if(!images[i]->empty()){
+            std::ofstream image(path/names[i],std::ios::binary);image.write(reinterpret_cast<const char*>(images[i]->data()),images[i]->size());image.close();
+            if(!image)throw std::runtime_error("Evidence image write failed");
+        }
+        out.evidence_path=path.u8string();
+    }catch(const std::exception& e){out.evidence_error=e.what();}
     return out;
 }
 UploadReceipt send_upload(const Upload& r,const std::wstring& url,bool validate_only){
@@ -154,6 +251,23 @@ UploadReceipt persist_upload(const Upload& r,const std::filesystem::path& path,c
         FrozenSubmission f;f.inspection_id=r.inspection_id;f.request_id=r.request_id;f.metadata=r.metadata;
         f.boundary=r.boundary;f.body=r.body;f.images=r.images;
         Outbox box(path);auto entry=box.store(f);
+        // Existing API process_context is not a container for invented MCU keys.
+        // Preserve the cross-system identity beside the unchanged frozen request.
+        cv::FileStorage audit("",cv::FileStorage::WRITE|cv::FileStorage::MEMORY|cv::FileStorage::FORMAT_JSON);
+        audit<<"work_order_id"<<r.work_order_id<<"inspection_id"<<r.inspection_id<<"upload_request_id"<<r.request_id
+            <<"mcu_connection"<<std::to_string(r.top_request.connection)<<"mcu_session"<<r.top_request.session
+            <<"mcu_passage"<<std::to_string(r.top_request.passage)<<"top_request"<<std::to_string(r.top_request.request)
+            <<"final_request"<<std::to_string(r.final_request.request)<<"local_recipe_token"<<(r.applied_recipe_token.empty()?r.top_request.recipe_token:r.applied_recipe_token)
+            <<"work_recipe_token"<<r.top_request.recipe_token
+            <<"model_version"<<r.top_request.model_version<<"criteria_version"<<r.top_request.criteria_version;
+        const auto frozenAudit=audit.releaseAndGetString();const auto auditPath=entry/"work_binding.json";
+        if(std::filesystem::exists(auditPath)){
+            std::ifstream in(auditPath,std::ios::binary);const std::string old((std::istreambuf_iterator<char>(in)),{});
+            if(old!=frozenAudit)throw std::runtime_error("Immutable work/MCU binding conflict; upload blocked");
+        }else{
+            std::ofstream out(auditPath,std::ios::binary);out<<frozenAudit;out.flush();
+            if(!out)throw std::runtime_error("Work/MCU binding could not be preserved; no upload attempted");
+        }
         HttpOptions options;options.url=url;options.allow_http=true;options.validation_only=validate_only;options.timeout_ms=3000;
         auto result=HttpResultClient(options).send(f);
         if(result.saved){box.saveReceipt(entry,result.response_json);box.mark(entry,"completed");}
@@ -167,6 +281,7 @@ struct AsyncWorker::Impl {
     Options options;std::thread thread;
     std::mutex mutex;std::condition_variable changed;
     std::deque<Request> jobs;std::deque<Reply> replies;
+    std::array<std::optional<CameraPreview>,3> frames;
     std::atomic<std::uint64_t> epoch{1};bool quit=false,busy=false;
     explicit Impl(Options o):options(std::move(o)){
         thread=std::thread([this]{run();});
@@ -176,9 +291,18 @@ struct AsyncWorker::Impl {
         try{engine=std::make_unique<Engine>(options);}catch(const std::exception& e){init_error=e.what();}
         std::uint64_t previous_epoch=0;
         for(;;){
-            Request job;std::uint64_t token;
-            {std::unique_lock<std::mutex> lock(mutex);changed.wait(lock,[&]{return quit||!jobs.empty();});
-                if(quit)return;job=jobs.front();jobs.pop_front();busy=true;token=epoch.load();}
+            Request job;std::uint64_t token=0;bool preview=false;
+            {std::unique_lock<std::mutex> lock(mutex);
+                if(options.live_cameras)changed.wait_for(lock,std::chrono::milliseconds(150),[&]{return quit||!jobs.empty();});
+                else changed.wait(lock,[&]{return quit||!jobs.empty();});
+                if(quit)return;
+                preview=jobs.empty();
+                if(!preview){job=jobs.front();jobs.pop_front();busy=true;token=epoch.load();}}
+            if(preview){
+                if(engine){auto batch=engine->preview();std::lock_guard<std::mutex> lock(mutex);
+                    if(!quit)for(auto& frame:batch)frames[static_cast<size_t>(frame.role)]=std::move(frame);}
+                continue;
+            }
             if(engine&&previous_epoch!=token)engine->reset();previous_epoch=token;
             Reply result;
             if(engine)result=engine->inspect(job);
@@ -198,4 +322,8 @@ bool AsyncWorker::submit(const Request& r){
 void AsyncWorker::cancel(){auto& p=*impl_;std::lock_guard<std::mutex> lock(p.mutex);++p.epoch;p.jobs.clear();p.replies.clear();}
 std::vector<Reply> AsyncWorker::drain(){auto& p=*impl_;std::lock_guard<std::mutex> lock(p.mutex);std::vector<Reply> out;
     while(!p.replies.empty()){out.push_back(std::move(p.replies.front()));p.replies.pop_front();}return out;}
+std::vector<CameraPreview> AsyncWorker::drain_frames(){
+    auto& p=*impl_;std::lock_guard<std::mutex> lock(p.mutex);std::vector<CameraPreview> out;
+    for(auto& frame:p.frames)if(frame){out.push_back(std::move(*frame));frame.reset();}return out;
+}
 }

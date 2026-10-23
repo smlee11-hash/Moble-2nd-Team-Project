@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "CSerialManager.h"
+#include "../Models/ManualControlProtocol.h"
 #include <algorithm>
 #include <sstream>
 
@@ -114,7 +115,9 @@ void CSerialManager::Disconnect() {
     if(m_worker.joinable())m_worker.join();
     m_channel->Close();m_framer.Reset();++m_generation;
     std::lock_guard<std::mutex> lock(m_mutex);
-    m_queries.clear();m_events.clear();m_stopQueued=false;m_resultStopLatched=false;
+    m_queries.clear();m_events.clear();m_stopQueued=false;
+    m_clearWritten=m_clearEcho=m_clearRecoveryReady=false; // Disconnect never releases a STOP latch.
+    m_sessionCandidate.clear();m_sessionWritten=m_sessionEcho=m_sessionConfirmed=false;
     m_resultContext={};m_resultLine.clear();
 }
 bool CSerialManager::IsConnected() const{return m_connected;}
@@ -123,8 +126,26 @@ bool CSerialManager::SendLine(const CString& input) {
     if(input==L"STOP"||input==L"!")return SendPriorityStop();
     std::lock_guard<std::mutex> lock(m_mutex);
     if(!m_connected){m_lastError=L"COM 미연결";return false;}
-    if(input!=L"STATUS" && input!=L"HELP"){m_lastError=L"1단계 허용 명령: STATUS / HELP / STOP";return false;}
-    const std::string query=input==L"STATUS"?"STATUS\n":"HELP\n";
+    const std::string text=CStringA(input).GetString();
+    if(text.find_first_of("\r\n\t")!=std::string::npos){m_lastError=L"명령 줄 삽입 금지";return false;}
+    std::istringstream words(text);std::string cmd,arg,extra;words>>cmd>>arg>>extra;
+    const bool queryOnly=text=="STATUS"||text=="LINK_STATUS"||text=="HELP";
+    const bool recovery=text=="BENCH"||text=="VERIFYEMPTY"||text=="RESUME"||text=="CLEAR";
+    const bool single=text=="HOME1"||text=="HOME2"||text=="START";
+    manual_control::Request manualRequest;
+    const bool manual=manual_control::Wire(text,manualRequest)&&ValidMegaSession(manualRequest.session);
+    const bool pair=extra.empty()&&((cmd=="SESSION"&&ValidMegaSession(arg))||
+        (cmd=="PING"&&ValidMegaSession(arg))||(cmd=="MODE"&&(arg=="BENCH"||arg=="LIVE")));
+    if(!queryOnly&&!recovery&&!single&&!pair&&!manual){m_lastError=L"허용된 MCU 준비/운전/복구/수동 명령 필요";return false;}
+    if(manual&&(!m_sessionConfirmed||manualRequest.session!=m_sessionCandidate)){m_lastError=L"수동 명령 외부 SESSION 불일치";return false;}
+    if((single||cmd=="MODE"||cmd=="PING")&&(!m_sessionConfirmed||(cmd=="PING"&&arg!=m_sessionCandidate))){m_lastError=L"외부 SESSION 접수/STATUS 일치 전 운전 명령 차단";return false;}
+    if(m_resultStopLatched&&!queryOnly&&!recovery&&cmd!="SESSION"){m_lastError=L"STOP 잠금: MCU 복구 확인과 명시 CLEAR 필요";return false;}
+    const std::string query=text+"\n";
+    if(cmd=="SESSION"){m_sessionCandidate=arg;m_sessionWritten=m_sessionEcho=m_sessionConfirmed=false;}
+    if(text=="BENCH"){
+        m_queries.clear();m_resultStopLatched=true;m_resultContext={};m_resultLine.clear();
+        m_clearWritten=m_clearEcho=m_clearRecoveryReady=false;
+    }
     if(m_queries.size()>=8){m_lastError=L"Serial 조회 대기열 초과";return false;}
     // Polling must not flood the single writer or delay a STOP.
     if(std::find(m_queries.begin(),m_queries.end(),query)==m_queries.end())m_queries.push_back(query);
@@ -134,7 +155,15 @@ bool CSerialManager::SendPriorityStop() {
     std::lock_guard<std::mutex> lock(m_mutex);
     if(!m_connected){m_lastError=L"COM 미연결: 정지 송신 불가";return false;}
     m_queries.clear();m_stopQueued=true;m_resultStopLatched=true;
+    m_clearWritten=m_clearEcho=m_clearRecoveryReady=false;
     m_resultContext={};m_resultLine.clear();return true;
+}
+bool CSerialManager::AcknowledgeRecovered(std::uint64_t generation) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if(!m_connected||generation!=m_generation||m_stopQueued||!m_clearRecoveryReady)return false;
+    m_resultStopLatched=false;m_resultContext={};m_resultLine.clear();m_queries.clear();
+    m_clearRecoveryReady=m_clearWritten=m_clearEcho=false;
+    return true;
 }
 void CSerialManager::ArmInspection(const MegaRequestContext& context){
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -146,8 +175,7 @@ bool CSerialManager::SendInspectionResult(const MegaRequestContext& c,const std:
     const auto& a=m_resultContext;
     if(!m_connected||m_resultStopLatched||m_stopQueued||!c.valid||!a.valid||c.connection!=m_generation||
        c.connection!=a.connection||c.session!=a.session||c.passage!=a.passage||c.request!=a.request||c.view!=a.view||
-       !m_resultLine.empty()||c.session.empty()||c.session.size()>31||
-       c.session.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=std::string::npos)return false;
+       !m_resultLine.empty()||!ValidMegaSession(c.session))return false;
     std::istringstream in(line);std::vector<std::string> words;std::string word;
     while(in>>word)words.push_back(word);
     if(line.find_first_of("\r\n")!=std::string::npos||words.size()<4||words[1]!=c.session||
@@ -199,7 +227,14 @@ void CSerialManager::Run(std::uint64_t generation) {
                     if(!m_resultStopLatched){resultWritten=true;resultFailed=!m_channel->Write(output,resultError);}
                     else output.clear();
                 }
-                else if(!m_queries.empty()){output=m_queries.front();m_queries.pop_front();}
+                else if(!m_queries.empty()){
+                    output=m_queries.front();m_queries.pop_front();
+                    if(output=="CLEAR\n"){m_clearWritten=true;m_clearEcho=m_clearRecoveryReady=false;}
+                    if(output.rfind("SESSION ",0)==0)m_sessionWritten=true;
+                    // Same write lock as inspection results: STOP wins the next
+                    // write after any already-started bounded OS write.
+                    resultWritten=true;resultFailed=!m_channel->Write(output,resultError);
+                }
             }
             CString error;
             if(resultFailed){Fail(resultError,generation);break;}
@@ -217,6 +252,22 @@ void CSerialManager::Run(std::uint64_t generation) {
             for(const auto& line:frames.lines){
                 const auto message=ParseMegaBenchLine(line);
                 {std::lock_guard<std::mutex> lock(m_mutex);
+                    if(message.kind==MegaMessageKind::Boot||message.kind==MegaMessageKind::Halt){
+                        m_queries.clear();m_clearWritten=m_clearEcho=m_clearRecoveryReady=false;
+                        if(message.kind==MegaMessageKind::Halt)m_resultStopLatched=true;
+                        if(message.kind==MegaMessageKind::Boot){m_sessionCandidate.clear();m_sessionWritten=m_sessionEcho=m_sessionConfirmed=false;}
+                    }
+                    if(m_sessionWritten&&line.rfind("SESSION=",0)==0&&message.Get("SESSION")==m_sessionCandidate)m_sessionEcho=true;
+                    if(message.kind==MegaMessageKind::Status){
+                        if(message.Get("SESSION")!=m_sessionCandidate){
+                            if(m_sessionConfirmed){m_queries.clear();m_resultContext={};m_resultLine.clear();m_sessionWritten=m_sessionEcho=false;}
+                            m_sessionConfirmed=false;
+                        }
+                        else if(m_sessionWritten&&m_sessionEcho)m_sessionConfirmed=true;
+                    }
+                    if(m_clearWritten&&line.rfind("OPERATOR_EMPTY_ACK ",0)==0)m_clearEcho=true;
+                    if(m_clearWritten&&m_clearEcho&&message.kind==MegaMessageKind::State&&
+                        message.Get("STATE")=="IDLE"&&message.Get("MOTOR_PWM")=="0")m_clearRecoveryReady=true;
                     if(m_resultContext.valid){
                         const auto& c=m_resultContext;std::uint32_t p=0,r=0;
                         const bool terminal=message.kind==MegaMessageKind::Boot||message.kind==MegaMessageKind::Halt;

@@ -1,8 +1,12 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "CJobRecipeDlg.h"
+#include <algorithm>
 
 BEGIN_MESSAGE_MAP(CJobRecipeDlg, CDialogEx)
     ON_BN_CLICKED(Save, &CJobRecipeDlg::OnSave)
+    ON_BN_CLICKED(Start, &CJobRecipeDlg::OnServerStart)
+    ON_BN_CLICKED(Finish, &CJobRecipeDlg::OnServerFinish)
+    ON_BN_CLICKED(Apply, &CJobRecipeDlg::OnServerRefresh)
     ON_BN_CLICKED(Close, &CJobRecipeDlg::OnCloseButton)
     ON_CBN_SELCHANGE(Product, &CJobRecipeDlg::OnProductChanged)
     ON_CBN_SELENDOK(Product, &CJobRecipeDlg::OnProductAccepted)
@@ -28,14 +32,25 @@ void CJobRecipeDlg::Open(bool activate)
 BOOL CJobRecipeDlg::OnInitDialog()
 {
     CDialogEx::OnInitDialog();
+    // Preserve the ZIP two-column layout while fitting the owning MFC window.
+    CRect original;GetClientRect(original);CRect owner(0,0,1280,800);if(m_owner&&m_owner->GetSafeHwnd())m_owner->GetWindowRect(owner);
+    const int width=(std::min)(1460,(std::max)(1000,owner.Width()-40));
+    const double scale=width/static_cast<double>(original.Width());
+    for(CWnd* child=GetWindow(GW_CHILD);child;child=child->GetNextWindow()){
+        CRect rect;child->GetWindowRect(rect);ScreenToClient(rect);
+        child->MoveWindow(int(rect.left*scale),int(rect.top*scale),int(rect.Width()*scale),int(rect.Height()*scale),FALSE);
+    }
+    CRect outer;GetWindowRect(outer);SetWindowPos(nullptr,0,0,width+outer.Width()-original.Width(),int(original.Height()*scale)+outer.Height()-original.Height(),SWP_NOMOVE|SWP_NOZORDER);
+
     auto* product = static_cast<CComboBox*>(GetDlgItem(Product));
     product->AddString(L"MCP3008"); product->AddString(L"카메라 모듈");
+    product->AddString(L"혼합 자동 인식 (카메라 + MCP)");
     static_cast<CEdit*>(GetDlgItem(JobId))->SetLimitText(80);
     if (m_data.operations.HasDraft())
     {
         const auto& draft = m_data.operations.Draft();
         SetDlgItemText(JobId, draft.jobId);
-        m_selectedProduct = draft.productType == L"CAMERA_MODULE" ? 1 : 0;
+        m_selectedProduct = draft.productType == L"MIXED" ? 2 : draft.productType == L"CAMERA_MODULE" ? 1 : 0;
         m_selectedRecipeId = draft.recipeId; m_selectedRecipeVersion = draft.recipeVersion;
         const auto& recipes = m_data.operations.Recipes();
         for (size_t index = 0; index < recipes.size(); ++index)
@@ -51,7 +66,7 @@ BOOL CJobRecipeDlg::OnInitDialog()
 
 CString CJobRecipeDlg::ProductCode() const
 {
-    return m_selectedProduct == 1 ? CString(L"CAMERA_MODULE") : CString(L"MCP3008");
+    return m_selectedProduct == 2 ? CString(L"MIXED") : m_selectedProduct == 1 ? CString(L"CAMERA_MODULE") : CString(L"MCP3008");
 }
 
 bool CJobRecipeDlg::DraftLocked() const
@@ -85,9 +100,11 @@ void CJobRecipeDlg::RebuildRecipes()
             recipe.label.IsEmpty() ? L"" : L" · ", recipe.label.GetString());
         const int row = combo->AddString(label);
         combo->SetItemData(row, static_cast<DWORD_PTR>(index + 1));
-        if (recipe.id == m_selectedRecipeId && recipe.version == m_selectedRecipeVersion)
+        if ((recipe.id == m_selectedRecipeId && recipe.version == m_selectedRecipeVersion) ||
+            (ProductCode()==L"MIXED"&&m_selectedRecipeId.IsEmpty()))
         {
             selected = row; m_selectedRecipe = static_cast<int>(index);
+            m_selectedRecipeId=recipe.id;m_selectedRecipeVersion=recipe.version;
         }
     }
     if (!selected)
@@ -108,11 +125,15 @@ void CJobRecipeDlg::Refresh()
     if (m_catalogRevision != m_data.operations.CatalogRevision() && !combo->GetDroppedState())
         RebuildRecipes();
     combo->EnableWindow(!locked && combo->GetCount() > 1);
-    // No provider currently implements these actions. A local draft or recipe
-    // selection must never enable them or overwrite m_data.job.
-    GetDlgItem(Start)->EnableWindow(FALSE); GetDlgItem(Finish)->EnableWindow(FALSE);
-    GetDlgItem(Apply)->EnableWindow(FALSE);
-    SetDlgItemText(Inspection, ProductCode() == L"MCP3008"
+    // A local choice alone is not a server work receipt or an MCU command.
+    const bool available=!m_data.simulation&&m_data.workRequest&&m_data.WorkMutationBlockedReason().IsEmpty();
+    GetDlgItem(Start)->EnableWindow(available&&m_data.work.fresh&&m_data.work.server.id==0&&m_selectedRecipe>=0);
+    GetDlgItem(Finish)->EnableWindow(available&&m_data.work.fresh&&m_data.work.server.id>0&&m_data.work.server.status==L"RUNNING");
+    GetDlgItem(Apply)->SetWindowText(L"작업 조회");
+    GetDlgItem(Apply)->EnableWindow(!m_data.simulation&&m_data.workRequest&&!m_data.work.pending);
+    SetDlgItemText(Inspection, ProductCode()==L"MIXED"
+        ? L"TOP에서 품종 자동 인식 → 카메라: TOP / MCP: TOP + LEFT·RIGHT"
+        : ProductCode() == L"MCP3008"
         ? L"TOP: YOLO  /  LEFT: OpenCV (핀 1~8)  /  RIGHT: OpenCV (핀 9~16)"
         : L"TOP: YOLO  /  LEFT: 해당 없음 (N/A)  /  RIGHT: 해당 없음 (N/A)");
     CString current;
@@ -123,6 +144,13 @@ void CJobRecipeDlg::Refresh()
         m_data.job.recipeId.IsEmpty() ? L"미수신" : m_data.job.recipeId.GetString(),
         m_data.job.recipeVersion.IsEmpty() ? L"미수신" : m_data.job.recipeVersion.GetString());
     SetDlgItemText(Current, current);
+    if(!m_data.simulation){
+        const auto& w=m_data.work;
+        current.Format(L"서버 작업 ID: %d / 상태: %s%s / 이름: %s\r\nrecipe_version: %s / 작업 범위: %s",
+            w.server.id,w.server.status.IsEmpty()?L"미수신":w.server.status.GetString(),w.fresh?L"":L" (최신 확인 필요)",w.server.name.GetString(),
+            w.server.recipeToken.IsEmpty()?L"미설정":w.server.recipeToken.GetString(),m_data.job.productType==L"MIXED"?L"혼합 자동 인식":m_data.job.productType.IsEmpty()?L"대응 없음":m_data.job.productType.GetString());
+        SetDlgItemText(Current,current);
+    }
     CString draftState = L"보관된 로컬 초안 없음";
     if (m_data.operations.HasDraft())
     {
@@ -132,11 +160,39 @@ void CJobRecipeDlg::Refresh()
             draft.recipeId.IsEmpty() ? L"레시피 미선택" : draft.recipeId.GetString(), draft.savedAt.GetString());
     }
     SetDlgItemText(DraftState, draftState);
-    SetDlgItemText(Reason, locked
+    CString actualReason;
+    if(!m_data.simulation){
+        const auto blocked=m_data.WorkBlockedReason();
+        actualReason=m_data.work.pending?L"현재: 서버 응답 대기":!m_data.work.fresh?L"현재: 최신 서버 작업 확인 필요 · "+m_data.work.error:
+            blocked.IsEmpty()?CString(L"현재: 서버 작업·로컬 레시피 대응 확인 / MCU 운전 준비는 별도"):L"현재: "+blocked;
+        if(!m_feedback.IsEmpty())actualReason+=L"\r\n최근 요청/초안 기록: "+m_feedback;
+    }
+    SetDlgItemText(Reason, !m_data.simulation ? actualReason : locked
         ? L"현재 작업 활성·운전·검사·명령 상태로 초안 편집이 제한됩니다. 시작·종료·적용 규약은 미연결입니다."
         : m_feedback.IsEmpty()
             ? L"로컬 초안만 편집할 수 있습니다. 실제 작업 생성·종료, 레시피 적용은 서버/MCU 규약 및 응답 연결 후 지원합니다."
             : m_feedback.GetString());
+}
+
+void CJobRecipeDlg::OnServerRefresh(){
+    if(m_data.workRequest&&m_data.workRequest(L"CURRENT",L"",L"",0))m_feedback=L"기존 WorkOrders current 조회 중 · 서버 작업 ID와 로컬 레시피를 구분합니다.";
+    else m_feedback=L"작업 API 연결/변경 조건 확인 필요";Refresh();
+}
+void CJobRecipeDlg::OnServerStart(){
+    if(!m_data.WorkMutationBlockedReason().IsEmpty()||!m_data.work.fresh||m_data.work.server.id>0)return;
+    CString name;GetDlgItemText(JobId,name);name.Trim();
+    const auto& catalog=m_data.operations.Recipes();
+    if(m_selectedRecipe<0||static_cast<size_t>(m_selectedRecipe)>=catalog.size()||name.IsEmpty()){m_feedback=L"작업 이름과 로컬 레시피 선택 필요";Refresh();return;}
+    const auto& r=catalog[static_cast<size_t>(m_selectedRecipe)];
+    if(r.productType!=ProductCode()||r.id!=m_selectedRecipeId||r.version!=m_selectedRecipeVersion)return;
+    if(m_data.workRequest&&m_data.workRequest(L"START",name,r.id+L"@"+r.version,0))m_feedback=L"서버 작업 생성·시작 요청 중 · MCU START는 별도";
+    else m_feedback=L"작업 시작 요청 차단/미전송";Refresh();
+}
+void CJobRecipeDlg::OnServerFinish(){
+    if(!m_data.WorkMutationBlockedReason().IsEmpty()||!m_data.work.fresh||m_data.work.server.status!=L"RUNNING")return;
+    if(AfxMessageBox(L"이 서버 작업을 종료합니까? 장비 운전 정지와 별개의 작업 종료입니다.",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    if(m_data.workRequest&&m_data.workRequest(L"FINISH",L"",L"",m_data.work.server.id))m_feedback=L"서버 작업 종료 응답 대기";
+    Refresh();
 }
 
 void CJobRecipeDlg::OnSave()
@@ -157,7 +213,7 @@ void CJobRecipeDlg::OnProductAccepted()
 {
     auto* combo = static_cast<CComboBox*>(GetDlgItem(Product));
     const int choice = combo->GetCurSel();
-    if (DraftLocked() || choice < 0 || choice > 1) { OnProductCancelled(); return; }
+    if (DraftLocked() || choice < 0 || choice > 2) { OnProductCancelled(); return; }
     if (choice != m_selectedProduct)
     {
         m_selectedProduct = choice; m_selectedRecipe = -1;

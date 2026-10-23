@@ -8,11 +8,24 @@
 #include <vector>
 
 namespace integration {
+struct ModelIdentity {std::string model,criteria;};
+ModelIdentity model_identity(const std::filesystem::path&);
 // A request lease mirrors the MCU context. This is not a second equipment FSM.
+struct ProductRecipe {
+    std::string product,token,model,criteria;
+    bool operator==(const ProductRecipe& x) const {
+        return product==x.product&&token==x.token&&model==x.model&&criteria==x.criteria;
+    }
+};
 struct Request {
     std::uint64_t connection=0;
     std::string session,view;
     std::uint32_t passage=0,request=0;
+    int work_order_id=0;
+    // Work scope controls storage eligibility only. YOLO alone identifies product.
+    std::string work_product,recipe_token,model_version,criteria_version;
+    std::uint64_t work_revision=0;
+    std::vector<ProductRecipe> product_recipes; // Frozen once at MCU TOP entry.
     bool operator==(const Request& rhs) const;
 };
 struct Options {
@@ -21,10 +34,14 @@ struct Options {
     bool live_cameras=false, camera_mapping_confirmed=false;
     int top_device=-1,left_device=-1,right_device=-1;
     std::filesystem::path top_file,left_file,right_file;
+    std::filesystem::path evidence_dir; // Local evidence only; no automatic resend.
 };
 struct Upload {
+    int work_order_id=0;
+    Request top_request, final_request; // Local immutable provenance, not new API fields.
     std::string inspection_id,request_id,metadata,boundary,body;
     std::map<std::string,std::vector<unsigned char>> images;
+    std::string applied_recipe_token;
 };
 struct Reply {
     Request context;
@@ -34,6 +51,21 @@ struct Reply {
     std::vector<int> left_pins,right_pins;
     std::shared_ptr<const Upload> upload;
     std::string storage_note;
+    std::string applied_recipe_token,evidence_path,evidence_error;
+    // Unresolved aggregate policy: do not turn raw DEFECT+HOLD into a final API record.
+    bool finalization_pending() const {
+        const bool hold=top=="HOLD"||left=="HOLD"||right=="HOLD";
+        const bool defect=top=="DEFECT"||left=="DEFECT"||right=="DEFECT";
+        return hold&&defect;
+    }
+};
+// Raw live-camera preview only. No judgement, request lease or equipment action.
+struct CameraPreview {
+    int role=-1;
+    std::uint64_t sequence=0, received_tick_ms=0;
+    bool connected=false;
+    std::vector<unsigned char> image;
+    std::string error;
 };
 struct UploadReceipt { bool saved=false,validated=false,retryable=false; std::string reason,passage_id; };
 UploadReceipt send_upload(const Upload&,const std::wstring& url,bool validate_only=true);
@@ -46,6 +78,7 @@ public:
     explicit Engine(Options);
     ~Engine();
     Reply inspect(const Request&);
+    std::vector<CameraPreview> preview();
     void reset();
 private:
     struct Impl;
@@ -74,6 +107,7 @@ public:
     bool submit(const Request&);
     void cancel();
     std::vector<Reply> drain();
+    std::vector<CameraPreview> drain_frames();
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

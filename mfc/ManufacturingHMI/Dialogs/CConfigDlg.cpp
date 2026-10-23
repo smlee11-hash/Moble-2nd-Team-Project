@@ -1,8 +1,9 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "CConfigDlg.h"
 #include "CManualDlg.h"
 #include "CJobRecipeDlg.h"
 #include "CAlarmDlg.h"
+#include "CAdvancedMcuDlg.h"
 #include "../resource.h"
 #include "../Core/CDataManager.h"
 #include "../Core/CCommandManager.h"
@@ -15,9 +16,15 @@ BEGIN_MESSAGE_MAP(CConfigDlg, CHmiPage)
     ON_BN_CLICKED(McuConnect, &CConfigDlg::OnMcuConnect)
     ON_BN_CLICKED(McuDisconnect, &CConfigDlg::OnMcuDisconnect)
     ON_BN_CLICKED(ApiTest, &CConfigDlg::OnApiTest)
+    ON_BN_CLICKED(2415, &CConfigDlg::OnApiStop)
+    ON_CBN_SELENDOK(2412,&CConfigDlg::OnQueryAccepted)
+    ON_CBN_SELENDCANCEL(2412,&CConfigDlg::OnQueryCancelled)
     ON_BN_CLICKED(OpenJob, &CConfigDlg::OnOpenJob)
     ON_BN_CLICKED(OpenAlarms, &CConfigDlg::OnOpenAlarms)
     ON_BN_CLICKED(RescanPorts, &CConfigDlg::OnRescanPorts)
+    ON_CONTROL_RANGE(BN_CLICKED, SessionRegister, ClearCycle, &CConfigDlg::OnPrepare)
+    ON_CONTROL_RANGE(BN_CLICKED, 2491, 2494, &CConfigDlg::OnOperatorAction)
+    ON_MESSAGE(WM_APP+47, &CConfigDlg::OnAdvancedCommand)
     ON_WM_SIZE()
     ON_MESSAGE(WM_APP + 40, &CConfigDlg::OnManualChanged)
 END_MESSAGE_MAP()
@@ -26,6 +33,20 @@ CConfigDlg::CConfigDlg(CDataManager& data, CCommandManager& commands, CWnd* pare
     : CHmiPage(IDD_CONFIG_DLG, data, commands, parent)
 {
     m_commands.SetSerialSender([this](const CString& line) { return m_serial.SendLine(line); });
+    m_commands.SetRecoveryHandler([this](std::uint64_t generation){return m_serial.AcknowledgeRecovered(generation);});
+    m_data.workRequest=[this](const CString& operation,const CString& name,const CString& recipe,int id){
+        auto base=ServerUrl();base.Trim();base.TrimRight(L"/");CString error;
+        if(!CApiClient::ValidateBaseUrl(base,error)){m_data.Log(error);return false;}
+        if(base!=m_workBase){
+            if(!m_workBase.IsEmpty()&&!m_data.WorkMutationBlockedReason().IsEmpty())return false;
+            const auto generation=m_workOrders.Connect(base);if(!generation)return false;
+            m_workBase=base;m_data.ConnectWorkOrders(base,generation);
+        }
+        if(operation==L"CURRENT")return true;
+        if(!m_data.WorkMutationBlockedReason().IsEmpty())return false;
+        if(!m_workOrders.Submit(operation,name,recipe,id))return false;
+        m_data.work.pending=true;return true;
+    };
 #ifdef MOBLE_PC_INTEGRATION
     if(!m_data.simulation)m_vision=std::make_unique<CVisionIntegration>(m_data,m_serial);
 #endif
@@ -35,7 +56,10 @@ CConfigDlg::~CConfigDlg()
 {
     // Remove the captured owner before joining the serial worker and destroying controls.
     m_commands.SetSerialSender({});
+    m_commands.SetRecoveryHandler({});
+    m_data.workRequest={};m_workOrders.Disconnect();
     CloseSerial();
+    if(m_advanced && m_advanced->GetSafeHwnd())m_advanced->DestroyWindow();
     if(m_jobDialog && m_jobDialog->GetSafeHwnd()) m_jobDialog->DestroyWindow();
     if(m_alarmDialog && m_alarmDialog->GetSafeHwnd()) m_alarmDialog->DestroyWindow();
     if (m_manual && m_manual->GetSafeHwnd()) m_manual->DestroyWindow();
@@ -58,14 +82,20 @@ void CConfigDlg::Build()
     Button(McuDisconnect, L"연결 해제", {654, 52, 784, 86});
     Text(McuState, L"미연결", {20, 106, 804, 132}, 10, Hmi::Amber, true);
     Text(McuFeedback, L"", {20, 148, 804, 177}, 9, Hmi::Muted);
+    Button(2491,L"운전 준비",{20,178,174,204},Hmi::Tone::Blue);
+    Button(2492,L"비움 확인·다음 검사 준비",{184,178,462,204});
+    Button(2493,L"오류 복구",{472,178,626,204});
+    Button(2494,L"상세 MCU 점검",{636,178,804,204});
 
     Panel({836, 0, 1660, 206}, L"검사 서버 연결", L"최신 결과 자동 수신");
     Text(2452, L"서버 주소", {856, 58, 932, 82}, 9, Hmi::Muted);
     Edit(ApiBase, {940, 52, 1498, 86}).SetWindowText(m_data.serverBaseUrl);
     Button(ApiTest, L"연결 테스트", {1510, 52, 1640, 86}, Hmi::Tone::Blue);
     Text(ApiState, L"미연결", {856, 104, 1640, 130}, 10, Hmi::Amber, true);
-    Text(ApiFeedback, L"최근 결과 수신: 대기", {856, 142, 1640, 170}, 9, Hmi::Muted);
-    Text(QueryNotice, L"서버 주소를 입력하고 연결 테스트를 눌러 주세요.", {856, 180, 1640, 201}, 9, Hmi::Muted);
+    Text(ApiFeedback, L"최근 결과 수신: 대기", {856, 132, 1640, 155}, 9, Hmi::Muted);
+    auto& query=Combo(2412,{856,162,1100,260});query.AddString(L"DB · 최근 검사");query.AddString(L"DB · 특정 회차");query.SetCurSel(0);
+    Edit(2416,{1112,162,1260,192});Button(2415,L"조회 중지",{1272,162,1430,192});
+    Text(QueryNotice, L"", {1440,162,1640,203}, 8, Hmi::Muted);
 
     Panel({0, 218, 1660, 380}, L"물리 카메라 연결 상태");
     Button(OpenJob, L"작업 · 레시피", {1320, 224, 1480, 258});
@@ -80,20 +110,10 @@ void CConfigDlg::Build()
     Text(CameraLeftInfo, L"", {572, 342, 1084, 365}, 9, Hmi::Muted);
     Text(CameraRightInfo, L"", {1124, 342, 1640, 365}, 9, Hmi::Muted);
 
-    // Keep the existing manual class and all command handlers in one persistent
-    // child window. Switching the two main pages never recreates device controls.
-    m_manual = std::make_unique<CManualDlg>(m_data, m_commands, this);
-    if (m_manual->Create(IDD_MANUAL_DLG, this))
-    {
-        ArrangeManual();
-        m_manual->ShowWindow(SW_SHOW);
-    }
-    else
-    {
-        m_manual.reset();
-        Text(ManualHostNotice, L"점검 화면을 생성하지 못했습니다. Dialog 리소스를 확인해 주세요.",
-            {20, 414, 1640, 450}, 10, Hmi::Red, true);
-    }
+    Panel({0,392,1660,734},L"운전 준비 · 회차 · 복구",L"MCU 응답 확인 후 다음 명령 · 자동 START 없음");
+    Text(2495,L"",{20,444,1640,494},11,Hmi::Blue,true);
+    Text(2496,L"운전 준비: SESSION → 필요한 HOME1/2 → LIVE (HOME은 서보 이동).\n비움 확인·다음 검사 준비: 메인 CLEAR / 보조 VERIFYEMPTY → CLEAR.\n오류 복구: 원인 조치·비움 확인 → 필요한 BENCH → VERIFYEMPTY → RESUME → CLEAR.\n상세 MCU 점검에서 8개 개별 명령·출력·센서·거부 사유를 확인합니다.",{20,510,1640,700},11,Hmi::Muted);
+
 }
 
 void CConfigDlg::RefreshCameras()
@@ -127,13 +147,17 @@ void CConfigDlg::Refresh()
     SetText(McuState, !actualMcu ? L"미연결 · 설비 상태 확인 불가" :
         machine.fresh ? L"연결 · 최신 Arduino 상태 수신" : L"연결 · 최신 설비 상태 확인 불가");
     SetTone(McuState, actualMcu && machine.fresh ? Hmi::Tone::Green : Hmi::Tone::Amber);
-    SetText(McuFeedback, m_mcuFeedback);
+    CString preparation=m_mcuFeedback;
+    if(actualMcu&&machine.fresh)preparation.Format(L"SESSION=%s 확인=%u | HOME1/2=%u/%u | 준비정보=%u · MCU 보고, 물리 미계측",
+        machine.mcuSession.GetString(),machine.externalSessionConfirmed,machine.homeReady[0],machine.homeReady[1],machine.preparationComplete);
+    SetText(McuFeedback, preparation);
     Enable(McuConnect, m_hasPorts && !m_serial.IsConnected() && !machine.connected);
     Enable(McuDisconnect, m_serial.IsConnected() || machine.connected);
     Enable(ComPort, m_hasPorts && !machine.connected);
     Enable(BaudRate, !machine.connected);
     Enable(RescanPorts, !machine.connected && !m_serial.IsConnected());
     SetText(ApiState, m_data.apiConnected ? L"연결 확인" : m_data.apiPolling ? L"연결 확인 중 / 미연결" : L"미연결");
+    Enable(2416,m_querySelection==1);Enable(2415,m_data.apiPolling||m_data.apiRequestBusy);
     SetTone(ApiState, m_data.apiConnected ? Hmi::Tone::Green : Hmi::Tone::Amber);
     CString received = m_data.apiLastResultAt.IsEmpty() ? CString(L"대기") : m_data.apiLastResultAt;
     if (!m_data.apiReadError.IsEmpty()) received += L" · 최신 정보 확인 불가";
@@ -143,6 +167,11 @@ void CConfigDlg::Refresh()
         !m_data.apiReadError.IsEmpty() ? m_data.apiReadError :
         m_data.apiPolling ? CString(L"최신 검사 결과 자동 수신 중 · 장비 운전과 별도로 동작합니다.") :
         CString(L"서버 주소를 입력하고 연결 테스트를 눌러 주세요."));
+    Enable(2491,m_commands.CanBeginOperatorAction(CCommandManager::OperatorAction::Prepare));
+    Enable(2492,m_commands.CanBeginOperatorAction(CCommandManager::OperatorAction::NextInspection));
+    Enable(2493,m_commands.CanBeginOperatorAction(CCommandManager::OperatorAction::Recover));
+    SetText(2495,m_commands.OperatorNotice());
+    if(m_advanced&&m_advanced->GetSafeHwnd())m_advanced->Refresh();
     RefreshCameras();
     if (m_manual && m_manual->GetSafeHwnd()) m_manual->Refresh();
     if (m_jobDialog && m_jobDialog->GetSafeHwnd() && m_jobDialog->IsWindowVisible()) m_jobDialog->Refresh();
@@ -202,6 +231,7 @@ void CConfigDlg::OnMcuDisconnect()
 
 void CConfigDlg::OnApiTest()
 {
+    if(RequestedPassage()<0){m_apiFeedback=L"양수 DB 회차 ID를 입력해 주세요.";NotifyParent();return;}
     const CString url = ServerUrl();
     CString error;
     if (!CApiClient::ValidateBaseUrl(url, error))
@@ -211,6 +241,7 @@ void CConfigDlg::OnApiTest()
         return;
     }
     m_apiFeedback.Empty();
+    if(m_data.workRequest)m_data.workRequest(L"CURRENT",L"",L"",0);
     // Main owns the cancellable worker. No HTTP or image IO on the UI thread.
     if (GetParent()) GetParent()->PostMessage(WM_APP + 42);
 }
@@ -231,6 +262,26 @@ void CConfigDlg::RefreshPorts()
     ports->SetCurSel(previous==CB_ERR?0:previous);
 }
 void CConfigDlg::OnRescanPorts() {RefreshPorts();Refresh();}
+void CConfigDlg::OnPrepare(UINT id)
+{
+    if(m_data.simulation)return;
+    CString command,argument;
+    if(id==SessionRegister){
+        GUID guid{};if(FAILED(CoCreateGuid(&guid)))return;
+        wchar_t text[40]{};StringFromGUID2(guid,text,40);argument=L"PC";
+        for(wchar_t c:text)if((c>=L'0'&&c<=L'9')||(c>=L'A'&&c<=L'F')){argument+=c;if(argument.GetLength()==16)break;}
+        command=L"SESSION";
+    }else if(id==HomeOne||id==HomeTwo){
+        if(AfxMessageBox(L"HOME은 서보를 움직일 수 있습니다. 기구 간섭·전원 차단 수단을 확인했습니까?",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+        command=id==HomeOne?L"HOME1":L"HOME2";
+    }else if(id==BenchMode){command=m_data.machine.reportedMcuState==L"IDLE"?L"SET_MODE":L"BENCH";argument=L"BENCH";}
+    else if(id==LiveMode){command=L"SET_MODE";argument=L"LIVE";}
+    else {
+        if(AfxMessageBox(L"벨트·슈트·분류 장치와 남은 제품을 직접 확인했습니까? 이 확인은 센서 증명이 아닙니다. 자동 재시작하지 않습니다.",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+        command=id==VerifyEmpty?L"VERIFYEMPTY":id==ResumeRun?L"RESUME":L"CLEAR";
+    }
+    m_commands.Submit(command,argument);NotifyParent();
+}
 void CConfigDlg::OnOpenJob()
 {
     if(!m_jobDialog) m_jobDialog=std::make_unique<CJobRecipeDlg>(m_data,GetTopLevelParent());
@@ -276,12 +327,14 @@ void CConfigDlg::CloseSerial()
 void CConfigDlg::PumpSerial()
 {
     if (m_data.simulation) return;
+    PumpWorkOrders();
     const auto now = ::GetTickCount64();
     for (const auto& event : m_serial.DrainEvents())
     {
         if (event.generation != m_data.machine.serialGeneration) continue;
         if (event.kind == SerialEvent::Kind::Line)
         {
+            if(m_data.ApplyEnvironmentLine(event.text,now))continue;
             m_data.ApplyMegaMessage(ParseMegaBenchLine(event.text), event.generation, now);
             const auto& machine = m_data.machine;
             m_mcuFeedback.Format(L"SESSION=%s PASSAGE=%u REQUEST=%u · %s",
@@ -301,10 +354,12 @@ void CConfigDlg::PumpSerial()
         m_mcuFeedback = m_serial.LastError();
     }
     m_data.ExpireSerialStatus(now);
+    // A modeless detail window can remain open while another main page is active.
+    if(m_advanced&&m_advanced->GetSafeHwnd()&&m_advanced->IsWindowVisible())m_advanced->Refresh();
 #ifdef MOBLE_PC_INTEGRATION
     if(m_vision)m_vision->Pump();
 #endif
-    if (m_serial.IsConnected() && !m_commands.IsPending() &&
+    if (m_serial.IsConnected() &&
         (m_lastSerialPoll == 0 || now - m_lastSerialPoll >= 1000))
     {
         // Background STATUS uses the same bounded writer and never replaces the
@@ -317,3 +372,40 @@ void CConfigDlg::PumpSerial()
         }
     }
 }
+
+void CConfigDlg::PumpWorkOrders(){
+    const auto revision=m_data.work.revision;
+    WorkOrderEvent event;while(m_workOrders.TryPop(event))m_data.ApplyWorkOrderEvent(event,GetTickCount64());
+    m_data.ExpireWorkOrder(GetTickCount64());
+    const auto state=m_data.machine.reportedMcuState;
+    if(revision!=m_data.work.revision&&m_data.machine.connected&&!m_data.machine.stopRequested&&
+        !state.IsEmpty()&&state!=L"IDLE"&&state!=L"STOPPED"&&state!=L"FAULT"&&state!=L"WAIT_CLEAR"){
+        m_data.Log(L"[작업 변경/실패] 진행 중 회차 취소 및 STOP 요청 · 자동 재출발 없음");
+        m_commands.Submit(L"AUTO_STOP");
+    }
+}
+
+LRESULT CConfigDlg::OnAdvancedCommand(WPARAM id,LPARAM){OnPrepare(static_cast<UINT>(id));return 0;}
+void CConfigDlg::OnOperatorAction(UINT id){
+    if(id==2494){if(!m_advanced)m_advanced=std::make_unique<CAdvancedMcuDlg>(m_data,m_commands,this);m_advanced->Open();return;}
+    const auto action=id==2491?CCommandManager::OperatorAction::Prepare:id==2492?CCommandManager::OperatorAction::NextInspection:CCommandManager::OperatorAction::Recover;
+    if(!m_commands.CanBeginOperatorAction(action))return;
+    CString prompt=id==2491?L"운전 준비를 요청합니다. 필요한 HOME1/2는 실제 서보를 움직입니다. 기구 간섭과 전원 차단 수단을 확인했습니까? START는 실행하지 않습니다.":
+        id==2492?L"제품 수거와 메인·보조 벨트·슈트의 비움을 직접 확인했습니까? 확인 후 현재 회차만 정리합니다. 자동 START하지 않습니다.":
+        L"오류 원인을 조치하고 제품·벨트·슈트·분류 장치가 비었으며 실제로 정지했는지 확인했습니까? ESTOP 등 MCU 거부 시 중단합니다. 복구 후 HOME/LIVE/START는 실행하지 않습니다.\nMCU 원인: "+m_data.machine.faultMessage;
+    if(AfxMessageBox(prompt,MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    GUID guid{};CString session=L"PC";if(FAILED(CoCreateGuid(&guid)))return;
+    wchar_t text[40]{};StringFromGUID2(guid,text,40);
+    for(wchar_t c:text)if((c>=L'0'&&c<=L'9')||(c>=L'A'&&c<=L'F')){session+=c;if(session.GetLength()==16)break;}
+    m_commands.BeginOperatorAction(action,true,session);NotifyParent();
+}
+
+std::int64_t CConfigDlg::RequestedPassage() const{
+    if(m_querySelection==0)return 0;
+    CString value;GetDlgItemText(2416,value);value.Trim();if(value.IsEmpty())return -1;
+    std::int64_t n=0;for(int index=0;index<value.GetLength();++index){const wchar_t c=value[index];if(c<L'0'||c>L'9'||n>(INT64_MAX-(c-L'0'))/10)return -1;n=n*10+c-L'0';}
+    return n>0?n:-1;
+}
+void CConfigDlg::OnQueryAccepted(){auto* combo=static_cast<CComboBox*>(Control(2412));if(combo->GetCurSel()>=0&&combo->GetCurSel()<=1)m_querySelection=combo->GetCurSel();Refresh();}
+void CConfigDlg::OnQueryCancelled(){static_cast<CComboBox*>(Control(2412))->SetCurSel(m_querySelection);}
+void CConfigDlg::OnApiStop(){if(GetParent())GetParent()->PostMessage(WM_APP+43);}

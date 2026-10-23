@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -246,6 +246,7 @@
     <ClCompile Include="Core\CCommandManager.cpp" />
     <ClCompile Include="Core\CDataManager.cpp" />
     <ClCompile Include="Communication\CApiClient.cpp" />
+    <ClCompile Include="Communication\CWorkOrderClient.cpp" />
     <ClCompile Include="Communication\CInspectionParser.cpp" />
     <ClCompile Include="Communication\CInspectionReader.cpp" />
     <ClCompile Include="Communication\CSerialManager.cpp" />
@@ -269,4 +270,13 @@
   <PropertyGroup><TargetName>MfcUiIntegrationChecks</TargetName><IntDir>$(ProjectDir)../../build/ui-check/$(Configuration)/</IntDir><OutDir>$(ProjectDir)../../build/ui-check/$(Configuration)/</OutDir></PropertyGroup><Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+<ItemGroup><ClCompile Include="Core\CQualityMonitor.cpp" />
+<ClCompile Include="Dialogs\COperatorWidgets.cpp" />
+<ClCompile Include="Dialogs\CQualityAlertDlg.cpp" />
+<ClCompile Include="EnvironmentMonitoring\CEnvironmentData.cpp" />
+<ClCompile Include="EnvironmentMonitoring\CEnvironmentDlg.cpp" />
+<ClCompile Include="EnvironmentMonitoring\CEnvironmentGraph.cpp" />
+<ClCompile Include="Core\COperatorSequence.cpp" />
+<ClCompile Include="Dialogs\CAdvancedMcuDlg.cpp" />
+</ItemGroup>
 </Project>

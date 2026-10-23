@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <climits>
 #include "CApiClient.h"
 #include "CInspectionParser.h"
 #include <winhttp.h>
@@ -32,6 +33,7 @@ namespace
         bool done = false;
         // Pending async reads retain this buffer through HANDLE_CLOSING, even after cancellation.
         std::array<BYTE, 16384> buffer{};
+        std::vector<char> outgoing; // POST payload also survives asynchronous cancellation/handle closing.
         void Begin(DWORD notification)
         {
             std::lock_guard<std::mutex> lock(mutex);
@@ -126,10 +128,21 @@ bool CApiClient::ValidateBaseUrl(const CString& url, CString& error)
 ApiResponse CApiClient::CheckHealth(const std::atomic_bool* cancelled) { return Get(L"/api/v1/health", cancelled); }
 ApiResponse CApiClient::Get(const CString& path, const std::atomic_bool* cancelled) { return Request(path, false, cancelled); }
 ApiResponse CApiClient::GetBinary(const CString& path, const std::atomic_bool* cancelled) { return Request(path, true, cancelled); }
-ApiResponse CApiClient::Post(const CString&, const CString&)
-{ ApiResponse response; response.error = L"이번 연결은 GET 조회 전용입니다. POST는 구현하지 않았습니다."; return response; }
+ApiResponse CApiClient::Post(const CString& path, const CString& body, const std::atomic_bool* cancelled)
+{
+    bool allowed=path==L"/api/v1/work-orders/start";
+    const CString prefix=L"/api/v1/work-orders/",suffix=L"/finish";
+    if(path.Left(prefix.GetLength())==prefix&&path.Right(suffix.GetLength())==suffix){
+        const auto id=path.Mid(prefix.GetLength(),path.GetLength()-prefix.GetLength()-suffix.GetLength());
+        allowed=!id.IsEmpty()&&id[0]!=L'0'&&id.FindOneOf(L"0123456789")>=0;
+        for(int i=0;i<id.GetLength();++i)if(id[i]<L'0'||id[i]>L'9')allowed=false;
+        if(_wcstoi64(id,nullptr,10)>INT_MAX)allowed=false;
+    }
+    if(!allowed){ApiResponse r;r.error=L"POST는 기존 WorkOrders 시작/종료 경로만 지원합니다.";return r;}
+    return Request(path,false,cancelled,&body);
+}
 
-ApiResponse CApiClient::Request(const CString& path, bool binary, const std::atomic_bool* cancelled)
+ApiResponse CApiClient::Request(const CString& path, bool binary, const std::atomic_bool* cancelled, const CString* jsonBody)
 {
     ApiResponse response;
     Origin origin;
@@ -161,7 +174,7 @@ ApiResponse CApiClient::Request(const CString& path, bool binary, const std::ato
     WinHttpSetOption(session.value, WINHTTP_OPTION_CONNECT_RETRIES, &retries, sizeof(retries));
     InternetHandle connection(WinHttpConnect(session.value, origin.host, origin.port, 0));
     if (!connection.value) { failed(L"서버 연결"); return response; }
-    InternetHandle request(WinHttpOpenRequest(connection.value, L"GET", path, nullptr,
+    InternetHandle request(WinHttpOpenRequest(connection.value, jsonBody ? L"POST" : L"GET", path, nullptr,
         WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, origin.secure ? WINHTTP_FLAG_SECURE : 0));
     if (!request.value) { failed(L"GET 요청 생성"); return response; }
     if (!WinHttpSetTimeouts(request.value, TimeoutMs, TimeoutMs, TimeoutMs, TimeoutMs))
@@ -183,10 +196,15 @@ ApiResponse CApiClient::Request(const CString& path, bool binary, const std::ato
     if (!WinHttpSetOption(request.value, WINHTTP_OPTION_DISABLE_FEATURE, &disable, sizeof(disable)))
     { failed(L"HTTP 요청 옵션"); return response; }
     const wchar_t* accept = binary ? L"Accept: image/jpeg, image/png, image/bmp\r\nCache-Control: no-cache\r\n"
-        : L"Accept: application/json\r\nCache-Control: no-cache\r\n";
+        : L"Accept: application/json\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-cache\r\n";
+    if(jsonBody&&!jsonBody->IsEmpty()){
+        const auto count=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,*jsonBody,jsonBody->GetLength(),nullptr,0,nullptr,nullptr);
+        if(count<=0||count>8192){response.error=L"작업 JSON UTF-8/크기 오류";return response;}
+        state->outgoing.resize(count);WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,*jsonBody,jsonBody->GetLength(),state->outgoing.data(),count,nullptr,nullptr);
+    }
     if (abort()) return response;
     state->Begin(WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE);
-    if (!WinHttpSendRequest(request.value, accept, static_cast<DWORD>(-1), WINHTTP_NO_REQUEST_DATA, 0, 0, context))
+    if (!WinHttpSendRequest(request.value, accept, static_cast<DWORD>(-1), state->outgoing.empty()?WINHTTP_NO_REQUEST_DATA:state->outgoing.data(), static_cast<DWORD>(state->outgoing.size()), static_cast<DWORD>(state->outgoing.size()), context))
     { failed(L"GET 전송"); return response; }
     if (!WaitForHttp(state, cancelled, started, response)) return response;
     state->Begin(WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE);
@@ -227,7 +245,7 @@ ApiResponse CApiClient::Request(const CString& path, bool binary, const std::ato
         response.body.ReleaseBuffer(count);
         if (!response.body.IsEmpty() && response.body[0] == 0xFEFF) response.body.Delete(0);
     }
-    if (status != 200)
+    if (status != 200 && !(jsonBody && status == 201))
     {
         response.error.Format(L"HTTP %lu · 서버 응답을 확인해 주세요.", status);
         if (!binary)

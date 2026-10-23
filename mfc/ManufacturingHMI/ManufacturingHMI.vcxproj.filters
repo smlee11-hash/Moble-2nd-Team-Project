@@ -18,15 +18,18 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Dialogs\CAlarmDlg.h">
-      <Filter>Dialogs</Filter>
-    </ClInclude>
     <ClInclude Include="Dialogs\CConfigDlg.h">
       <Filter>Dialogs</Filter>
     </ClInclude>
-    <ClInclude Include="Dialogs\CJobRecipeDlg.h">
-      <Filter>Dialogs</Filter>
-    </ClInclude>
+    <ClInclude Include="Dialogs\CJobRecipeDlg.h"><Filter>Dialogs</Filter></ClInclude>
+    <ClInclude Include="Dialogs\CAlarmDlg.h"><Filter>Dialogs</Filter></ClInclude>
+    <ClInclude Include="Models\CurrentInspection.h"><Filter>Models</Filter></ClInclude>
+    <ClInclude Include="Core\CInspectionWorker.h"><Filter>Core</Filter></ClInclude>
+    <ClInclude Include="Core\COperatorManagement.h"><Filter>Core</Filter></ClInclude>
+    <ClCompile Include="Dialogs\CJobRecipeDlg.cpp"><Filter>Dialogs</Filter></ClCompile>
+    <ClCompile Include="Dialogs\CAlarmDlg.cpp"><Filter>Dialogs</Filter></ClCompile>
+    <ClCompile Include="Core\CInspectionWorker.cpp"><Filter>Core</Filter></ClCompile>
+    <ClCompile Include="Core\COperatorManagement.cpp"><Filter>Core</Filter></ClCompile>
     <ClInclude Include="Dialogs\CManualDlg.h">
       <Filter>Dialogs</Filter>
     </ClInclude>
@@ -75,16 +78,16 @@
     <ClInclude Include="Communication\CApiClient.h">
       <Filter>Communication</Filter>
     </ClInclude>
+    <ClInclude Include="Communication\CCameraFrameInbox.h">
+      <Filter>Communication</Filter>
+    </ClInclude>
     <ClInclude Include="Communication\CSerialManager.h">
       <Filter>Communication</Filter>
     </ClInclude>
-    <ClCompile Include="Dialogs\CAlarmDlg.cpp">
-      <Filter>Dialogs</Filter>
-    </ClCompile>
+    <ClInclude Include="Communication\CMegaBenchProtocol.h">
+      <Filter>Communication</Filter>
+    </ClInclude>
     <ClCompile Include="Dialogs\CConfigDlg.cpp">
-      <Filter>Dialogs</Filter>
-    </ClCompile>
-    <ClCompile Include="Dialogs\CJobRecipeDlg.cpp">
       <Filter>Dialogs</Filter>
     </ClCompile>
     <ClCompile Include="Dialogs\CManualDlg.cpp">
@@ -115,6 +118,9 @@
       <Filter>Communication</Filter>
     </ClCompile>
     <ClCompile Include="Communication\CSerialManager.cpp">
+      <Filter>Communication</Filter>
+    </ClCompile>
+    <ClCompile Include="Communication\CMegaBenchProtocol.cpp">
       <Filter>Communication</Filter>
     </ClCompile>
     <ResourceCompile Include="ManufacturingHMI.rc" />

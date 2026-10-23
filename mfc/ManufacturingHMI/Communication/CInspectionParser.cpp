@@ -228,6 +228,24 @@ CString ApiDefectLabel(const CString& code)
     return code.IsEmpty() ? CString(L"—") : code;
 }
 
+CString ApiServerErrorCode(const CString& json)
+{
+    try
+    {
+        if (json.IsEmpty() || json.GetLength() > 65536) return {};
+        JsonApartment apartment;
+        const auto factory = winrt::get_activation_factory<IJsonObjectStatics>(L"Windows.Data.Json.JsonObject");
+        JsonObject object{ nullptr };
+        if (!factory.TryParse(winrt::hstring(json.GetString(), static_cast<uint32_t>(json.GetLength())), object)) return {};
+        const CString code = StringField(object, L"code");
+        if (code.IsEmpty() || code.GetLength() > 64) return {};
+        for (int i = 0; i < code.GetLength(); ++i)
+            if (!(code[i] >= L'A' && code[i] <= L'Z') && !(code[i] >= L'0' && code[i] <= L'9') && code[i] != L'_') return {};
+        return code;
+    }
+    catch (...) { return {}; }
+}
+
 CString ApiServerErrorLabel(const CString& json)
 {
     try

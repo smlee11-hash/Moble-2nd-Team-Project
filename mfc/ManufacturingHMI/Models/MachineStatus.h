@@ -1,12 +1,26 @@
 #pragma once
 #include <afxstr.h>
+#include "../Communication/CMegaBenchProtocol.h"
 
 // MCU report snapshot. Output values do not prove physical motion or discharge.
 struct MachineStatus
 {
+    // Stage-1 serial observations are independent of server inspection IDs.
+    std::uint64_t serialGeneration = 0;
+    ULONGLONG lastSerialTick = 0;
+    ULONGLONG lastTopSensorTick = 0, lastSideSensorTick = 0;
+    CString reportedMcuState, mcuSession, mcuView;
+    std::uint32_t mcuPassage = 0, mcuRequest = 0, lastInspectionRequest = 0;
+    MegaRequestContext requestContext;
+    bool stopRequested = false, stopWritten = false;
     bool connected = false;
     bool fresh = false;
+    // Each known flag is set only by an explicit sensor value in an MCU report.
+    // False by default means unknown, never a received "not detected" value.
+    bool topIrKnown = false;
     bool topIr = false;
+    bool sideIrKnown = false;
+    bool sideIr = false; // One shared position sensor for LEFT/RIGHT inspection.
     bool inspectionBusy = false;
     CString mode = L"UNKNOWN";
     CString state = L"UNKNOWN";
@@ -14,7 +28,6 @@ struct MachineStatus
     CString mainConveyor = L"UNKNOWN";
     CString subConveyor = L"UNKNOWN";
     CString servoState = L"UNKNOWN";
-    CString sidePosition = L"NOT_ESTIMATED";
     CString inspectionId;
     // MCU-reported route acknowledgement is distinct from the AI target route.
     // Empty values mean no matching route report, not successful discharge.
@@ -23,8 +36,27 @@ struct MachineStatus
     CString lastReceived;
     CString faultMessage;
     int faultCode = 0;
-    unsigned sideElapsedMs = 0;
-    unsigned sideTargetMs = 0; // No approved timing parameter has been received.
+    // FINAL-02: reported command preparation, never a second product FSM.
+    CString requestedSession;
+    bool sessionWritten=false, sessionEcho=false, externalSessionConfirmed=false;
+    ULONGLONG lastPongTick=0, preparationTick=0, statusBeginTick=0, auxTick=0;
+    unsigned preparationParts=0;
+    bool preparationComplete=false;
+    bool homeReady[2]={false,false}, axisMoving[2]={false,false};
+    int homeAngle[2]={-1,-1};
+    bool timingReady[3]={false,false,false};
+    bool topClear=false, sideClear=false;
+    bool mainPwmKnown=false, auxKnown=false, auxReady=false, auxStopLatch=false;
+    unsigned mainPwm=0, auxPhase=0;
+    int auxPwm=0, auxPending=0;
+    CString linkPhase;
+    bool operatorEmptyConfirmed=false, resumeConfirmed=false, clearEcho=false;
+    // Optional v0.4 manual extension. Never inferred from old v0.3 reports.
+    bool manualProtocol=false, manualActive=false;
+    ULONGLONG manualTick=0;
+    std::uint32_t manualToken=0;
+    CString manualSession, manualKind, manualResult;
+    int manualTarget[3]={-1,-1,-1};
 };
 
 struct CommandResult

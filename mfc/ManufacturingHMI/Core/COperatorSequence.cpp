@@ -6,7 +6,7 @@ bool CCommandManager::CanBeginOperatorAction(OperatorAction action) const
     const auto& s=m_data.machine;
     if(m_data.simulation||m_pending||m_operatorActive||!m_sender||!s.connected||!s.fresh||
         !s.preparationComplete||!m_data.MegaOutputsOff())return false;
-    if(action==OperatorAction::Prepare)return s.reportedMcuState==L"IDLE"&&!s.stopRequested&&s.auxReady;
+    if(action==OperatorAction::Prepare)return s.reportedMcuState==L"IDLE"&&!s.stopRequested&&s.auxReady&&m_data.EstopBlockedReason().IsEmpty();
     if(action==OperatorAction::NextInspection)return s.reportedMcuState==L"WAIT_CLEAR"&&!s.stopRequested;
     return s.reportedMcuState==L"STOPPED"||s.reportedMcuState==L"FAULT";
 }

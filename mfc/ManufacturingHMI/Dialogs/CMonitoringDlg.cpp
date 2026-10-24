@@ -109,6 +109,7 @@ BEGIN_MESSAGE_MAP(CMonitoringDlg, CHmiPage)
     ON_BN_CLICKED(2141, &CMonitoringDlg::OnQualityDetails)
     ON_BN_CLICKED(2691, &CMonitoringDlg::OnBrowsePassage)
     ON_BN_CLICKED(2692, &CMonitoringDlg::OnBrowseLatest)
+    ON_BN_CLICKED(2698, &CMonitoringDlg::OnShowCurrentInspection)
     ON_EN_CHANGE(2690, &CMonitoringDlg::OnPassageChanged)
 END_MESSAGE_MAP()
 
@@ -135,8 +136,9 @@ void CMonitoringDlg::Build()
         center(Text(CameraStateFirst + i, L"검사 대기", {left[i] + 14, 618, right[i] - 14, 652}, 10, Hmi::Ink, true));
     }
     Panel({0, 670, 820, 884}, L"최근 검사 결과");
-    Text(InspectionNote, L"결과 수신 대기", {185, 678, 676, 703}, 9, Hmi::Ink)
+    Text(InspectionNote, L"결과 수신 대기", {185, 678, 548, 703}, 9, Hmi::Ink)
         .ModifyStyle(SS_TYPEMASK, SS_RIGHT | SS_CENTERIMAGE | SS_ENDELLIPSIS);
+    Button(CurrentInspection,L"현재 검사",{556,676,682,706});
     Button(2697,L"새로고침",{690,676,802,706});
     // Left: the selected product. Right: independent passage search and list.
     const wchar_t* resultLabels[] = {L"검사 ID", L"제품", L"불량 유형", L"누락 핀"};
@@ -153,7 +155,7 @@ void CMonitoringDlg::Build()
     auto& passage=Edit(PassageInput,{458,716,568,748},false,true);
     passage.ModifyStyle(0,ES_NUMBER);passage.SetLimitText(19);
     Button(PassageQuery,L"조회",{578,716,658,748},Hmi::Tone::Blue);
-    Button(LatestQuery,L"최신 결과로",{668,716,802,748});
+    Button(LatestQuery,L"최신 DB 결과",{668,716,802,748});
     auto& recent=List(2695,{414,758,802,842},{{L"회차",58},{L"제품",100},{L"판정",68},{L"생성 시각(KST)",164}});
     recent.SetExtendedStyle(recent.GetExtendedStyle()|LVS_EX_INFOTIP);
     center(Text(BrowseNotice,L"목록 연결 대기",{414,846,802,874},9,Hmi::Ink));
@@ -172,6 +174,9 @@ void CMonitoringDlg::Build()
         m_qualityCards[static_cast<size_t>(i)].Create(L"", WS_CHILD | WS_VISIBLE, {x, 730, x + 266, 862}, this, 2151 + i);
     }
     Panel({0, 896, 820, 1044}, L"운전 상태");
+    Button(2180,L"운전 준비",{166,902,306,934},Hmi::Tone::Blue);
+    Button(2181,L"비움 확인·다음 검사 준비",{314,902,624,934});
+    Button(2182,L"오류 복구",{632,902,802,934});
     center(Text(MachineTitle, L"운전 시작 불가", {16, 948, 220, 974}, 11, Hmi::Red, true));
     center(Text(ReadinessReason, L"Arduino 연결 필요", {230, 948, 802, 974}, 10, Hmi::Ink, true));
     center(Text(SideEstimate, L"점검·설정에서 Arduino를 연결해 주세요.", {16, 980, 802, 1002}, 10, Hmi::Ink));
@@ -278,13 +283,20 @@ void CMonitoringDlg::OnBrowsePassage()
     CString input, path, error; Control(PassageInput)->GetWindowText(input);
     if (!PassagePath(input, path, error)) { m_historyNotice = error; Refresh(); return; }
     m_requestedInspectionPath = path; m_historyNotice.Empty();
+    m_showCurrentInspection=false;
     if (GetParent()) GetParent()->SendMessage(WM_APP + 47);
 }
 void CMonitoringDlg::OnBrowseLatest()
 {
     if (!m_data.apiPolling) return;
     m_requestedInspectionPath = L"/api/v1/mfc/inspections/latest"; m_historyNotice.Empty();
+    m_showCurrentInspection=false;
     if (GetParent()) GetParent()->SendMessage(WM_APP + 47,1);
+}
+void CMonitoringDlg::OnShowCurrentInspection()
+{
+    // This view switch does not inspect, upload, clear, or send a device command.
+    m_showCurrentInspection=true;m_historyNotice.Empty();Refresh();
 }
 void CMonitoringDlg::OnPassageChanged()
 {
@@ -310,8 +322,7 @@ void CMonitoringDlg::Refresh()
 {
     if (!Control(TopImage)) return;
     const auto& current = m_data.currentInspection;
-    const bool browsingHistory = m_data.recentMode ? !m_data.recentLatest : m_data.apiResultPath != L"/api/v1/mfc/inspections/latest";
-    const bool local = !m_data.recentMode&&!browsingHistory&&current.hasContext;
+    const bool local = m_showCurrentInspection&&current.hasContext;
     const auto snapshot = local ? current.inspection : m_data.apiInspection;
     const bool stale = local ? current.stale : m_data.apiInspectionStale;
     m_flow.SetState(m_data.machine); SetText(FlowStatus, m_flow.StateText());
@@ -357,15 +368,19 @@ void CMonitoringDlg::Refresh()
         source = L"과거 기록 · 회차 " + passage + (snapshot && !stale ? CString() : L" · " + source);
     }
     if(m_data.recentMode&&m_data.recentLatest&&snapshot){CString id;id.Format(L"%lld",static_cast<long long>(m_data.recentSelectedPassage));source=(m_data.recentFailed||stale?CString(L"마지막 조회 기록 · 회차 "):CString(L"최신 실제 검사 · 회차 "))+id;}
-    if(local) source=L"현재 회차 · "+current.stateText;
+    if(local) source=(current.stale?CString(L"이전 현재 검사 · "):CString(L"현재 검사 · "))+current.stateText;
     SetText(InspectionNote, source);
     RefreshRecentList();
-    SetText(BrowseNotice,m_historyNotice.IsEmpty()?m_data.recentListStatus:m_historyNotice);
+    CString browseNotice=m_historyNotice.IsEmpty()?m_data.recentListStatus:m_historyNotice;
+    if(local)browseNotice=L"DB 목록 별도 조회 · "+browseNotice;
+    else if(current.hasContext)browseNotice=L"DB 기록 표시 중 · 현재 검사는 위 버튼에서 확인";
+    SetText(BrowseNotice,browseNotice);
     SetTone(BrowseNotice,m_data.recentFailed?Hmi::Tone::Red:Hmi::Tone::Neutral);
     Enable(2697,m_data.apiPolling&&!m_data.recentBusy);
     CString entry, path, pathError; Control(PassageInput)->GetWindowText(entry);
     Enable(PassageQuery, m_data.apiPolling && PassagePath(entry, path, pathError));
-    Enable(LatestQuery,m_data.apiPolling&&(historical||m_data.recentFailed));
+    Enable(LatestQuery,m_data.apiPolling&&(local||historical||m_data.recentFailed));
+    Enable(CurrentInspection,current.hasContext&&!local);
     const auto& cards = m_data.quality.Cards();
     for (size_t i = 0; i < cards.size(); ++i)
     {
@@ -409,6 +424,7 @@ void CMonitoringDlg::Refresh()
     else if (m_data.apiResultState == L"ERROR") result = m_data.apiConnected ? L"조회 실패" : m_data.apiEverConnected ? L"연결 끊김" : L"연결 실패";
     else if (m_data.apiResultState == L"STOPPED") result = L"조회 중지";
     const CString imageState = failedImage ? L"수신 실패 · " + failedChannel : stale && anyImage ? CString(L"마지막 이미지") : waiting ? CString(L"수신 대기") : anyImage ? CString(L"수신 완료") : !applicable ? CString(L"해당 없음") : CString(L"이미지 없음");
+    SetText(2124,L"검사 서버");SetText(2125,L"검사 결과");SetText(2126,L"검사 이미지");
     SetText(SaveLocal, server); SetText(SendServer, result); SetText(SaveDatabase, imageState);
     SetTone(SaveLocal, m_data.apiConnected ? Hmi::Tone::Green : Hmi::Tone::Red);
     SetTone(SendServer, m_data.apiResultState == L"ERROR" ? Hmi::Tone::Red : m_data.apiResultState == L"RECEIVED" && !stale ? Hmi::Tone::Green : Hmi::Tone::Red);

@@ -66,6 +66,7 @@ CConfigDlg::CConfigDlg(CDataManager& data, CCommandManager& commands, CWnd* pare
 {
     m_commands.SetSerialSender([this](const CString& line) { return m_serial.SendLine(line); });
     m_commands.SetRecoveryHandler([this](std::uint64_t generation){return m_serial.AcknowledgeRecovered(generation);});
+    m_commands.SetEnvironmentCancelHandler([this]{m_serial.CancelEnvironmentSettings();});
     m_data.workRequest=[this](const CString& operation,const CString& name,const CString& recipe,int id){
         auto base=ServerUrl();base.Trim();base.TrimRight(L"/");CString error;
         if(!CApiClient::ValidateBaseUrl(base,error)){m_data.Log(error);return false;}
@@ -89,6 +90,7 @@ CConfigDlg::~CConfigDlg()
     // Remove the captured owner before joining the serial worker and destroying controls.
     m_commands.SetSerialSender({});
     m_commands.SetRecoveryHandler({});
+    m_commands.SetEnvironmentCancelHandler({});
     m_data.workRequest={};m_workOrders.Disconnect();
     CloseSerial();
     if(m_advanced && m_advanced->GetSafeHwnd())m_advanced->DestroyWindow();
@@ -141,6 +143,15 @@ void CConfigDlg::Build()
         m_manual.reset();
         Text(ManualHostNotice, L"점검 화면 생성 오류", {20, 442, 1640, 474}, 10, Hmi::Red, true);
     }
+    // Operator workflows remain explicit; the compact manual panel does not
+    // replace SESSION/HOME preparation or empty/recovery acknowledgement.
+    Button(2491,L"운전 준비",{20,660,230,694},Hmi::Tone::Blue);
+    Button(2492,L"비움 확인·다음 검사 준비",{242,660,570,694});
+    Button(2493,L"오류 복구",{582,660,794,694});
+    Button(2494,L"상세 MCU 점검",{806,660,1074,694});
+    Button(OpenJob,L"작업 · 레시피",{1086,660,1358,694});
+    Button(OpenAlarms,L"알람 · 조치",{1370,660,1640,694});
+    Text(2495,L"운전 준비·다음 검사·복구는 명시 요청 후 MCU 응답을 확인합니다. 자동 START 없음.",{20,704,1640,736},10,Hmi::Ink,true);
 }
 
 void CConfigDlg::RefreshCameras()
@@ -165,7 +176,11 @@ void CConfigDlg::Refresh()
     SetTone(McuState,actualMcu&&machine.fresh?Hmi::Tone::Green:Hmi::Tone::Red);
     SetText(McuResponse,!actualMcu?L"대기":machine.fresh?L"설비 상태 수신":L"최신 상태 대기");
     SetTone(McuResponse,actualMcu&&machine.fresh?Hmi::Tone::Green:Hmi::Tone::Red);
-    SetText(McuFeedback,m_mcuFeedback);Control(McuFeedback)->ShowWindow(m_mcuFeedback.IsEmpty()?SW_HIDE:SW_SHOW);
+    CString feedback=m_mcuFeedback;
+    if(actualMcu&&machine.fresh)feedback.Format(L"SESSION=%s 확인=%u | HOME1/2=%u/%u | 준비정보=%u · 상세 MCU에서 NC·출력 확인",
+        machine.mcuSession.GetString(),machine.externalSessionConfirmed,machine.homeReady[0],machine.homeReady[1],machine.preparationComplete);
+    SetText(McuFeedback,feedback);SetTone(McuFeedback,actualMcu&&machine.fresh?Hmi::Tone::Neutral:Hmi::Tone::Red);
+    Control(McuFeedback)->ShowWindow(feedback.IsEmpty()?SW_HIDE:SW_SHOW);
     Enable(McuConnect,m_hasPorts&&!m_serial.IsConnected()&&!machine.connected);
     Enable(McuDisconnect,m_serial.IsConnected()||machine.connected);
     Enable(ComPort,m_hasPorts&&!machine.connected);Enable(RescanPorts,!machine.connected);
@@ -343,6 +358,13 @@ void CConfigDlg::PumpSerial()
         if (event.generation != m_data.machine.serialGeneration) continue;
         if (event.kind == SerialEvent::Kind::Line)
         {
+            if(event.text.rfind("ENV,",0)==0||event.text.rfind("ENV_READY,",0)==0||
+                event.text.rfind("ENV_ACK,",0)==0||event.text.rfind("ENV_ERR,",0)==0){
+                // Environment replies never acknowledge/reject a process command,
+                // and samples never extend Mega preparation/heartbeat freshness.
+                m_commands.ObserveSerialEvent(event);
+                m_data.ApplyEnvironmentLine(event.text,now);continue;
+            }
             if(m_data.ApplyEnvironmentLine(event.text,now))continue;
             m_data.ApplyMegaMessage(ParseMegaBenchLine(event.text), event.generation, now);
             const auto& machine = m_data.machine;
@@ -422,6 +444,7 @@ void CConfigDlg::OnApiUrlChanged()
         GetParent()->SendMessage(WM_APP + 43); // Cancel the old address without blocking its worker.
     Refresh();
 }
+
 CString CConfigDlg::CameraConnectionState(const CString& channel) const
 {
     const int id = channel == L"TOP" ? CameraTopState : channel == L"LEFT" ? CameraLeftState : CameraRightState;

@@ -137,7 +137,6 @@ void YoloTopInspector::judge(TopInspectionResult& r) const {
         r.reason.clear();
         r.defect_codes.clear();
         r.product_type = TopProductType::Unknown;
-        r.product_box.reset();
         r.judgment = TopJudgment::Hold;
         if (whole_product_) {
             // Preserve every raw detection; only qualified candidates determine disposition.
@@ -162,7 +161,6 @@ void YoloTopInspector::judge(TopInspectionResult& r) const {
             const bool camera = d.class_id == camera_ || d.class_id == missing_lens_;
             if (!mcp && !camera) { r.reason = "Unmapped product class"; return; }
             r.product_type = mcp ? TopProductType::MCP3008 : TopProductType::CameraModule;
-            r.product_box=d.box;
             if (d.class_id == missing_label_ || d.class_id == missing_lens_) {
                 r.judgment = TopJudgment::Defect;
                 r.defect_codes.push_back(mcp ? TopDefectCode::McpLabelMissing : TopDefectCode::CamLensMissing);
@@ -178,7 +176,6 @@ void YoloTopInspector::judge(TopInspectionResult& r) const {
             const auto& product = products.front();
             const bool mcp = product.class_id == mcp_;
             r.product_type = mcp ? TopProductType::MCP3008 : TopProductType::CameraModule;
-            r.product_box=product.box;
             const int required = mcp ? label_ : lens_, missing = mcp ? missing_label_ : missing_lens_;
             auto associated = [&](int cls) {
                 return cls >= 0 && std::any_of(r.detections.begin(), r.detections.end(), [&](const TopDetection& d) {

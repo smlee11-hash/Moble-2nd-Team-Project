@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "CCommandManager.h"
 #include "../Models/ManualControlProtocol.h"
+#include <cmath>
 
 namespace
 {
@@ -18,6 +19,36 @@ namespace
 CCommandManager::CCommandManager(CDataManager& data,Clock clock) : m_data(data),m_clock(std::move(clock)) {}
 bool CCommandManager::IsPending() const { return m_pending || m_operatorActive; }
 const CommandResult& CCommandManager::Last() const { return m_last; }
+
+bool CCommandManager::EnvironmentPending() const {return m_pending&&m_last.command.Left(8)==L"ENV_SET,";}
+bool CCommandManager::CanApplyEnvironment() const {
+    return !m_pending&&!m_operatorActive&&m_sender&&m_data.EnvironmentSettingsBlockedReason().IsEmpty();
+}
+bool CCommandManager::ApplyEnvironmentThresholds(double wt,double wh,double ct,double ch){
+    if(!std::isfinite(wt)||!std::isfinite(wh)||!std::isfinite(ct)||!std::isfinite(ch)||
+        wt<0||wt>=ct||ct>60||wh<0||wh>=ch||ch>100||!CanApplyEnvironment())return false;
+    CString wire;wire.Format(L"ENV_SET,%.1f,%.1f,%.1f,%.1f",wt,wh,ct,ch);
+    // Rounding must not turn a valid input pair into equal MCU thresholds.
+    double roundedWt=0,roundedWh=0,roundedCt=0,roundedCh=0;
+    if(swscanf_s(wire.GetString(),L"ENV_SET,%lf,%lf,%lf,%lf",&roundedWt,&roundedWh,&roundedCt,&roundedCh)!=4||
+        roundedWt>=roundedCt||roundedWh>=roundedCh)return false;
+    if(!SubmitReal(wire,L""))return false;
+    m_data.environmentRequested[0]=roundedWt;m_data.environmentRequested[1]=roundedWh;
+    m_data.environmentRequested[2]=roundedCt;m_data.environmentRequested[3]=roundedCh;
+    m_data.environmentPendingCommand=wire;m_data.environmentAwaitingAck=false;m_data.environmentSentTick=0;
+    m_environmentEpoch=m_data.m_connectionEpoch;m_environmentGeneration=m_data.machine.serialGeneration;
+    m_data.environmentApplyNotice=L"MCU 환경 기준 송신 대기 · 적용 확인 전";
+    m_data.AddEnvironmentAudit(L"MCU 설정 요청",wire);return true;
+}
+void CCommandManager::FinishEnvironment(const CString& notice,bool success,bool uncertain){
+    if(m_cancelEnvironment)m_cancelEnvironment();
+    m_data.environmentPendingCommand.Empty();m_data.environmentAwaitingAck=false;
+    m_data.environmentApplyUncertain=uncertain;
+    m_data.environmentApplyNotice=notice;m_data.AddEnvironmentAudit(success?L"MCU 설정 적용 성공":L"MCU 설정 미확인/거부",notice);
+    m_pending=false;m_data.m_commandPending=false;m_last.phase=success?L"REPORT_RECEIVED":L"OUTCOME_UNKNOWN";
+    m_last.reason=success?CString():notice;m_last.statusText=notice;
+    m_last.ackText=success?L"일치하는 MCU ENV_ACK 확인 · 재부팅 시 기본값 복귀":L"MCU 환경 설정 완료 미확인 · 자동 재시도 없음";
+}
 
 bool CCommandManager::CheckRequest(const CString& command, const CString& argument, CString& reason) const
 {
@@ -143,6 +174,23 @@ void CCommandManager::Unknown(const CString& reason)
 void CCommandManager::Tick(ULONGLONG now)
 {
     if (!m_data.simulation) {
+        const bool guardedPending=m_pending&&(m_last.command==L"HOME1"||m_last.command==L"HOME2"||m_last.command==L"START"||m_last.command.Left(7)==L"MANUAL "||EnvironmentPending());
+        if(!m_data.machine.stopRequested&&!m_data.EstopBlockedReason().IsEmpty()&&
+            (guardedPending||(m_operatorActive&&m_operatorAction==OperatorAction::Prepare))){
+            m_data.Log(L"[ESTOP 입력 제한] 준비·동작·환경 설정 중단 · STOP 우선");Submit(L"AUTO_STOP");return;
+        }
+        if(EnvironmentPending()){
+            if(!m_data.machine.connected||m_environmentEpoch!=m_data.m_connectionEpoch||m_environmentGeneration!=m_data.machine.serialGeneration||
+                !m_data.EnvironmentSettingsBlockedReason().IsEmpty()){
+                FinishEnvironment(L"STOP·통신/MCU 상태 변경으로 환경 설정 취소 · 적용 여부 미확인",false,true);
+            }else{
+                const auto since=m_written?m_data.environmentSentTick:m_submittedAt;
+                if(now>=since&&now-since>=4500)FinishEnvironment(m_written?
+                    L"MCU ENV_ACK 4.5초 시간초과 · 적용 여부 미확인 · 자동 재시도 없음":
+                    L"MCU 환경 설정 OS 송신 시간초과 · 자동 재시도 없음",false,m_written);
+                return;
+            }
+        }
         AdvanceOperatorAction(now);
         if(m_pending&&m_last.command==L"START"&&!m_data.WorkBlockedReason().IsEmpty()&&!m_data.machine.stopRequested){
             m_data.Log(L"[START 취소] 서버 작업 유효성 변경 · STOP 우선");Submit(L"AUTO_STOP");
@@ -270,6 +318,7 @@ CString CCommandManager::RealBlockedReason(const CString& command,const CString&
     if(IsStop(command))return {};
     if(m_operatorActive&&!m_operatorIssuing)return L"준비·복구 절차 처리 중 · STOP은 우선 허용";
     if(m_pending)return L"이전 요청 보고 대기 중 · STOP은 우선 허용";
+    if(command.Left(8)==L"ENV_SET,")return m_data.EnvironmentSettingsBlockedReason();
     if(command==L"STATUS"||command==L"LINK_STATUS"||command==L"HELP")return {};
     if(command==L"MANUAL"){
         manual_control::Request request;
@@ -294,7 +343,8 @@ bool CCommandManager::SubmitReal(const CString& command,const CString& argument)
     const auto reason=RealBlockedReason(command,argument);
     if(!reason.IsEmpty()){m_data.Log(L"[요청 차단] "+reason);return false;}
     const bool stop=IsStop(command);
-    if(stop){EndOperatorAction(L"STOP 요청으로 절차 중단 · 다음 명령 없음");m_pending=false;m_data.m_commandPending=false;m_data.MarkSerialStopRequested();}
+    if(stop){if(EnvironmentPending())FinishEnvironment(L"STOP 요청으로 환경 설정 취소 · 적용 여부 미확인",false,true);
+        EndOperatorAction(L"STOP 요청으로 절차 중단 · 다음 명령 없음");m_pending=false;m_data.m_commandPending=false;m_data.MarkSerialStopRequested();}
     CString wire=stop?CString(L"!"):command;
     if(command==L"MANUAL"){
         m_manualToken=m_sequence+1;m_manualDoneEvidence=false;
@@ -311,7 +361,7 @@ bool CCommandManager::SubmitReal(const CString& command,const CString& argument)
     if(wire==L"BENCH")m_data.MarkSerialStopRequested();
     m_last={};m_last.id.Format(L"LOCAL-SERIAL-%05u",++m_sequence);
     m_last.command=wire;m_last.argument=argument;m_realStop=stop;m_written=m_acked=m_reportEvidence=false;m_writtenSequence=0;
-    if(!stop&&wire!=L"STATUS"&&wire!=L"HELP"&&wire!=L"LINK_STATUS")m_data.machine.preparationComplete=false;
+    if(!stop&&wire!=L"STATUS"&&wire!=L"HELP"&&wire!=L"LINK_STATUS"&&wire.Left(8)!=L"ENV_SET,")m_data.machine.preparationComplete=false;
     if(!m_sender(wire)){Unknown(L"송신 대기열 등록 실패 · MCU 접수 미확인");return false;}
     m_connectionEpoch=m_data.m_connectionEpoch;m_submittedAt=m_clock?m_clock():GetTickCount64();
     m_pending=true;m_data.m_commandPending=true;m_last.phase=L"QUEUED";
@@ -323,6 +373,37 @@ void CCommandManager::ObserveReal(const SerialEvent& event)
 {
     auto& s=m_data.machine;
     if(event.generation!=s.serialGeneration)return;
+    const auto incoming=event.kind==SerialEvent::Kind::Line?ParseMegaBenchLine(event.text):MegaMessage{};
+    const bool guardedPending=m_pending&&(m_last.command==L"HOME1"||m_last.command==L"HOME2"||m_last.command==L"START"||m_last.command.Left(7)==L"MANUAL "||EnvironmentPending());
+    if(event.kind==SerialEvent::Kind::Line&&(event.text.rfind("ESTOP_PIN=",0)==0||incoming.fields.count("NC_OPEN")||incoming.fields.count("LATCH"))&&!s.stopRequested&&
+        !m_data.EstopBlockedReason().IsEmpty()&&
+        (guardedPending||(m_operatorActive&&m_operatorAction==OperatorAction::Prepare))){
+        m_data.Log(L"[ESTOP 보고] 준비·동작 요청 취소 · STOP 우선, 자동 재개 없음");Submit(L"AUTO_STOP");return;
+    }
+    const bool envReply=event.kind==SerialEvent::Kind::Line&&
+        (event.text.rfind("ENV_ACK,",0)==0||event.text.rfind("ENV_ERR,",0)==0||event.text.rfind("ENV_READY,",0)==0);
+    if(EnvironmentPending()&&(event.kind==SerialEvent::Kind::Error||m_environmentEpoch!=m_data.m_connectionEpoch||
+        m_environmentGeneration!=s.serialGeneration||event.text.rfind("ENV_READY,",0)==0||
+        (event.kind==SerialEvent::Kind::Line&&(ParseMegaBenchLine(event.text).kind==MegaMessageKind::Boot||ParseMegaBenchLine(event.text).kind==MegaMessageKind::Halt)))){
+        FinishEnvironment(L"통신 단절·MCU 재부팅·정지 보고로 환경 설정 취소 · 자동 재시도 없음",false,true);return;
+    }
+    if(envReply){
+        if(!EnvironmentPending()||!m_written||event.sequence<=m_writtenSequence)return;
+        if(event.text.rfind("ENV_ERR,",0)==0){FinishEnvironment(L"MCU 환경 설정 거부: "+CString(event.text.c_str()),false);return;}
+        const auto now=m_clock?m_clock():GetTickCount64();
+        if(now<m_data.environmentSentTick||now-m_data.environmentSentTick>=4500){FinishEnvironment(L"기한 이후 ENV_ACK · 적용 여부 미확인",false,true);return;}
+        CString expected=L"ENV_ACK,SET,"+m_last.command.Mid(8);
+        if(event.text!=CStringA(expected).GetString()){
+            m_data.AddEnvironmentAudit(L"MCU ACK 미일치",L"요청한 환경 기준과 일치하지 않아 적용 성공으로 처리하지 않음");return;
+        }
+        if(!m_data.EnvironmentSettingsBlockedReason().IsEmpty()){
+            FinishEnvironment(L"ENV_ACK 수신 시 MCU 상태 변경 · 설정 성공 판정 보류",false,true);return;
+        }
+        FinishEnvironment(L"MCU 환경 기준 적용 확인(일치 ACK) · 재부팅 시 기본값 복귀",true);return;
+    }
+    if(EnvironmentPending()&&event.kind==SerialEvent::Kind::Line&&ParseMegaBenchLine(event.text).kind==MegaMessageKind::Error){
+        FinishEnvironment(L"환경 설정 대기 중 MCU 오류 보고 · 적용 여부 미확인: "+CString(event.text.c_str()),false,true);return;
+    }
     if(event.kind==SerialEvent::Kind::Error){if(m_pending)Unknown(L"Serial I/O 오류 · 자동 재전송 없음");return;}
     if(m_pending&&m_connectionEpoch!=m_data.m_connectionEpoch){Unknown(L"MCU 재부팅/연결 세대 변경 · 준비 무효");return;}
     if(!m_pending)return;
@@ -331,6 +412,11 @@ void CCommandManager::ObserveReal(const SerialEvent& event)
         m_written=true;m_writtenSequence=event.sequence;m_last.phase=L"WRITTEN";
         m_last.ackText=L"OS 송신 완료 · MCU 접수와 별개";
         if(m_realStop)m_data.MarkSerialStopWritten();
+        if(EnvironmentPending()){
+            m_data.environmentPendingCommand.Empty();m_data.environmentAwaitingAck=true;
+            m_data.environmentSentTick=m_clock?m_clock():GetTickCount64();
+            m_data.environmentApplyNotice=L"환경 기준 OS 송신 완료 · MCU 일치 ACK 대기 · 아직 적용 확인 전";return;
+        }
         if(m_last.command.Left(8)==L"SESSION ")s.sessionWritten=true;
         if(!m_realStop&&m_last.command!=L"STATUS"&&m_last.command!=L"HELP"&&m_last.command!=L"LINK_STATUS")m_sender(L"STATUS");
     }

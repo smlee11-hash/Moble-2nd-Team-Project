@@ -124,8 +124,8 @@ void CVisionIntegration::Publish(const integration::Reply& result){
         const bool defect=result.top=="DEFECT"||result.left=="DEFECT"||result.right=="DEFECT";
         if(!result.finalization_pending()){
             snapshot->executionStatus=L"COMPLETED";
-            snapshot->finalJudgment=defect?L"DEFECT":hold?L"HOLD":L"PASS";
-        } // Server bundle-defect-first-v1; raw channels and MCU routing stay unchanged.
+            snapshot->finalJudgment=hold?L"HOLD":defect?L"DEFECT":L"PASS";
+        } // Keep the current mixed DEFECT/HOLD decision pending until its policy is selected.
     }
     const std::string states[]={result.top,result.left,result.right};
     const std::vector<unsigned char>* images[]={&result.top_png,&result.left_png,&result.right_png};

@@ -32,12 +32,14 @@ $dependencies = [IO.File]::ReadAllText($dependencyFile).Replace('\', '/').ToLowe
 foreach ($relativeSource in @(
     '..\..\bench\main_sorting_test\main_sorting_test.ino',
     '..\..\..\sorting\bench\aux_sensorless_main_bridge_D11\aux_sensorless_main_bridge_D11.ino',
-    'ManualControl.inc'
+    'ManualControl.inc',
+    'EnvironmentMonitor.inc',
+    'EstopInput.inc'
 )) {
     $expectedSource = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot $relativeSource)).Replace('\', '/').ToLowerInvariant()
     if (-not $dependencies.Contains($expectedSource)) {
         throw "Wrong source tree compiled: $relativeSource. Use this firmware folder's build\mega path; do not upload this build."
     }
 }
-Write-Output 'SOURCE_TREE_VERIFIED: manual firmware MAIN / AUX / ManualControl'
+Write-Output 'SOURCE_TREE_VERIFIED: MAIN / AUX / ManualControl / EnvironmentMonitor / EstopInput'
 # Deliberately no port selection, upload or device command.

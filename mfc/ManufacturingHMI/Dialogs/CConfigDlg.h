@@ -17,8 +17,8 @@ class CConfigDlg : public CHmiPage
 public:
     CConfigDlg(CDataManager& data, CCommandManager& commands, CWnd* parent = nullptr);
     ~CConfigDlg() override;
-    CSize LayoutSize() const override { return {1660, 660}; }
-    int MinimumContentHeight() const override {return 660;}
+    CSize LayoutSize() const override { return {1660, 740}; }
+    int MinimumContentHeight() const override {return 740;}
     CString CameraConnectionState(const CString& channel) const;
     void Build() override;
     void Refresh() override;

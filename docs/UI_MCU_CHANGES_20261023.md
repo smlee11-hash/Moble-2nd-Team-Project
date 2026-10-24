@@ -61,6 +61,7 @@
 | `docs/images/mfc-ui-20261023/operation.png` | added | integrated baseline + current request |
 | `docs/images/mfc-ui-20261023/settings.png` | added | integrated baseline + current request |
 | `docs/images/mfc-ui-20261023/work-recipe.png` | added | integrated baseline + current request |
+| `docs/양승희_MFC_최종통합_변경전달_20261023.md` | added | integrated baseline + current request |
 | `integration/pc/CMakeLists.txt` | modified | integrated baseline + current request |
 | `integration/pc/MfcIntegration.props` | modified | integrated baseline + current request |
 | `integration/pc/README.md` | modified | integrated baseline + current request |

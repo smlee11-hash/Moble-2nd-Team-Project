@@ -1,30 +1,28 @@
-> **팀장 통합 기준 — PC 유지 / Pi 별도 준비 (2026-10-24)**
-> - `server/api/`: PC에서 실행·검증한 공통 API 소스. PC 실행 방식은 유지한다. Pi 전용으로 덮어쓴 폴더가 아니다.
-> - `server/flask_app/`: PC·Pi에서 공통으로 사용하는 Flask 소스. 서버 주소 등 실행 환경 설정을 각각 적용한다.
-> - `server/pi_migration/`: 위 공통 소스를 Linux ARM64용으로 빌드하고 Pi 설정·설치·실행을 준비하는 별도 도구와 절차. 독립된 두 번째 API 소스가 아니다.
-> - `mfc/`·`integration/pc/`·`vision/runtime/`: 카메라·Arduino를 연결한 Windows 검사 PC에서 실행한다. 서버를 Pi로 옮겨도 이 프로그램까지 Pi로 옮기지 않는다.
-> - GitHub에는 소스·설치 도구·문서만 올린다. PC 개인 설정·실행본·실제 검사 사진은 로컬 백업/USB 이전 자료로 보관한다.
-> - **실제 Pi 배포는 아직 하지 않았다.** 통합 시 PC와 Pi의 API를 동시에 운영 대상으로 사용하지 말고, 이전 검증 후 MFC·Flask의 API 주소를 Pi로 전환한다. 실패 시 PC 복귀 절차를 따른다.
-> - 아래 과거 날짜의 실행·미게시·브랜치 동기화 설명은 이력이다. 현재 통합 범위와 실행 기준은 이 안내를 우선한다.
+## 2026-10-24 22:11 KST — 현재 통합본 main 반영 승인·게시 준비
 
-# 최신 변경 — 2026-10-24 / feature/opencv
+사용자가 현재 버전의 main 게시를 명시 승인했다. 최신 `feature/opencv ad11797`의 API/Flask/DB/Pi 도구를 보존하고, 검증한 최신 MFC 결합·환경 D18/NC D26·S3우157°/보조9500ms·현재640×480/기존 YOLO를 결합했다. 새 YOLO는 출처/설정/ONNX/PT 전체를 비활성 비교 후보로만 포함한다. 개인INI/검사사진/outbox/DB/비밀/실행산출물은 제외한다.
 
-사용자 요청으로 이 브랜치에 해상도·MFC·Flask·서버 Pi 이전 준비를 반영했다. 아래 10/23 이전 안내는 당시 이력이며 최신 범위는 이 표와 [전체 변경·검증](docs/UPDATE_20261024.md)을 우선한다. main과 다른 담당 브랜치는 변경하지 않는다.
+게시 폴더에서 MFC/API Release·PC43/MFC111·API24/26/19·Mega64058B/실제참조·환경/AVR/NC/라벨/수동·경로66·Flask구문/브라우저스크립트 검증을 수행했다. Flask Python 기능 시험 재실행은 패키지 부재로 미실행이며 새 설치 없음. 기존 후보 Debug/Release 및 제어/품질/최근50/재전송 검증과 이번 결과를 구분한다. DEFECT+HOLD·하드웨어 미해결 사항을 유지한다.
 
-| 항목 | 이번 반영 | 남은 실제 확인 |
-| --- | --- | --- |
-| 해상도 향상 | 공통 1600×1200·MJPEG·30fps 요청. 기존 640×480 검사 유지, TOP/SIDE 4:3 확대 PNG | 실촬영 해상도·FPS·USB·화질 |
-| MFC | 최신 운전 UI·최근 DB50건/과거 회차·상세 사진·서버 품질/알림·실패 보관/재전송 | 실물 운전·장애 공동 시험 |
-| Flask 변경 | 최신 웹에서 가상 점검 알림 시험 제거. 실제 조회·사진 확대·기간 CSV 유지 | Pi 운영본 반영 |
-| 서버 Pi 이전 | PC 백업 유지, ARM64 USB 묶음 재생성·설치·설정·자동 시작·복귀 문서 | 실제 Pi 설치·저장·재부팅 |
+이 게시의 기준은 [main 반영 구성/실행/미검증](docs/MAIN_RELEASE_20261024.md)이다. 다른 원격 브랜치는 이번에 갱신하지 않는다. 기존 모든 작업물/미커밋/사용 중 MFC는 보존하며 장비/운영 데이터/서버 배포를 조작하지 않는다. 아래 Git 금지/구 후보 server 설명은 각 작성 당시 이력이다.
 
-[카메라/전송 구현](docs/CAMERA_TRANSFER_1600_20261023.md) · [MFC](mfc/README.md) · [Flask](server/flask_app/README.md) · [Pi 이전 도구/USB 생성](server/pi_migration/README.md) · [서버 API](server/api/README.md)
+## 2026-10-24 21:13 KST — 최신 MFC 결합·장비 없는 검증 완료
 
-**서버 필수 기록:** 남아 있는 `MfcInspectionService.cs`는 미사용 참고 파일이다. 현재 실제 조회는 QueryService/Mapper를 사용한다. 제품 최종 판정은 **DEFECT → HOLD → PASS**이며 개별 카메라 HOLD는 보존한다. 기간·검색 조건 CSV와 최근50건 API는 각각 **Flask/MFC 담당자 요청으로 추가한 기능**이다.
+사용자 승인으로 기존 `final-mfc-ui-integration-20261023`을 보존한 별도 `tmp/final-mfc-merged-20261024` 후보에서 feature/opencv ad11797의 최신 MFC를 기존 통합 제어와 결합했다. 실행은 후보의 `mfc/x64/Release/ManufacturingHMI.exe`다. 새 후보는 파일 폴더이며 Git 커밋/푸시/PR/병합은 하지 않았다. 기존 원본827파일 SHA256 동일·삭제0·기존 게시 checkout HEAD/dirty 동일.
 
-실제 검사 PNG·실행본·wheel·outbox·개인 INI·비밀번호는 게시하지 않았다. Pi 실행본은 [생성 도구](server/pi_migration/build_usb_bundle.ps1)로 로컬에서 만든다. 현재 실제 Pi 이전 완료를 뜻하지 않는다.
+최신 UI·최근DB50·사진 검증/유지·서버 품질 알림/ACK·원문 고정 재전송을 반영하고, 일반3절차/상세8명령·기존 단일Serial/STOP·ENV 일치ACK/NC·혼합 검사/CameraFresh/작업·저장 대응을 보존했다. Arduino·모델·알고리즘·640×480·S3우157°/보조9500ms·서버/DB/Flask는 변경하지 않았다. 새 서버 기능은 최신 서버 계약 제공이 필요하며 이번에 서버 묶음을 반입/배포하지 않았다.
+
+이번 후보에서 Debug/Release 성공. 환경135·NC122·수동136·FINAL02 113·작업46·STATUS401·혼합87·시작설정48·운전복구/품질189·회차조회81·품질HTTP24+4·재전송33+44·Windows잠금14·최근50/UI101·작업HTTP11·PC각43·MFC111·네이티브UI111(실패0) 통과. MemoryChannel/저장사진/실제ONNX/임시파일/loopback HTTP만 사용했다. 실물/COM/카메라/운영 API/DB/Pi는 미실행.
+
+기존 사용자 INI는 바이트 동일하며 이 PC의 ApiEnabled=1 설정을 유지한다. 기존 outbox357파일/90,509,090바이트를 해시 대조해 복사했다(completed31·검사증거35·pending0). 재전송/실제 저장은 하지 않았다. 기존 실제 flash/EEPROM 백업은 원본 build 이력에 남아 있다.
+
+다음은 새 후보와 최신 운영 서버의 연결 확인 및 변경 접점 실물 검증이다. 완료한 Arduino·카메라 개별 시험을 다시 초기화하지 않는다. 기존 부저 무음·S2/S3 반복성·USER_BANG·NC 실물/판정정책 문제는 남아 있다. [전체 보고](docs/MFC_MERGE_REPORT_20261024.md) · [사용법](docs/MFC_통합본_간단사용법_20261024.md). 아래 날짜별 설명은 작성 당시 이력이다.
 
 # 최종 통합 공통 개발 기준 — 2026-10-23
+
+**현재 로컬 추가 작업:** [DHT11 환경·D26 NC 입력 통합 적용 결과](docs/ENVIRONMENT_ESTOP_DEPLOYMENT_20261023.md). COM4 최종 업로드·검증과 온습도20회 연속 정상 수신·NC 해제 입력을 확인했다. 기존 공정·S3 우157°·보조9.5초는 유지한다. 실제 버튼 누름/복구·MFC 환경 화면·부저·분류 동시 시험은 남아 있고 이 추가 작업은 Git에 게시하지 않았다.
+
+**양승희 전달 문서:** [이전 Git·최신 ZIP 대비 MFC 변경 규모, 연결 기능, 후속 작업](docs/양승희_MFC_최종통합_변경전달_20261023.md). 현재 로컬에서 작성한 전달 자료이며 별도 Git 게시 전이다.
 
 **현재 수정할 위치:** [담당별 실행 소스·빌드·동기화 안내](docs/SOURCE_LAYOUT.md). 실제 Mega 코드는 `arduino/integration/main_aux_sorting/`와 루트의 메인·보조 코어, 실제 TOP/SIDE/촬영 코드는 `vision/runtime/`으로 정리했다. 예전 독립 코드는 `archive/standalone/`에 보존했다. 아래 이전 보고의 경로·해시는 당시 기록이다.
 

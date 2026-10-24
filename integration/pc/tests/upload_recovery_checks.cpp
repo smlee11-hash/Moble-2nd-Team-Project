@@ -48,7 +48,11 @@ int wmain(int argc,wchar_t** argv){
         Box forced(root/"forced");auto f=seed(forced,"forced");save(f,{url,false,4,999999});answer={false,false,true,"timeout","",""};r=recover(forced,url,false,true,1,bind,sender);check(r.pending==1&&load(f).attempts==5,"manual retry not preserved");
         Box bounded(root/"bounded");seed(bounded,"one");seed(bounded,"two");old=sends;r=recover(bounded,url,false,false,1,bind,sender);check(sends==old+1&&r.pending==2,"unbounded parallel retries");
         Box disk(root/"disk");seed(disk,"disk");disk.failReceipt=true;answer={true,false,false,"saved","91","{saved:true}"};r=recover(disk,url,false,true,1,bind,sender);check(r.completed==0&&r.review==1,"disk receipt failure falsely completed");
-        Reply mixed;mixed.top="DEFECT";mixed.left="HOLD";mixed.right="PASS";check(!mixed.finalization_pending(),"mixed completed result blocked");
+        // This MFC-only merge preserves the existing unresolved aggregate policy.
+        // Retry only already-frozen eligible uploads; do not invent a new final disposition.
+        Reply mixed;mixed.top="DEFECT";mixed.left="HOLD";mixed.right="PASS";
+        check(mixed.finalization_pending(),"existing mixed DEFECT/HOLD decision remains pending");
+        mixed.left="DEFECT";check(!mixed.finalization_pending(),"confirmed label and pin defects remain eligible");
         std::cout<<"PASS "<<count<<" recovery orchestration checks; real disk sidecars, fake Outbox/HTTP, no devices or DB\n";return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }

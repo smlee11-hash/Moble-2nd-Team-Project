@@ -1,6 +1,6 @@
-#pragma once
-#include "../Communication/CRecentInspectionReader.h"
+﻿#pragma once
 #include "../Models/MachineStatus.h"
+#include "../Communication/CRecentInspectionReader.h"
 #include "../Models/InspectionResult.h"
 #include "../Models/QualityAlert.h"
 #include "../Models/JobRecipe.h"
@@ -31,6 +31,9 @@ public:
     explicit CDataManager(bool demoFixture = false);
 
     bool ApplyEnvironmentLine(const std::string&, ULONGLONG now);
+    CString EnvironmentSettingsBlockedReason() const;
+    CString EstopBlockedReason(bool allowRecoveryLatch=false) const;
+    bool environmentProtocol=false, environmentApplyUncertain=false;
     Environment::History environmentHistory{300};
     ULONGLONG environmentLastReceivedTick=0;
     CString environmentLastEvent;

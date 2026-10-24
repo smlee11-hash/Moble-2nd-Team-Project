@@ -51,12 +51,13 @@ int wmain(int argc, wchar_t** argv) {
         Check(earlier.inspection && earlier.inspection->passageId == 7, "explicit ID returned latest");
         Check(earlier.inspection->cameras[0].imageBytes != nullptr, "explicit image missing");
         auto mismatch = Read(base, 8, ApiReadEvent::Kind::Failure);
-        Check(!mismatch.success && !mismatch.inspection && mismatch.error.Find(L"불일치") >= 0, "mismatch not rejected before publication");
-        auto missing = Read(base, 9, ApiReadEvent::Kind::Failure);
-        Check(missing.httpStatus == 404, "missing passage not a failure");
+        Check(!mismatch.success && !mismatch.inspection && mismatch.error.Find(L"회차") >= 0 && mismatch.error.Find(L"응답") >= 0, "mismatch not rejected before publication");
+        auto missing = Read(base, 9, ApiReadEvent::Kind::NoInspection);
+        Check(missing.httpStatus == 404 && !missing.inspection, "missing passage reported empty without another passage");
         Mode(base, L"empty");
         Check(Read(base, 0, ApiReadEvent::Kind::NoInspection).httpStatus == 404, "latest empty contract changed");
-        Check(Read(base, 7, ApiReadEvent::Kind::Failure).httpStatus == 404, "explicit empty incorrectly treated as latest empty");
+        const auto explicitEmpty=Read(base, 7, ApiReadEvent::Kind::NoInspection);
+        Check(explicitEmpty.httpStatus == 404 && !explicitEmpty.inspection, "explicit empty is not a latest-query fallback");
         Mode(base, L"bad404");
         Check(Read(base, 0, ApiReadEvent::Kind::Failure).httpStatus == 404, "unrelated 404 treated as empty");
         Mode(base, L"unavailable");
@@ -70,9 +71,10 @@ int wmain(int argc, wchar_t** argv) {
         Mode(base, L"normal");
         CInspectionReader reader;
         for (const auto id : {0LL, -1LL}) {
-            bool rejected = false;
-            try { reader.Start(base, id); } catch (const std::invalid_argument&) { rejected = true; }
-            Check(rejected, "nonpositive explicit ID accepted");
+            const auto rejectedGeneration=reader.Start(base,id);
+            ApiReadEvent rejected;
+            Check(reader.TryPop(rejected)&&rejected.generation==rejectedGeneration&&
+                !rejected.success&&!rejected.inspection&&!rejected.error.IsEmpty(), "nonpositive explicit ID rejected synchronously without HTTP");
         }
         const auto first = reader.Start(base, 12);
         std::this_thread::sleep_for(std::chrono::milliseconds(60));

@@ -108,3 +108,7 @@ integration/pc/config/*.local.ini
 
 # Reuse the already-reviewed inference artifact, without replacing TOP training assets.
 !integration/pc/assets/top_yolo_46fd595.onnx
+
+# Explicit inactive YOLO comparison artifacts; default model is unchanged.
+!integration/pc/assets/candidates/yolo_d8a7332_20261023/best.onnx
+!integration/pc/assets/candidates/yolo_d8a7332_20261023/best.pt

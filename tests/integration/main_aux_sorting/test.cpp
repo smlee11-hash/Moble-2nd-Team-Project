@@ -35,6 +35,7 @@ void allOff() {
 void reset(uint32_t now = 0) {
   hostNow = now;
   std::fill(std::begin(hostInputs),std::end(hostInputs),HIGH);
+  hostInputs[26] = LOW; // Current physical NC contact connected/released; OPEN tests override explicitly.
   std::fill(std::begin(hostOutputs),std::end(hostOutputs),0);
   std::fill(std::begin(hostModes),std::end(hostModes),-1);
   hostWrites.clear(); hostServoEvents.clear(); Serial = FakeSerial{};

@@ -3,7 +3,6 @@
 #define NOMINMAX
 #include <Windows.h>
 #include "automatic/camera_frames.h"
-#include "automatic/camera_modes.h"
 #include <opencv2/imgproc.hpp>
 #include <array>
 #include <chrono>
@@ -58,8 +57,8 @@ int wmain(int argc, wchar_t** argv) {
         settings.top_device = device_number(argv[4]);
         settings.left_device = device_number(argv[5]);
         settings.right_device = device_number(argv[6]);
-        settings.top_width = COMMON_CAPTURE_WIDTH;
-        settings.top_height = COMMON_CAPTURE_HEIGHT;
+        settings.top_width = 640;
+        settings.top_height = 480;
         settings.backend = cv::CAP_DSHOW;
         settings.backend_name = "dshow";
         const std::array<int, 3> devices{settings.top_device, settings.left_device, settings.right_device};
@@ -110,7 +109,7 @@ int wmain(int argc, wchar_t** argv) {
                         for (int role = 0; role < 3; ++role) {
                             const Sample sample = pending[role].get();
                             const bool ok = sample.error.empty() && !sample.image.empty()
-                                && sample.image.size() == cv::Size(COMMON_CAPTURE_WIDTH, COMMON_CAPTURE_HEIGHT);
+                                && sample.image.size() == cv::Size(640, 480);
                             rows << cycle << ',' << round << ',' << ROLES[role] << ',' << devices[role]
                                  << ',' << sample.image.cols << ',' << sample.image.rows << ',' << sample.wait_ms
                                  << ',' << (ok ? 1 : 0) << '\n';
@@ -136,8 +135,7 @@ int wmain(int argc, wchar_t** argv) {
                 const std::string stem = "cycle" + std::to_string(cycle) + "_" + ROLES[role];
                 if (!save_png(output / (stem + ".png"), latest[role]))
                     throw std::runtime_error("Cannot save camera frame");
-                cv::Mat preview;cv::resize(latest[role],preview,{640,480},0,0,cv::INTER_AREA);
-                preview.copyTo(contact(cv::Rect(role * 640, 40, 640, 480)));
+                latest[role].copyTo(contact(cv::Rect(role * 640, 40, 640, 480)));
                 cv::putText(contact, std::string(ROLES[role]) + " / device " + std::to_string(devices[role]),
                     cv::Point(role * 640 + 12, 28), cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(255, 255, 255), 1);
             }

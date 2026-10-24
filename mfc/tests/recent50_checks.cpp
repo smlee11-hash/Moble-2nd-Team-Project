@@ -7,6 +7,12 @@ class CHmiUiSmokeApp:public CWinApp {
     int count=0;std::ofstream log;
     void Check(bool v,const char* name){++count;log<<(v?"PASS ":"FAIL ")<<name<<'\n';log.flush();if(!v)throw std::runtime_error(name);}
     template<class F>void Wait(F f,const char* name){const auto end=GetTickCount64()+10000;while(!f()&&GetTickCount64()<end)Sleep(10);Check(f(),name);}
+    void Capture(CWnd& owner,const wchar_t* path){
+        CRect size;owner.GetClientRect(size);CImage image;image.Create(size.Width(),size.Height(),32);
+        const HDC dc=image.GetDC();owner.ShowWindow(SW_SHOWNOACTIVATE);owner.UpdateWindow();
+        ::PrintWindow(owner.GetSafeHwnd(),dc,PW_CLIENTONLY);owner.ShowWindow(SW_HIDE);image.ReleaseDC();
+        Check(SUCCEEDED(image.Save(path)),"native UI image capture saved");
+    }
     CString Row(int id,const CString& judgment=L"\"PASS\"",const CString& execution=L"COMPLETED",const CString& time=L"2026-10-23T05:20:00.1234567+00:00"){
         CString s;s.Format(L"{\"passage_id\":%d,\"inspection_id\":\"passage:%d\",\"component_type\":\"MCP3008\",\"execution_status\":\"%s\",\"final_judgment\":%s,\"created_at\":\"%s\"}",id,id,execution.GetString(),judgment.GetString(),time.GetString());return s;
     }
@@ -50,11 +56,32 @@ public:int Run(const CString& base){
         Wait([&]{dialog.DrainApiEvents();return data.apiInspection!=nullptr;},"existing detail API receives selected passage");
         Wait([&]{dialog.DrainApiEvents();return data.apiInspection&&data.apiInspection->cameras[2].imageState==L"READY";},"all selected still images downloaded and decoded");
         page.Refresh();const auto generation=data.apiGeneration;auto photograph=data.apiInspection;
+        Check(page.Control(2180)&&page.Control(2181)&&page.Control(2182),"normal prepare/next/recovery controls preserved in latest layout");
+        for(UINT id:{2180u,2181u,2182u})Check((page.Control(id)->GetStyle()&WS_VISIBLE)!=0,"normal operator action is not hidden");
+        CRect prepareRect,nextRect,recoverRect,overlap;page.Control(2180)->GetWindowRect(prepareRect);page.Control(2181)->GetWindowRect(nextRect);page.Control(2182)->GetWindowRect(recoverRect);
+        Check(!overlap.IntersectRect(prepareRect,nextRect)&&!overlap.IntersectRect(nextRect,recoverRect),"normal operator buttons do not overlap");
+        auto current=std::make_shared<ApiInspectionSnapshot>(*photograph);current->dataSource=L"LOCAL_INSPECTION";current->inspectionId=L"current-local-owner";current->finalJudgment=L"DEFECT";
+        for(auto& camera:current->cameras)camera.imageUrl.Empty();
+        data.currentInspection.hasContext=true;data.currentInspection.inspection=current;data.currentInspection.stateText=L"검사 완료 · 저장 대기";data.currentInspection.serverWorkOrderId=73;
+        data.pcInspectionOwner=true;data.liveStorageText=L"원래 검사 저장 대기";page.Refresh();CString shown;page.Control(2007)->GetWindowText(shown);
+        Check(shown==L"current-local-owner"&&data.apiInspection==photograph,"recent DB connection never hides current local inspection or overwrites DB snapshot");
+        auto* localPhoto=static_cast<CHmiApiImage*>(page.Control(2011));
+        Check(localPhoto->HasLoadedImage()&&localPhoto->BoundInspectionId()==L"current-local-owner","URL-free local inspection bytes decode in the new UI");
+        data.currentInspection.stale=true;page.Refresh();Check(!localPhoto->HasLoadedImage(),"STOP-invalidated current image is hidden rather than reused as history");
+        data.currentInspection.stale=false;page.Refresh();Check(localPhoto->HasLoadedImage(),"valid current context can display its own bytes again");
+        Capture(dialog,L"merged-current-inspection.png");
+        page.Control(2106)->GetWindowText(shown);Check(shown.Find(L"73")>=0,"current view preserves work/storage trace");
         dialog.ApplyRecentEvent(one);Check(data.apiGeneration==generation&&data.apiInspection==photograph,"same list does not restart detail/images");
+        page.Refresh();page.Control(2007)->GetWindowText(shown);Check(shown==L"current-local-owner","background recent refresh cannot take current display ownership");
         Sleep(1200);dialog.DrainApiEvents();Check(data.apiGeneration==generation&&data.apiInspection==photograph&&!dialog.m_apiReader->IsBusy(),"single-shot detail does not poll or replace photos after one second");
         page.Control(2690)->SetWindowText(L"17");page.OnBrowsePassage();
         Check(!data.recentLatest&&data.recentSelectedPassage==17,"manual number outside recent50 supported");
         Wait([&]{dialog.DrainApiEvents();return data.apiInspection&&data.apiInspection->passageId==17;},"manual detail received");
+        page.Refresh();page.Control(2007)->GetWindowText(shown);Check(shown==L"passage:17","explicit history choice displays that DB passage despite active local context");
+        page.Control(2124)->GetWindowText(shown);Check(shown==L"검사 서버","history view restores DB captions instead of current upload captions");
+        const auto beforeCurrent=data.apiGeneration;const auto beforeCommands=dialog.m_commands.Last().id;page.OnShowCurrentInspection();page.Control(2007)->GetWindowText(shown);
+        Check(shown==L"current-local-owner"&&data.apiGeneration==beforeCurrent&&dialog.m_commands.Last().id==beforeCommands,"return to current inspection issues no HTTP restart or MCU command");
+        page.Control(2690)->SetWindowText(L"17");page.OnBrowsePassage();
         page.Control(2690)->SetWindowText(L"18");page.OnBrowsePassage();page.Control(2690)->SetWindowText(L"17");page.OnBrowsePassage();
         Wait([&]{dialog.DrainApiEvents();return data.apiInspection&&data.apiInspection->passageId==17;},"rapid selections finish on the requested passage");
         auto selected=data.apiInspection;auto evicted=Event(Document(50));dialog.ApplyRecentEvent(evicted);
@@ -67,6 +94,10 @@ public:int Run(const CString& base){
         page.OnBrowseLatest();Check(dialog.m_recentWantLatest&&data.apiInspection==selected,"latest return waits for fresh list");
         dialog.ApplyRecentEvent(one);Check(data.recentLatest&&data.recentSelectedPassage==1000,"fresh list commits latest selection");
         Wait([&]{dialog.DrainApiEvents();return data.apiInspection&&data.apiInspection->passageId==1000;},"latest detail received");
+        page.Refresh();page.Control(2007)->GetWindowText(shown);Check(shown==L"passage:1000","explicit latest DB return remains separate from current inspection");
+        data.apiReadError=L"목록 연결 오류";data.apiInspectionStale=true;page.OnShowCurrentInspection();page.Control(2007)->GetWindowText(shown);
+        Check(shown==L"current-local-owner"&&!data.currentInspection.stale,"DB failure/staleness never contaminates current local inspection");
+        page.OnBrowseLatest();dialog.ApplyRecentEvent(one);
         dialog.ApplyRecentEvent(Event(Document(0)));Check(!data.apiInspection&&data.apiResultState==L"EMPTY"&&data.recentSelectedPassage==0,"successful empty clears latest detail");
         data.apiPolling=true;dialog.m_page=1;dialog.m_recentForce=true;dialog.PumpRecentInspections();Check(!dialog.m_recentReader.Busy(),"inactive operation page issues no list poll");
         dialog.m_preview=false;dialog.m_page=0;dialog.m_recentForce=false;dialog.m_recentLastPoll=GetTickCount64();dialog.PumpRecentInspections();

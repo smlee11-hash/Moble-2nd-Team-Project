@@ -5,9 +5,7 @@
 #include "automatic/submission.h"
 #include "automatic/http_result_client.h"
 #include "automatic/outbox.h"
-#include "automatic/transfer_images.h"
 #include <opencv2/imgcodecs.hpp>
-#include <opencv2/imgproc.hpp>
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
@@ -78,22 +76,12 @@ struct Engine::Impl {
         std::vector<unsigned char> b((std::istreambuf_iterator<char>(in)),{});
         cv::Mat image=cv::imdecode(b,cv::IMREAD_COLOR);
         if(image.empty())throw std::runtime_error("Capture/file decode failed for role "+std::to_string(role));
-        // 과거16:9 저장 사진 시험은 실제 카메라 설정과 구분한다.
-        // 파일 입력에만 주변 여백을 더해4:3을 맞추며 제품을 찌그러뜨리거나 자르지 않는다.
-        if(int64_t(image.cols)*3!=int64_t(image.rows)*4){
-            const int units=std::max((image.cols+3)/4,(image.rows+2)/3);
-            const int dx=units*4-image.cols,dy=units*3-image.rows;
-            cv::Mat padded;cv::copyMakeBorder(image,padded,dy/2,dy-dy/2,dx/2,dx-dx/2,cv::BORDER_CONSTANT,{114,114,114});image=std::move(padded);
-        }
         return image;
     }
     SideResult side(int role) {
         SideResult s;s.role=role;
         // Original v3 pin inspection. No threshold, search or numbering changes.
-        const auto original=frame(role);
-        s.inspection=inspect_live_frame(inspection_frame(original),role,"",DEFAULT_CONTRAST);
-        s.inspection.capture_original=original;
-        s.inspection.transfer_image=side_transfer_image(original,s.inspection);
+        s.inspection=inspect_live_frame(frame(role),role,"",DEFAULT_CONTRAST);
         s.execution="Completed";s.inspected_at=inspection_time_iso();
         const auto& pins=s.inspection.pins;
         s.judgment=(!pins.valid||pins.numbering_ambiguous||s.inspection.location.numbering_ambiguous)?"HOLD":
@@ -116,8 +104,7 @@ std::vector<CameraPreview> Engine::preview() {
             if(!sample.error.empty())throw std::runtime_error(sample.error);
             if(sample.image.empty())throw std::runtime_error("Waiting for first camera frame");
             if(sample.sequence<=state.preview_sequence[role])continue;
-            cv::Mat preview;cv::resize(sample.image,preview,{640,480},0,0,cv::INTER_AREA);
-            if(!cv::imencode(".jpg",preview,frame.image,{cv::IMWRITE_JPEG_QUALITY,80}))
+            if(!cv::imencode(".jpg",sample.image,frame.image,{cv::IMWRITE_JPEG_QUALITY,80}))
                 throw std::runtime_error("Preview encoding failed");
             frame.sequence=sample.sequence;frame.received_tick_ms=sample.received_tick_ms;frame.connected=true;
             state.preview_sequence[role]=sample.sequence;state.preview_error[role].clear();
@@ -143,14 +130,11 @@ Reply Engine::inspect(const Request& r) {
             state.cycle.station_id="mfc-mega";state.cycle.event_id=r.session+"_"+std::to_string(r.passage);
             state.cycle.started_at=inspection_time_iso();
             TopCapture capture;capture.inspection_id=state.cycle.inspection_id;
-            const auto original=state.frame(0);
-            capture.image=inspection_frame(original);capture.captured_at=inspection_time_iso();
-            png(original,out.top_png); // Preserve capture even if inference fails.
+            capture.image=state.frame(0);capture.captured_at=inspection_time_iso();
+            png(capture.image,out.top_png); // Preserve capture even if inference fails.
             // Reuse memory-frame YOLO directly; do not call the standalone
             // runner's STOP/event/DONE protocol or its immediate SIDE sequence.
             state.cycle.top=state.yolo.inspect(capture);
-            state.cycle.top->capture_original=original;
-            state.cycle.top->transfer_image=top_transfer_image(original,*state.cycle.top);
             const auto& t=*state.cycle.top;
             const auto recognized=t.product_type==TopProductType::MCP3008?std::string("MCP3008"):t.product_type==TopProductType::CameraModule?std::string("CAMERA_MODULE"):std::string("UNKNOWN");
             out.product=recognized;
@@ -193,16 +177,18 @@ Reply Engine::inspect(const Request& r) {
         }
         out.inspection_id=state.cycle.inspection_id;
         out.applied_recipe_token=state.applied_recipe;
-        png(state.cycle.top->transfer_image,out.top_png);
+        png(state.cycle.top->annotated_image,out.top_png);
         if(!state.cycle.sides.empty()){
-            png(state.cycle.sides[0].inspection.transfer_image,out.left_png);
-            png(state.cycle.sides[1].inspection.transfer_image,out.right_png);
+            png(state.cycle.sides[0].inspection.marked_image,out.left_png);
+            png(state.cycle.sides[1].inspection.marked_image,out.right_png);
             out.left_pins=state.cycle.sides[0].inspection.pins.missing_pin_numbers;
             out.right_pins=state.cycle.sides[1].inspection.pins.missing_pin_numbers;
         }
         out.completed=true;
         bool final_ready=state.cycle.top->product_type==TopProductType::CameraModule||state.cycle.sides.size()==2;
-        if(final_ready&&state.cycle.work_order_id>0){
+        if(final_ready&&out.finalization_pending())
+            out.storage_note="STORAGE_BLOCKED: unresolved DEFECT/HOLD finalization policy; raw results retained";
+        else if(final_ready&&state.cycle.work_order_id>0){
             state.cycle.execution="Completed";state.cycle.finished_at=inspection_time_iso();
             state.cycle.request_id=new_uuid();
             // Original uploader checks required views, IDs, PNG and work order.
@@ -242,10 +228,6 @@ Reply Engine::inspect(const Request& r) {
             <<"product"<<out.product<<"top"<<out.top<<"left"<<out.left<<"right"<<out.right
             <<"completed"<<out.completed<<"error"<<out.error<<"storage_note"<<out.storage_note
             <<"database_saved"<<false<<"automatic_resend"<<false;
-        f<<"capture_profile"<<(impl_->options.live_cameras?"1600x1200_MJPEG_30FPS":"FILE_FIXTURE")
-            <<"analysis_width"<<640<<"analysis_height"<<480<<"transfer_version"<<"roi-4x3-v1";
-        if(impl_->cycle.top)f<<"top_capture_width"<<impl_->cycle.top->capture_original.cols
-            <<"top_capture_height"<<impl_->cycle.top->capture_original.rows;
         std::ofstream file(path/"evidence.json",std::ios::binary);file<<f.releaseAndGetString();file.close();
         if(!file)throw std::runtime_error("Evidence JSON write failed");
         const std::vector<unsigned char>* images[]={&out.top_png,&out.left_png,&out.right_png};
@@ -254,14 +236,6 @@ Reply Engine::inspect(const Request& r) {
             std::ofstream image(path/names[i],std::ios::binary);image.write(reinterpret_cast<const char*>(images[i]->data()),images[i]->size());image.close();
             if(!image)throw std::runtime_error("Evidence image write failed");
         }
-        // 전송용 확대 사진 외에 실제 촬영 원본도 로컬에 남긴다. API에는 기존대로 한 장만 보낸다.
-        const auto original=[&](const char* name,const cv::Mat& mat){
-            if(mat.empty())return;std::vector<unsigned char> bytes;png(mat,bytes);
-            std::ofstream saved(path/name,std::ios::binary);saved.write(reinterpret_cast<const char*>(bytes.data()),bytes.size());
-            saved.close();if(!saved)throw std::runtime_error("Original capture evidence write failed");
-        };
-        if(impl_->cycle.top)original("TOP-original.png",impl_->cycle.top->capture_original);
-        for(const auto& side:impl_->cycle.sides)original(side.role==LEFT_CAMERA_ROLE?"LEFT-original.png":"RIGHT-original.png",side.inspection.capture_original);
         out.evidence_path=path.u8string();
     }catch(const std::exception& e){out.evidence_error=e.what();}
     return out;

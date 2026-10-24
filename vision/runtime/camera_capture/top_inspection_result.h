@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "top_capture.h"
 #include <optional>
 #include <vector>
@@ -26,9 +26,6 @@ struct TopInspectionResult {
     std::vector<TopDefectCode> defect_codes;
     std::vector<TopDetection> detections;
     cv::Mat annotated_image;            // 원본과 같은 크기의 BGR CV_8UC3, 결과가 소유
-    // 통합 경로: 검출은640x480, 촬영 원본과 확대 전송 이미지는 별도 보관한다.
-    cv::Mat capture_original, transfer_image;
-    std::optional<cv::Rect2f> product_box; // 확정된 제품의 검출 좌표. 표시용이며 재판정하지 않음.
     std::string model_version;
     std::string criteria_version;
     std::string inspected_at;           // ISO 8601, 시간대 포함

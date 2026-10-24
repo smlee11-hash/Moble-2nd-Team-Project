@@ -240,43 +240,6 @@ Reply Engine::inspect(const Request& r) {
     }catch(const std::exception& e){out.evidence_error=e.what();}
     return out;
 }
-UploadReceipt send_upload(const Upload& r,const std::wstring& url,bool validate_only){
-    HttpOptions options;options.url=url;options.allow_http=true;options.validation_only=validate_only;options.timeout_ms=3000;
-    FrozenSubmission f;f.inspection_id=r.inspection_id;f.request_id=r.request_id;f.metadata=r.metadata;f.boundary=r.boundary;f.body=r.body;
-    auto result=HttpResultClient(options).send(f);
-    return {result.saved,result.validated,result.retryable,result.reason,result.passage_id};
-}
-UploadReceipt persist_upload(const Upload& r,const std::filesystem::path& path,const std::wstring& url,bool validate_only){
-    try{
-        FrozenSubmission f;f.inspection_id=r.inspection_id;f.request_id=r.request_id;f.metadata=r.metadata;
-        f.boundary=r.boundary;f.body=r.body;f.images=r.images;
-        Outbox box(path);auto entry=box.store(f);
-        // Existing API process_context is not a container for invented MCU keys.
-        // Preserve the cross-system identity beside the unchanged frozen request.
-        cv::FileStorage audit("",cv::FileStorage::WRITE|cv::FileStorage::MEMORY|cv::FileStorage::FORMAT_JSON);
-        audit<<"work_order_id"<<r.work_order_id<<"inspection_id"<<r.inspection_id<<"upload_request_id"<<r.request_id
-            <<"mcu_connection"<<std::to_string(r.top_request.connection)<<"mcu_session"<<r.top_request.session
-            <<"mcu_passage"<<std::to_string(r.top_request.passage)<<"top_request"<<std::to_string(r.top_request.request)
-            <<"final_request"<<std::to_string(r.final_request.request)<<"local_recipe_token"<<(r.applied_recipe_token.empty()?r.top_request.recipe_token:r.applied_recipe_token)
-            <<"work_recipe_token"<<r.top_request.recipe_token
-            <<"model_version"<<r.top_request.model_version<<"criteria_version"<<r.top_request.criteria_version;
-        const auto frozenAudit=audit.releaseAndGetString();const auto auditPath=entry/"work_binding.json";
-        if(std::filesystem::exists(auditPath)){
-            std::ifstream in(auditPath,std::ios::binary);const std::string old((std::istreambuf_iterator<char>(in)),{});
-            if(old!=frozenAudit)throw std::runtime_error("Immutable work/MCU binding conflict; upload blocked");
-        }else{
-            std::ofstream out(auditPath,std::ios::binary);out<<frozenAudit;out.flush();
-            if(!out)throw std::runtime_error("Work/MCU binding could not be preserved; no upload attempted");
-        }
-        HttpOptions options;options.url=url;options.allow_http=true;options.validation_only=validate_only;options.timeout_ms=3000;
-        auto result=HttpResultClient(options).send(f);
-        if(result.saved){box.saveReceipt(entry,result.response_json);box.mark(entry,"completed");}
-        else if(result.validated)box.mark(entry,"validated");
-        else if(!result.retryable){if(!result.response_json.empty())box.saveReceipt(entry,result.response_json);box.mark(entry,"review");}
-        return {result.saved,result.validated,result.retryable,result.reason,result.passage_id};
-    }catch(const std::exception& e){return {false,false,false,e.what(),{}};}
-}
-
 struct AsyncWorker::Impl {
     Options options;std::thread thread;
     std::mutex mutex;std::condition_variable changed;

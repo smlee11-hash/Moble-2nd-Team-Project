@@ -1,12 +1,13 @@
-﻿#pragma once
+#pragma once
 #include "resource.h"
 #include "Dialogs/HmiTheme.h"
 #include "Communication/CInspectionReader.h"
+#include "Communication/CQualityReader.h"
 #include "Communication/CCameraFrameInbox.h"
 #include "Dialogs/CCameraPreviewDlg.h"
 #include "Dialogs/CQualityAlertDlg.h"
-#include "Core/CInspectionWorker.h"
 #include <array>
+#include "Core/CInspectionWorker.h"
 
 class CManufacturingHMIDlg : public CDialogEx
 {
@@ -14,9 +15,6 @@ public:
     CManufacturingHMIDlg(CWnd* parent = nullptr, bool preview = false);
     enum { IDD = IDD_MANUFACTURINGHMI_DIALOG };
     std::shared_ptr<CCameraFrameInbox> GetCameraFrameInbox() const { return m_liveFrames; }
-    // UI-thread adapter hooks; quality aggregates are independent of result polling.
-    void SetQualitySourceConnection(bool connected, std::uint64_t generation);
-    bool PublishQualitySummary(const QualitySummary& summary, CString& error);
     std::shared_ptr<CCameraFrameInbox> LiveFrameInbox() const { return m_liveFrames; }
     void SetInspectionHandler(CInspectionWorker::Handler handler, unsigned timeoutMs=5000);
 protected:
@@ -40,6 +38,8 @@ protected:
     afx_msg LRESULT OnApiReadStopped(WPARAM, LPARAM);
     afx_msg LRESULT OnCameraPreviewRequested(WPARAM, LPARAM);
     afx_msg LRESULT OnQualityDetailsRequested(WPARAM, LPARAM);
+    afx_msg LRESULT OnRecentRefreshRequested(WPARAM,LPARAM);
+    afx_msg LRESULT OnInspectionBrowseRequested(WPARAM, LPARAM);
     DECLARE_MESSAGE_MAP()
 private:
     friend class CHmiUiSmokeApp;
@@ -52,6 +52,9 @@ private:
     CInspectionWorker::Handler m_inspectionHandler;
     unsigned m_inspectionTimeoutMs=5000;
     void PumpInspection();
+    std::unique_ptr<CQualityReader> m_qualityReader;
+    std::uint64_t m_qualityGeneration = 0;
+    CString m_qualitySourceUrl;
     std::shared_ptr<CCameraFrameInbox> m_liveFrames = std::make_shared<CCameraFrameInbox>();
     std::unique_ptr<CCameraPreviewDlg> m_cameraPreview;
     std::unique_ptr<CQualityAlertDlg> m_qualityDialog;
@@ -73,5 +76,17 @@ private:
     void SwitchPage(int);
     void DrawCanvas(CDC&);
     void DrainApiEvents();
+    CRecentInspectionReader m_recentReader;
+    std::uint64_t m_recentGeneration=1;
+    ULONGLONG m_recentLastPoll=0;
+    bool m_recentForce=false,m_recentWantLatest=false;
+    unsigned m_recentTimeoutMs=3000;
+    void PumpRecentInspections();
+    void PrepareRecentConnection(const CString&);
+    void ApplyRecentEvent(const RecentInspectionEvent&);
+    void OnRecentRefresh();
+    void StartInspectionLookup(const CString& url, const CString& path, bool keepServerState = false);
+    void DrainQualityEvents();
+    bool RequestQualityAck(const CString& alertId);
     void PumpQualityNotifications();
 };

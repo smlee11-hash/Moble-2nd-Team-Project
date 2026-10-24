@@ -1,4 +1,4 @@
-﻿//{{NO_DEPENDENCIES}}
+//{{NO_DEPENDENCIES}}
 // Microsoft Visual C++에서 생성한 포함 파일입니다.
 // ManufacturingHMI.rc에서 사용되고 있습니다.
 //
@@ -64,3 +64,16 @@
 #endif
 
 
+
+#define IDC_CAMERA_VIEW_MODE           2505
+#define IDC_CAMERA_VIDEO_LEFT          2506
+#define IDC_CAMERA_VIDEO_RIGHT         2507
+#define IDC_CAMERA_TITLE               2508
+#define IDC_CAMERA_TITLE_LEFT          2509
+#define IDC_CAMERA_TITLE_RIGHT         2510
+#define IDC_CAMERA_CONNECTION_LEFT     2511
+#define IDC_CAMERA_CONNECTION_RIGHT    2512
+#define IDC_CAMERA_RECEPTION_LEFT      2513
+#define IDC_CAMERA_RECEPTION_RIGHT     2514
+#define IDC_CAMERA_VIEW_LABEL          2515
+#define IDC_CAMERA_SELECT_LABEL        2516

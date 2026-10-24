@@ -1,13 +1,15 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include "CEnvironmentDlg.h"
 #include "../resource.h"
 #include "../Core/CDataManager.h"
+#include "../Core/CCommandManager.h"
 #include <algorithm>
 #include <atlconv.h>
 #include <cmath>
 BEGIN_MESSAGE_MAP(CEnvironmentDlg,CHmiPage)
     ON_WM_SIZE()
     ON_BN_CLICKED(ApplyPreview, &CEnvironmentDlg::OnApplyPreview)
+    ON_BN_CLICKED(ApplyMcu, &CEnvironmentDlg::OnApplyMcu)
     ON_BN_CLICKED(ExportSamples, &CEnvironmentDlg::OnExportSamples)
     ON_BN_CLICKED(ExportAudit, &CEnvironmentDlg::OnExportAudit)
 END_MESSAGE_MAP()
@@ -17,34 +19,34 @@ void CEnvironmentDlg::Build() {
     Panel({0,0,532,164},L"TEMPERATURE  ·  실시간 온도",L"DHT11 / °C");
     Panel({546,0,1078,164},L"HUMIDITY  ·  실시간 습도",L"DHT11 / %RH");
     Panel({1092,0,1660,164},L"ENVIRONMENT HEALTH",L"MCU 판정 · 센서 상태");
-    Text(TempValue,L"--.- °C",{23,60,500,116},28,Hmi::Ink,true);
-    Text(HumidityValue,L"--.- %",{568,60,1050,116},28,Hmi::Ink,true);
-    Text(StatusValue,L"데이터 수신 대기",{1115,51,1624,91},18,Hmi::Amber,true);
-    Text(StatusReason,L"센서 데이터를 기다리는 중",{1115,104,1631,148},9,Hmi::Muted);
+    Text(TempValue,L"--.- °C",{23,60,500,126},28,Hmi::Ink,true).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE);
+    Text(HumidityValue,L"--.- %",{568,60,1050,126},28,Hmi::Ink,true).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE);
+    Text(StatusValue,L"데이터 수신 대기",{1115,51,1624,91},18,Hmi::Red,true).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE | SS_ENDELLIPSIS);
+    Text(StatusReason,L"센서 데이터를 기다리는 중",{1115,104,1631,148},9,Hmi::Muted).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE | SS_ENDELLIPSIS);
     Panel({0,177,820,489},L"TEMPERATURE TREND",L"최근 실제 측정값 300개");
     Panel({834,177,1660,489},L"HUMIDITY TREND",L"최근 실제 측정값 300개");
     m_temperatureGraph.Create(L"",WS_CHILD|WS_VISIBLE|SS_NOTIFY,{22,226,797,468},this,TempGraph);
     m_temperatureGraph.Configure(CEnvironmentGraph::Kind::Temperature,&m_data.environmentHistory);
     m_humidityGraph.Create(L"",WS_CHILD|WS_VISIBLE|SS_NOTIFY,{856,226,1636,468},this,HumidityGraph);
     m_humidityGraph.Configure(CEnvironmentGraph::Kind::Humidity,&m_data.environmentHistory);
-    Panel({0,501,820,740},L"PC 참고 기준",L"v0.3 원격 환경 설정 미지원");
+    Panel({0,501,820,740},L"환경 경고 기준",L"PC 참고 저장 / 정지 중 MCU 명시 적용");
     Panel({834,501,1660,740},L"EVENT AUDIT TRAIL",L"상태 변화 · 설정 변경 · 최대 500건");
-    Text(ConnectionValue,L"ENV 수신 대기",{18,535,801,562},10,Hmi::Amber,true);
-    Text(LatestValue,L"마지막 수신 없음",{18,564,801,587},9,Hmi::Muted);
-    Text(2790,L"주의 °C",{20,595,117,620},9,Hmi::Muted);
-    Text(2791,L"주의 %",{208,595,295,620},9,Hmi::Muted);
-    Text(2792,L"위험 °C",{398,595,488,620},9,Hmi::Muted);
-    Text(2793,L"위험 %",{591,595,677,620},9,Hmi::Muted);
-    auto setup=[&](UINT id,CRect r,double v){ auto& e=Edit(id,r);CString t;t.Format(L"%.1f",v);e.SetWindowText(t);};
-    setup(WarnTempEdit,{115,592,190,622},m_data.environmentPreviewWarnTemp);
-    setup(WarnHumEdit,{290,592,375,622},m_data.environmentPreviewWarnHumidity);
-    setup(CriticalTempEdit,{486,592,568,622},m_data.environmentPreviewCriticalTemp);
-    setup(CriticalHumEdit,{675,592,793,622},m_data.environmentPreviewCriticalHumidity);
-    Button(ApplyPreview,L"PC 참고 기준 저장",{20,635,224,675},Hmi::Tone::Blue);
-    Button(ExportSamples,L"측정 CSV",{234,635,412,675});
-    Button(ExportAudit,L"이벤트 CSV",{422,635,604,675});
-    Button(2761,L"MCU 기준 적용 · 미연동",{614,635,797,675}); Enable(2761,false);
-    Text(PreviewNotice,L"PC 참고 표시/기록만 변경 · MCU·부저에는 전송하지 않음",{20,693,797,729},9,Hmi::Muted);
+    Text(ConnectionValue,L"ENV 수신 대기",{18,543,801,577},10,Hmi::Red,true).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE | SS_ENDELLIPSIS);
+    Text(LatestValue,L"마지막 수신 없음",{18,582,801,608},9,Hmi::Muted).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE | SS_ENDELLIPSIS);
+    Text(2790,L"주의 °C",{20,616,104,652},9,Hmi::Ink);
+    Text(2791,L"주의 %",{215,616,292,652},9,Hmi::Ink);
+    Text(2792,L"위험 °C",{410,616,487,652},9,Hmi::Ink);
+    Text(2793,L"위험 %",{605,616,682,652},9,Hmi::Ink);
+    auto setup=[&](UINT id,CRect r,double v){ auto& e=Edit(id,r,false,true); e.ModifyStyle(0,ES_CENTER); CString t;t.Format(L"%.1f",v);e.SetWindowText(t);};
+    setup(WarnTempEdit,{106,616,190,652},m_data.environmentPreviewWarnTemp);
+    setup(WarnHumEdit,{294,616,385,652},m_data.environmentPreviewWarnHumidity);
+    setup(CriticalTempEdit,{489,616,580,652},m_data.environmentPreviewCriticalTemp);
+    setup(CriticalHumEdit,{684,616,795,652},m_data.environmentPreviewCriticalHumidity);
+    Button(ApplyPreview,L"PC 참고 기준 저장",{20,662,210,700},Hmi::Tone::Blue);
+    Button(ApplyMcu,L"MCU 기준 적용",{222,662,418,700}); Enable(ApplyMcu,false);
+    Button(ExportSamples,L"측정 CSV",{430,662,600,700});
+    Button(ExportAudit,L"이벤트 CSV",{612,662,797,700});
+    Text(PreviewNotice,L"PC 참고 저장과 MCU 적용은 별개 · MCU 일치 ACK 후 적용 확인",{20,707,797,737},9,Hmi::Muted);
     List(AuditList,{856,552,1638,711},{{L"PC 시각",178},{L"유형",146},{L"이벤트 내용",435}});
     Text(AlarmValue,L"아직 이벤트가 없습니다.",{858,712,1630,735},9,Hmi::Muted);
     Refresh();
@@ -53,19 +55,20 @@ void CEnvironmentDlg::OnSize(UINT type,int cx,int cy){CHmiPage::OnSize(type,cx,c
 void CEnvironmentDlg::PlaceGraphs(){
     if(!m_temperatureGraph.GetSafeHwnd()||!m_humidityGraph.GetSafeHwnd())return;
     CRect r;GetClientRect(r);if(r.Width()<1||r.Height()<1)return;
-    double sx=r.Width()/1660.0,sy=r.Height()/740.0;
     auto place=[&](CEnvironmentGraph& graph,int l,int t,int right,int bottom){
-        graph.MoveWindow(int(l*sx),int(t*sy),(std::max)(1,int((right-l)*sx)),(std::max)(1,int((bottom-t)*sy)),FALSE);
+        graph.MoveWindow(MapLayoutRect({l,t,right,bottom}),FALSE);
     };
     place(m_temperatureGraph,22,226,797,470);place(m_humidityGraph,856,226,1636,470);
 }
 void CEnvironmentDlg::Refresh(){
+    Enable(ApplyMcu,m_commands.CanApplyEnvironment());
+    SetText(PreviewNotice,m_data.environmentApplyNotice);
     const auto& history=m_data.environmentHistory.Samples();
     if(history.empty()){
         SetText(TempValue,L"--.- °C");SetText(HumidityValue,L"--.- %");
-        SetText(StatusValue,L"연결 대기");SetTone(StatusValue,Hmi::Tone::Amber);
-        SetText(StatusReason,L"Mega v0.3은 DHT11 ENV 보고 미지원 · 환경 MCU 계약 연결 전");
-        SetText(ConnectionValue,L"ENV 데이터 미수신");SetText(LatestValue,L"마지막 수신: 없음");
+        SetText(StatusValue,L"연결 대기");SetTone(StatusValue,Hmi::Tone::Red);
+        SetText(StatusReason,m_data.environmentProtocol?L"환경 모듈 부팅 확인 · 첫 실제 측정 대기":L"DHT11 ENV 미수신 · COM 연결과 지원 펌웨어·센서 확인 필요");
+        SetText(ConnectionValue,L"ENV 데이터 미수신");SetTone(ConnectionValue,Hmi::Tone::Red);SetText(LatestValue,L"마지막 수신: 없음");
         RefreshAudit();return;
     }
     const auto& sample=history.back();
@@ -87,6 +90,7 @@ void CEnvironmentDlg::Refresh(){
         SetText(StatusReason,L"DHT11 기준 상태 판정 · 시연용 경고 설정, 산업 안전 인증값 아님");
     }
     SetText(ConnectionValue,fresh?L"● Arduino 연결  ·  환경 데이터 수신 중":L"● 연결 / 최신 데이터 확인 필요");
+    SetTone(ConnectionValue,fresh?Hmi::Tone::Green:Hmi::Tone::Red);
     text.Format(L"최근 데이터 #%lu  ·  Arduino 경과 %.1f초  ·  %u개 기록",sample.sequence,sample.deviceMs/1000.0,
         static_cast<unsigned>(history.size()));SetText(LatestValue,text);
 
@@ -156,9 +160,25 @@ void CEnvironmentDlg::OnApplyPreview(){
     }
     m_data.environmentPreviewWarnTemp=wt;m_data.environmentPreviewWarnHumidity=wh;
     m_data.environmentPreviewCriticalTemp=ct;m_data.environmentPreviewCriticalHumidity=ch;
-    m_data.environmentApplyNotice=L"PC 참고 기준만 저장 · v0.3 ENV_SET/ACK 계약 미지원 · MCU/부저 변경 없음";
+    m_data.environmentApplyNotice=L"PC 참고 기준만 저장 · MCU/부저 기준 변경 없음";
     m_data.AddEnvironmentAudit(L"PC 참고 기준",m_data.environmentApplyNotice);
     SetText(PreviewNotice,m_data.environmentApplyNotice);RefreshAudit();
+}
+void CEnvironmentDlg::OnApplyMcu(){
+    double wt=0,wh=0,ct=0,ch=0;
+    if(!ReadThreshold(Control(WarnTempEdit),wt)||!ReadThreshold(Control(WarnHumEdit),wh)||
+        !ReadThreshold(Control(CriticalTempEdit),ct)||!ReadThreshold(Control(CriticalHumEdit),ch)||
+        wt<0||wt>=ct||ct>60||wh<0||wh>=ch||ch>100){
+        AfxMessageBox(L"온도 0~60°C·습도 0~100%에서 주의 < 위험 값을 입력하세요.",MB_ICONWARNING);return;
+    }
+    if(!m_commands.CanApplyEnvironment()){
+        const auto reason=m_data.EnvironmentSettingsBlockedReason();
+        AfxMessageBox(reason.IsEmpty()?CString(L"다른 명령·준비·복구 응답 대기 중입니다."):reason,MB_ICONWARNING);return;
+    }
+    if(AfxMessageBox(L"입력한 환경 경고 기준을 Mega에 적용합니까? MCU의 일치 ACK 후에만 적용 성공으로 표시하며, 재부팅하면 기본값으로 복귀합니다. 장비 운전은 시작하지 않습니다.",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    if(!m_commands.ApplyEnvironmentThresholds(wt,wh,ct,ch))
+        AfxMessageBox(L"환경 기준을 요청하지 못했습니다. 소수점 한 자리 변환 후 주의 < 위험과 MCU 최신 정지 상태를 확인하세요.",MB_ICONWARNING);
+    Refresh();
 }
 void CEnvironmentDlg::OnExportSamples(){
     const auto& samples=m_data.environmentHistory.Samples();

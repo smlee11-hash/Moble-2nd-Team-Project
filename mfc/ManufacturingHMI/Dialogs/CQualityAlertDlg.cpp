@@ -1,5 +1,7 @@
 #include "pch.h"
 #include "CQualityAlertDlg.h"
+#include <algorithm>
+#include <utility>
 
 namespace {
 CString LevelLabel(QualityLevel level)
@@ -11,6 +13,24 @@ CString LevelLabel(QualityLevel level)
     case QualityLevel::Collecting:return L"수집 중";
     default:return L"수신 대기";
     }
+}
+CString ItemLabel(const QualityNotice& notice)
+{
+    const CString component = notice.componentType == L"CAMERA_MODULE" ? CString(L"카메라 모듈") : notice.componentType;
+    return component.IsEmpty() ? notice.label : component + L" · " + notice.label;
+}
+CString ProcessLabel(const QualityNotice& notice)
+{
+    return notice.processName.IsEmpty() ? CString(L"미지정") : notice.processName;
+}
+void SetCell(CListCtrl& list, int row, int column, const CString& text)
+{
+    if (list.GetItemText(row, column) != text) list.SetItemText(row, column, text);
+}
+void SetDialogText(CWnd& dialog, int id, const CString& text)
+{
+    CString previous;dialog.GetDlgItemText(id,previous);
+    if(previous!=text)dialog.SetDlgItemText(id,text);
 }
 }
 BEGIN_MESSAGE_MAP(CQualityAlertDlg,CDialogEx)
@@ -29,9 +49,11 @@ BOOL CQualityAlertDlg::OnInitDialog()
     CDialogEx::OnInitDialog();
     m_list.SubclassDlgItem(IDC_QUALITY_LIST,this);
     m_list.SetExtendedStyle(LVS_EX_FULLROWSELECT|LVS_EX_DOUBLEBUFFER);
-    const wchar_t* columns[]={L"불량 유형",L"불량률",L"유효 검사",L"알림",L"확인",L"현재 상태"};
-    const int widths[]={138,90,104,114,86,140};
-    for(int i=0;i<6;++i)m_list.InsertColumn(i,columns[i],LVCFMT_LEFT,widths[i]);
+    const wchar_t* columns[]={L"품종·불량 유형",L"점검 대상 공정",L"발생 시간 (한국)",L"알림 수준"};
+    CRect listRect; m_list.GetClientRect(listRect);
+    const int width = (std::max)(listRect.Width() - GetSystemMetrics(SM_CXVSCROLL) - 4, 400);
+    const int widths[]={width*34/100,width*23/100,width*27/100,width-width*34/100-width*23/100-width*27/100};
+    for(int i=0;i<4;++i)m_list.InsertColumn(i,columns[i],LVCFMT_LEFT,widths[i]);
     Refresh();return TRUE;
 }
 void CQualityAlertDlg::Open(bool activate)
@@ -44,56 +66,75 @@ void CQualityAlertDlg::ShowNotice(const QualityNotice& notice,bool activate)
 {
     m_selected=notice.id;
     Open(activate);
+    if(m_list.GetSafeHwnd()) {
+        const int row=m_list.GetNextItem(-1,LVNI_SELECTED);
+        if(row>=0)m_list.EnsureVisible(row,FALSE);
+    }
+}
+void CQualityAlertDlg::SetAcknowledgeHandler(std::function<bool(const CString&)> handler)
+{
+    m_acknowledge=std::move(handler);
+    Refresh();
 }
 void CQualityAlertDlg::Refresh()
 {
     if(!GetSafeHwnd() || !m_list.GetSafeHwnd())return;
     const auto& records=m_quality.Records();
-    m_rebuilding=true;m_list.SetRedraw(FALSE);m_list.DeleteAllItems();
+    std::vector<CString> ids;
+    for(const auto& notice:records) ids.push_back(notice.id);
+    const bool changed=ids!=m_rowIds;
+    m_rebuilding=true;
+    if(changed) {
+        m_list.SetRedraw(FALSE);m_list.DeleteAllItems();m_rowIds=ids;
+        for(size_t i=0;i<ids.size();++i)m_list.InsertItem(static_cast<int>(i),L"");
+    }
     int row=0,selection=-1;
-    const QualityNotice* chosen=nullptr;
     for(const auto& notice:records) {
-        const int item=m_list.InsertItem(row,notice.label);
-        CString rate,count;rate.Format(L"%.1f%%",notice.rate);count.Format(L"%llu",notice.validCount);
-        m_list.SetItemText(item,1,rate);m_list.SetItemText(item,2,count);
-        m_list.SetItemText(item,3,LevelLabel(notice.level));
-        m_list.SetItemText(item,4,notice.acknowledged?L"확인":L"미확인");
-        CString state=notice.recovered?L"정상 회복":notice.superseded?L"상위 알림 발생":L"점검 필요";
-        for(const auto& card:m_quality.Cards())
-            if(card.code==notice.code && card.level==QualityLevel::Unavailable)state=L"최신 확인 불가";
-        m_list.SetItemText(item,5,state);
-        m_list.SetItemData(item,static_cast<DWORD_PTR>(notice.id));
-        if(notice.id==m_selected){selection=row;chosen=&notice;}
+        SetCell(m_list,row,0,ItemLabel(notice));
+        SetCell(m_list,row,1,ProcessLabel(notice));
+        SetCell(m_list,row,2,notice.occurredKst);
+        SetCell(m_list,row,3,LevelLabel(notice.level));
+        if(notice.id==m_selected)selection=row;
         ++row;
     }
-    if(selection>=0)m_list.SetItemState(selection,LVIS_SELECTED|LVIS_FOCUSED,LVIS_SELECTED|LVIS_FOCUSED);
-    m_list.SetRedraw(TRUE);m_list.Invalidate(FALSE);m_rebuilding=false;
-    CString title=L"품질 알림 없음",detail;
+    if(selection<0 && !m_rowIds.empty()) {selection=0;m_selected=m_rowIds.front();}
+    if(selection<0)m_selected.Empty();
+    if(selection>=0 && (m_list.GetItemState(selection,LVIS_SELECTED)&LVIS_SELECTED)==0)
+        m_list.SetItemState(selection,LVIS_SELECTED|LVIS_FOCUSED,LVIS_SELECTED|LVIS_FOCUSED);
+    if(changed) {m_list.SetRedraw(TRUE);m_list.Invalidate(FALSE);}
+    m_rebuilding=false;
+    const auto* chosen=m_selected.IsEmpty()?nullptr:m_quality.Find(m_selected);
+    CString title=m_quality.StatusText(),detail;
+    if(m_quality.AlertsFresh())title=L"품질 알림 · "+title;
     if(chosen) {
-        title=chosen->label+L" · "+LevelLabel(chosen->level);
-        detail.Format(L"최근 60분  |  유효 검사 %llu개 / 불량 %llu개  |  불량률 %.1f%%",
-            chosen->validCount,chosen->defectCount,chosen->rate);
-        if(chosen->recovered)detail+=L"\r\n최근 집계에서 정상으로 회복되었습니다.";
-        else detail+=chosen->level==QualityLevel::InspectionRequested
-            ? L"\r\n해당 검사 항목과 제품 상태를 점검해 주세요."
-            : L"\r\n해당 검사 항목의 불량 증가 여부를 확인해 주세요.";
-    } else if(!m_quality.HasSummary())detail=L"품질 집계 수신 대기";
-    else detail=L"최근 60분 집계 · 유형별 유효 검사 100개 이상부터 판정";
-    SetDlgItemText(IDC_QUALITY_TITLE,title);SetDlgItemText(IDC_QUALITY_DETAIL,detail);
-    GetDlgItem(IDC_QUALITY_ACK)->EnableWindow(chosen && !chosen->acknowledged);
+        detail=ItemLabel(*chosen)+L" · "+LevelLabel(chosen->level)
+            +L"\r\n공정: "+ProcessLabel(*chosen)+L"    발생: "+chosen->occurredKst;
+        if(!chosen->message.IsEmpty())detail+=L"\r\n"+chosen->message;
+        if(!chosen->checkGuide.IsEmpty())detail+=L"\r\n점검 안내: "+chosen->checkGuide;
+        const CString error=m_quality.AckError(chosen->id);
+        if(m_quality.AckPending(chosen->id))detail+=L"\r\n서버에 알림 확인 요청 중";
+        else if(!error.IsEmpty())detail+=L"\r\n확인 실패: "+error;
+    } else detail=m_quality.AlertsFresh()?CString(L"미확인 품질 알림이 없습니다."):m_quality.StatusText();
+    SetDialogText(*this,IDC_QUALITY_TITLE,title);SetDialogText(*this,IDC_QUALITY_DETAIL,detail);
+    const bool pending=chosen && m_quality.AckPending(chosen->id);
+    SetDialogText(*this,IDC_QUALITY_ACK,pending?L"확인 중":L"알림 확인");
+    GetDlgItem(IDC_QUALITY_ACK)->EnableWindow(chosen && chosen->status==L"OPEN" &&
+        m_quality.AlertsFresh() && !pending && static_cast<bool>(m_acknowledge));
 }
 void CQualityAlertDlg::OnSelection(NMHDR* header,LRESULT* result)
 {
     *result=0;if(m_rebuilding)return;
     const auto* change=reinterpret_cast<NMLISTVIEW*>(header);
-    if(!(change->uChanged&LVIF_STATE))return;
+    if(!(change->uChanged&LVIF_STATE) || !(change->uNewState&LVIS_SELECTED))return;
     const int row=m_list.GetNextItem(-1,LVNI_SELECTED);
-    if(row>=0)m_selected=static_cast<std::uint64_t>(m_list.GetItemData(row));
+    if(row>=0 && static_cast<size_t>(row)<m_rowIds.size())m_selected=m_rowIds[static_cast<size_t>(row)];
     Refresh();
 }
 void CQualityAlertDlg::OnAcknowledge()
 {
-    if(m_selected)m_quality.Acknowledge(m_selected);
+    const auto* notice=m_selected.IsEmpty()?nullptr:m_quality.Find(m_selected);
+    if(notice && notice->status==L"OPEN" && m_quality.AlertsFresh() &&
+        !m_quality.AckPending(m_selected) && m_acknowledge)m_acknowledge(m_selected);
     Refresh();
 }
 void CQualityAlertDlg::OnCancel(){ShowWindow(SW_HIDE);}

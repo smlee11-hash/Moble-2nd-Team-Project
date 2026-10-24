@@ -119,17 +119,71 @@ static void EstopAndHeartbeat(){
     Check(!home.commands.OperatorActionActive()&&!home.Wrote("HOME2")&&!home.Wrote("MODE LIVE"),"late HOME report never restarts sequence");
 }
 static void QualityChecks(){
-    CQualityMonitor q;CString error;QualitySummary s;s.source=QualitySource::ActualAggregate;s.connectionGeneration=1;s.sequence=1;
-    s.receivedTick=100;s.windowStartUtcSeconds=2400;s.windowEndUtcSeconds=6000;
-    s.types={{L"MCP_LABEL_MISSING",100,3},{L"MCP_PIN_MISSING",99,5},{L"CAM_LENS_MISSING",100,0}};
-    Check(!q.Publish(s,100,error,6000),"API health alone cannot publish quality");q.SetSourceConnection(true,1);
-    Check(q.Publish(s,100,error,6000),"ZIP actual aggregate seam retained");
-    Check(q.Cards()[0].level==QualityLevel::Caution&&q.Cards()[1].level==QualityLevel::Collecting,"ZIP threshold and minimum sample boundaries");
-    Check(!q.Publish(s,100,error,6000),"duplicate aggregate rejected");
-    QualityNotice notice;Check(q.TryPop(notice)&&q.UnreadCount()==1,"ZIP quality notification queued");
-    Check(q.Acknowledge(notice.id)&&q.UnreadCount()==0&&q.Cards()[0].defectCount==3,"acknowledgement does not reset quality counts");
-    s.sequence=2;s.source=QualitySource::Demo;Check(!q.Publish(s,101,error,6000),"demo cannot pretend to be actual aggregate");
-    q.Expire(5101);Check(!q.HasSummary()&&q.Cards()[0].level==QualityLevel::Unavailable,"expired quality is unavailable");
+    CQualityMonitor q;QualitySummary summary;
+    QualityCard label;label.componentType=L"MCP3008";label.code=L"MCP_LABEL_MISSING";label.label=L"라벨 누락";
+    label.validCount=100;label.defectCount=3;label.rate=3.0;label.hasCounts=label.hasRate=true;
+    label.level=QualityLevel::Normal;
+    QualityCard pins; pins.componentType=L"MCP3008";pins.code=L"MCP_PIN_MISSING";pins.label=L"핀 누락";
+    pins.validCount=99;pins.defectCount=5;pins.rate=5.05;pins.hasCounts=pins.hasRate=true;
+    pins.level=QualityLevel::Collecting;
+    summary.cards={label,pins};summary.generatedAt=L"2026-10-24T00:00:00Z";
+    Check(!q.ApplySummary(summary,1,1,100),"API health alone cannot publish server quality summary");
+    q.Begin(1);
+    Check(q.ApplySummary(summary,1,1,100),"server-owned summary snapshot received");
+    Check(q.Cards()[0].level==QualityLevel::Normal&&q.Cards()[1].level==QualityLevel::Collecting,
+        "server levels retained without local threshold or minimum-sample recalculation");
+    Check(q.Cards()[0].defectCount==3&&q.Cards()[2].level==QualityLevel::Unavailable,
+        "server counts retained and absent metric stays unavailable");
+    QualityNotice notice;
+    Check(!q.TryPop(notice)&&q.UnreadCount()==0,"summary alone cannot fabricate a quality alert");
+    Check(!q.ApplySummary(summary,1,1,101)&&!q.ApplySummary(summary,0,2,101),
+        "duplicate summary and foreign generation rejected");
+    QualitySummary duplicate=summary;duplicate.cards.push_back(label);
+    Check(!q.ApplySummary(duplicate,1,2,101),"duplicate server metric rejected atomically");
+
+    QualityNotice serverAlert;serverAlert.id=L"QA-SERVER-1";serverAlert.code=label.code;
+    serverAlert.componentType=label.componentType;serverAlert.label=label.label;
+    serverAlert.status=L"OPEN";serverAlert.severity=L"WARNING";serverAlert.level=QualityLevel::Caution;
+    serverAlert.validCount=100;serverAlert.defectCount=3;serverAlert.rate=3.0;
+    serverAlert.hasCounts=serverAlert.hasRate=true;
+    QualityAlertList alerts;alerts.items.push_back(serverAlert);
+    Check(q.ApplyAlerts(alerts,1,1,102)&&q.AlertsFresh(),"authoritative OPEN alert list received");
+    Check(q.TryPop(notice)&&notice.id==serverAlert.id&&q.UnreadCount()==1,"server alert queues one notification");
+    Check(q.ApplyAlerts(alerts,1,2,103)&&!q.TryPop(notice),"repeated OPEN list does not repeat notification");
+    Check(!q.ApplyAlerts(alerts,1,2,103)&&!q.ApplyAlerts(alerts,2,3,103),
+        "replayed alerts and foreign connection rejected");
+    Check(q.BeginAcknowledge(serverAlert.id)&&q.AckPending(serverAlert.id),"explicit acknowledgement waits for server");
+    Check(!q.BeginAcknowledge(serverAlert.id)&&q.UnreadCount()==1,
+        "duplicate acknowledgement blocked and OS request does not remove alert");
+    q.CompleteAcknowledge(serverAlert.id,false,L"HTTP acknowledgement failed");
+    Check(q.UnreadCount()==1&&!q.AckPending(serverAlert.id)&&!q.AckError(serverAlert.id).IsEmpty(),
+        "failed server acknowledgement retains alert and error");
+    Check(q.BeginAcknowledge(serverAlert.id),"failed acknowledgement permits explicit retry");
+    q.CompleteAcknowledge(serverAlert.id,true,L"");
+    Check(q.UnreadCount()==0&&q.Cards()[0].defectCount==3,
+        "validated server acknowledgement removes alert without changing quality counts");
+
+    alerts.items[0].severity=L"INSPECTION_REQUEST";alerts.items[0].level=QualityLevel::InspectionRequested;
+    Check(q.ApplyAlerts(alerts,1,3,104)&&q.TryPop(notice)&&notice.severity==L"INSPECTION_REQUEST",
+        "server severity escalation creates one new notification");
+    q.FailAlerts(L"HTTP timeout",105);q.FailSummary(L"HTTP timeout",105);
+    Check(!q.AlertsFresh()&&!q.SummaryFresh()&&q.HasSummary()&&q.Cards()[0].defectCount==3,
+        "failed queries mark last values stale without erasing server evidence");
+    Check(!q.TryPop(notice)&&!q.BeginAcknowledge(serverAlert.id),"stale alerts cannot notify or acknowledge");
+    Check(q.StatusText().Find(L"마지막 수신값")>=0&&q.SummaryStatusText().Find(L"마지막 수신값")>=0,
+        "failed-query UI identifies retained values as historical");
+    q.Begin(2);
+    Check(q.ApplyAlerts(alerts,2,1,106)&&!q.TryPop(notice),
+        "same-source reconnect retains alert notification watermark");
+    Check(q.BeginAcknowledge(serverAlert.id),"reconnected fresh alert allows explicit acknowledgement");
+    q.Stop(3);q.CompleteAcknowledge(serverAlert.id,true,L"");
+    Check(!q.AlertsFresh()&&!q.SummaryFresh()&&q.UnreadCount()==1&&!q.AckPending(serverAlert.id),
+        "stop cancels pending acknowledgement and retains historical alert");
+    Check(!q.ApplyAlerts(alerts,2,2,107)&&!q.ApplySummary(summary,2,2,107),
+        "late results after stopped reader cannot restore current quality");
+    q.ResetSource();
+    Check(!q.HasSummary()&&q.UnreadCount()==0&&q.Cards()[0].level==QualityLevel::Unavailable,
+        "changing source clears previous server quality snapshot");
 }
 static void LostEmptyAck(){
     ControlFixture f;f.Bind();f.data.MarkSerialStopRequested();

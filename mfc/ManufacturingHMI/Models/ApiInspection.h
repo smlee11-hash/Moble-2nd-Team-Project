@@ -14,6 +14,7 @@ struct ApiCameraResult
     std::vector<CString> defectCodes;
     CString imageState = L"WAITING"; // WAITING/READY/NONE/NOT_REQUIRED/ERROR/MISSING
     CString imageError;
+    DWORD imageTransportError = 0; // Image GET transport failure; HTTP errors remain separate.
     std::shared_ptr<const std::vector<BYTE>> imageBytes;
 };
 
@@ -30,11 +31,12 @@ struct ApiInspectionSnapshot
 
 struct ApiReadEvent
 {
-    enum class Kind { Health, Inspection, Images, NoInspection, Failure };
+    enum class Kind { Health, Inspection, Images, Failure, NoInspection };
     Kind kind = Kind::Failure;
     std::uint64_t generation = 0, requestSequence = 0;
     bool success = false;
     int httpStatus = 0;
+    DWORD transportError = 0; // WinHTTP/Windows failure; separate from HTTP status and inspection FAULT.
     CString error;
     std::shared_ptr<const ApiInspectionSnapshot> inspection;
 };

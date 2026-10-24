@@ -1,4 +1,4 @@
-﻿// 실제 저장 순서를 조율한다: 저장 설정 확인 → 중복 확인 → 작업 상태 확인 → 이미지 보관 → SQL 추가·커밋.
+// 실제 저장 순서를 조율한다: 저장 설정 확인 → 중복 확인 → 작업 상태 확인 → 이미지 보관 → SQL 추가·커밋.
 // 재검사 없이 같은 원본을 재전송할 수 있도록 ID·내용 지문을 비교한다.
 using Manufacturing.Server.Data;
 using Manufacturing.Server.DTOs;
@@ -31,7 +31,8 @@ public sealed class InspectionSubmissionSaveService(
                     throw new SubmissionSaveException(409, "SUBMISSION_CONFLICT", "같은 검사 ID 또는 요청 ID에 다른 결과가 있습니다. ID와 원본 요청을 확인해 주세요.");
                 // 성공 DB 기록이 있어도 파일을 확인한다. 응답 유실·이전 중단 시 동일 자료로 복구 가능하다.
                 await images.EnsureAsync(submission, cancellationToken);
-                return new("ALREADY_SAVED", true, bundle.InspectionId!, bundle.RequestId!, existing[0].PassageId, submission.FinalJudgment);
+                // 정책이 바뀌어도 같은 요청의 재전송에는 DB에 실제 저장된 판정을 돌려준다.
+                return new("ALREADY_SAVED", true, bundle.InspectionId!, bundle.RequestId!, existing[0].PassageId, existing[0].FinalJudgment);
             }
 
             if (!await session.IsWorkOrderRunningAsync(submission.Metadata.WorkOrderId!.Value, cancellationToken))

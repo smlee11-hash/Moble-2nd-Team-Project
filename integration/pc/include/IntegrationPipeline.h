@@ -68,6 +68,14 @@ struct CameraPreview {
     std::string error;
 };
 struct UploadReceipt { bool saved=false,validated=false,retryable=false; std::string reason,passage_id; };
+struct RecoveredUpload { int work_order_id=0; std::string inspection_id,request_id; UploadReceipt receipt; };
+struct UploadRecovery {
+    bool scanned=false;
+    std::size_t pending=0,completed=0,validated=0,review=0,blocked=0;
+    std::vector<RecoveredUpload> results;
+    std::string error;
+};
+UploadRecovery retry_pending_uploads(const std::filesystem::path&,const std::wstring&,bool validate_only,bool force=false);
 UploadReceipt send_upload(const Upload&,const std::wstring& url,bool validate_only=true);
 UploadReceipt persist_upload(const Upload&,const std::filesystem::path& outbox,const std::wstring& url,bool validate_only=true);
 

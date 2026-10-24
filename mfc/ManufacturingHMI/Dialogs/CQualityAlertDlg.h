@@ -2,6 +2,8 @@
 #include "afxdialogex.h"
 #include "../Core/CQualityMonitor.h"
 #include "../resource.h"
+#include <functional>
+#include <vector>
 
 // Modeless quality notices never disable the main STOP or change equipment.
 class CQualityAlertDlg final : public CDialogEx
@@ -11,6 +13,7 @@ public:
     void Open(bool activate = true);
     void ShowNotice(const QualityNotice&, bool activate = true);
     void Refresh();
+    void SetAcknowledgeHandler(std::function<bool(const CString&)> handler);
 protected:
     BOOL OnInitDialog() override;
     void OnOK() override {}
@@ -26,7 +29,9 @@ private:
     CQualityMonitor& m_quality;
     CWnd* m_owner;
     CListCtrl m_list;
-    std::uint64_t m_selected = 0;
+    CString m_selected;
+    std::vector<CString> m_rowIds;
+    std::function<bool(const CString&)> m_acknowledge;
     bool m_rebuilding = false;
     CBrush m_background{RGB(241,244,248)};
 };

@@ -46,7 +46,10 @@
       "sha256": "a7ea8a8abcfe07a4797671d17fb06473a8258724d28d68d63ea53ea6833a538a",
       "content_unchanged": true,
       "before_normalized_sha256": "939000ed2542551b8769213a75851ec338075780555cb38af2083765915c1b0c",
-      "normalized_sha256": "939000ed2542551b8769213a75851ec338075780555cb38af2083765915c1b0c"
+      "normalized_sha256": "939000ed2542551b8769213a75851ec338075780555cb38af2083765915c1b0c",
+      "current_sha256": "44b2e50fb770968f78099b6429a4e045209df88a490a9b063f453c38b85a51cf",
+      "current_normalized_sha256": "982634a17bb61178cc1364e970bea4a04f98945ed05421f8c1e8f38d1881bbf2",
+      "current_change_record": "docs/MAIN_RELEASE_20261024.md"
     },
     {
       "from": "arduino/manual_v03_20261023/arduino/integration/main_aux_sorting/MainAuxController.h",
@@ -73,7 +76,10 @@
       "sha256": "b20a398fc9effb6d847ae6c84af8fdfe3085ed6433070b187306d4641417a418",
       "content_unchanged": true,
       "before_normalized_sha256": "b20a398fc9effb6d847ae6c84af8fdfe3085ed6433070b187306d4641417a418",
-      "normalized_sha256": "b20a398fc9effb6d847ae6c84af8fdfe3085ed6433070b187306d4641417a418"
+      "normalized_sha256": "b20a398fc9effb6d847ae6c84af8fdfe3085ed6433070b187306d4641417a418",
+      "current_sha256": "56adac9a93b1643b4486f5e9af643127793fe2c3d6cf8e00875e457c9e4a176b",
+      "current_normalized_sha256": "56adac9a93b1643b4486f5e9af643127793fe2c3d6cf8e00875e457c9e4a176b",
+      "current_change_record": "docs/MAIN_RELEASE_20261024.md"
     },
     {
       "from": "arduino/manual_v03_20261023/arduino/integration/main_aux_sorting/compile.ps1",
@@ -82,7 +88,10 @@
       "sha256": "4ac56b93c4fcbe2bff7d9637b71ce0adc9994e437e6c86ac8f4b274b2e9fbe78",
       "content_unchanged": true,
       "before_normalized_sha256": "4ac56b93c4fcbe2bff7d9637b71ce0adc9994e437e6c86ac8f4b274b2e9fbe78",
-      "normalized_sha256": "4ac56b93c4fcbe2bff7d9637b71ce0adc9994e437e6c86ac8f4b274b2e9fbe78"
+      "normalized_sha256": "4ac56b93c4fcbe2bff7d9637b71ce0adc9994e437e6c86ac8f4b274b2e9fbe78",
+      "current_sha256": "27d178b6a410b203f6d38b9144c28dc0bd6de7f78c234c9b25b9b19b81db5d03",
+      "current_normalized_sha256": "27d178b6a410b203f6d38b9144c28dc0bd6de7f78c234c9b25b9b19b81db5d03",
+      "current_change_record": "docs/MAIN_RELEASE_20261024.md"
     },
     {
       "from": "arduino/manual_v03_20261023/arduino/integration/main_aux_sorting/main_aux_sorting.ino",
@@ -109,7 +118,10 @@
       "sha256": "73d6233b09202a3db1796334550d33ada1e28e0c1d17467df370ff291b663fe7",
       "content_unchanged": true,
       "before_normalized_sha256": "73d6233b09202a3db1796334550d33ada1e28e0c1d17467df370ff291b663fe7",
-      "normalized_sha256": "73d6233b09202a3db1796334550d33ada1e28e0c1d17467df370ff291b663fe7"
+      "normalized_sha256": "73d6233b09202a3db1796334550d33ada1e28e0c1d17467df370ff291b663fe7",
+      "current_sha256": "07890891cca2a1df219592ec50972d785fe77ac3930cf9a1db591556f3e632c7",
+      "current_normalized_sha256": "07890891cca2a1df219592ec50972d785fe77ac3930cf9a1db591556f3e632c7",
+      "current_change_record": "docs/MAIN_RELEASE_20261024.md"
     },
     {
       "from": "arduino/manual_v03_20261023/tests/bench/main_sorting/stubs/Arduino.h",
@@ -164,7 +176,10 @@
       "sha256": "54d37660d4c7657080acf83b1700398a1cd0c1b6ea5aa668908f469704aa4321",
       "content_unchanged": true,
       "before_normalized_sha256": "54d37660d4c7657080acf83b1700398a1cd0c1b6ea5aa668908f469704aa4321",
-      "normalized_sha256": "54d37660d4c7657080acf83b1700398a1cd0c1b6ea5aa668908f469704aa4321"
+      "normalized_sha256": "54d37660d4c7657080acf83b1700398a1cd0c1b6ea5aa668908f469704aa4321",
+      "current_sha256": "08a7ebba4aabf365d798717ee9572d91722f6afbace84334f2edfb37ecfe0052",
+      "current_normalized_sha256": "08a7ebba4aabf365d798717ee9572d91722f6afbace84334f2edfb37ecfe0052",
+      "current_change_record": "docs/MAIN_RELEASE_20261024.md"
     },
     {
       "from": "arduino/manual_v03_20261023/tests/final_handoff/manual.cpp",
@@ -192,7 +207,10 @@
       "sha256": "bb823e6fb7be4bf0f639cf70256cfa1c82fc37a721c6cf34bfdc7a3bac2b8709",
       "content_unchanged": true,
       "before_normalized_sha256": "bb823e6fb7be4bf0f639cf70256cfa1c82fc37a721c6cf34bfdc7a3bac2b8709",
-      "normalized_sha256": "bb823e6fb7be4bf0f639cf70256cfa1c82fc37a721c6cf34bfdc7a3bac2b8709"
+      "normalized_sha256": "bb823e6fb7be4bf0f639cf70256cfa1c82fc37a721c6cf34bfdc7a3bac2b8709",
+      "current_sha256": "3641a7ecbd0b97955c8982e9ac70aeb42150fcdb2c29e2d9bc664d87243fe2ec",
+      "current_normalized_sha256": "3641a7ecbd0b97955c8982e9ac70aeb42150fcdb2c29e2d9bc664d87243fe2ec",
+      "current_change_record": "docs/MAIN_RELEASE_20261024.md"
     },
     {
       "from": "arduino/manual_v03_20261023/tests/integration/main_aux_sorting/repro_sensor_servo_guard.cpp",
@@ -210,7 +228,10 @@
       "sha256": "a82b0d69ceef556294d1bb924662a873a5a53ef48a85d17a8dd6913c53513197",
       "content_unchanged": true,
       "before_normalized_sha256": "a82b0d69ceef556294d1bb924662a873a5a53ef48a85d17a8dd6913c53513197",
-      "normalized_sha256": "a82b0d69ceef556294d1bb924662a873a5a53ef48a85d17a8dd6913c53513197"
+      "normalized_sha256": "a82b0d69ceef556294d1bb924662a873a5a53ef48a85d17a8dd6913c53513197",
+      "current_sha256": "3c45913aca9674392ad37f1b144051a5acd3f36b74eb152454bccf739cd14bee",
+      "current_normalized_sha256": "3c45913aca9674392ad37f1b144051a5acd3f36b74eb152454bccf739cd14bee",
+      "current_change_record": "docs/MAIN_RELEASE_20261024.md"
     },
     {
       "from": "arduino/manual_v03_20261023/tests/integration/main_aux_sorting/test_s1_beam_guard.cpp",
@@ -453,7 +474,10 @@
       "sha256": "e61805c59974fad1885282d79fcf8d6e7e12a366c8708708042f3593d732417f",
       "content_unchanged": true,
       "before_normalized_sha256": "3da8898270144dde635575405b143e6ebb27e32f2ebd22037bdebdf1344814b8",
-      "normalized_sha256": "3da8898270144dde635575405b143e6ebb27e32f2ebd22037bdebdf1344814b8"
+      "normalized_sha256": "3da8898270144dde635575405b143e6ebb27e32f2ebd22037bdebdf1344814b8",
+      "current_sha256": "8775bf7cab400ba2c6e1e1f541c8c3cac74e9bf1e705d2ba79cf695673d5a29a",
+      "current_normalized_sha256": "9c7c9c74503be3320bf465866d2975a78e2e1f3d17ab5ea7669b56feb07c9887",
+      "current_change_record": "docs/MAIN_RELEASE_20261024.md"
     },
     {
       "from": "vision/top_yolo/opencv_memory_api/automatic/http_result_client.h",
@@ -480,7 +504,10 @@
       "sha256": "d755938c425d5fa57aaa499a724ffb61c95521399c8c80bb115de0b2b6748dbb",
       "content_unchanged": true,
       "before_normalized_sha256": "a6d076f3a8c73b20de1c88a1f02602de80740cd45c976c959ed448bd22b012d1",
-      "normalized_sha256": "a6d076f3a8c73b20de1c88a1f02602de80740cd45c976c959ed448bd22b012d1"
+      "normalized_sha256": "a6d076f3a8c73b20de1c88a1f02602de80740cd45c976c959ed448bd22b012d1",
+      "current_sha256": "8ab87084d35212f05ebea98febce28aea33d27e56585bada170e149cafb5a643",
+      "current_normalized_sha256": "0195ff70bca84708ba37250de6e11f70e63045d27e2baedfb55a9f6a2a80dd6a",
+      "current_change_record": "docs/MAIN_RELEASE_20261024.md"
     },
     {
       "from": "vision/top_yolo/opencv_memory_api/automatic/outbox.h",
@@ -600,5 +627,6 @@
       "normalized_sha256": "6d05e2598534b71902a8499438041a5cc6fd007c87682be56a6e5bdf7e1e8d86"
     }
   ],
-  "line_endings": "Raw hashes record byte-identical moves on this PC; normalized SHA256 permits Git CRLF/LF checkout conversion only."
+  "line_endings": "Raw hashes record byte-identical moves on this PC; normalized SHA256 permits Git CRLF/LF checkout conversion only.",
+  "current_revision": "2026-10-24 main release; original relocation hashes retained"
 }

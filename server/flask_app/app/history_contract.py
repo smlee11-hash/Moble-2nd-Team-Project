@@ -6,6 +6,8 @@ from .api_client import bad_contract, identifier
 from .quality_contract import stamp
 from .validation import ApiError
 
+CSV_MAX_DAYS = 31
+
 
 def invalid():
     raise ApiError("날짜·품종·판정·출처·페이지 조회 조건을 확인하세요.", 400, "INVALID_HISTORY_QUERY")
@@ -29,7 +31,8 @@ def number(value, maximum=2147483647, minimum=1):
 
 
 def history_query(values, export=False):
-    allowed = {"date", "source"} if export else {
+    allowed = {"date", "source", "from_date", "to_date", "component_type", "final_judgment",
+               "execution_status", "passage_id", "snapshot_max_passage_id"} if export else {
         "from_date", "to_date", "component_type", "final_judgment", "execution_status",
         "passage_id", "source", "page", "page_size", "snapshot_max_passage_id"}
     if set(values) - allowed:
@@ -38,16 +41,24 @@ def history_query(values, export=False):
     query.setdefault("source", "VISION_PC")
     if query["source"] not in ("VISION_PC", "SIMULATOR", "all"):
         invalid()
-    if export:
-        if "date" not in query:
+    if export and "date" in query:
+        if set(query) - {"date", "source"}:
             invalid()
         query["date"] = day(query["date"])
         return query
+    if export and not {"from_date", "to_date", "snapshot_max_passage_id"} <= query.keys():
+        invalid()
     if ("from_date" in query) != ("to_date" in query):
         invalid()
     if "from_date" in query:
         if day(query["from_date"]) > day(query["to_date"]):
             invalid()
+        if export:
+            start, end = (date.fromisoformat(query[key]) for key in ("from_date", "to_date"))
+            if start < date(1000, 1, 2) or end > date(9998, 12, 31):
+                invalid()
+            if (end - start).days + 1 > CSV_MAX_DAYS:
+                raise ApiError("시작일과 종료일을 포함해 최대 31일까지 내보낼 수 있습니다.", 400, "CSV_RANGE_LIMIT")
     for key, options in {
         "component_type": ("MCP3008", "CAMERA_MODULE"),
         "final_judgment": ("PASS", "DEFECT", "HOLD"),
@@ -59,8 +70,9 @@ def history_query(values, export=False):
         if key in query:
             query[key] = number(query[key], maximum=100 if key == "page_size" else 2147483647,
                                 minimum=0 if key == "snapshot_max_passage_id" else 1)
-    query.setdefault("page", 1)
-    query.setdefault("page_size", 10)
+    if not export:
+        query.setdefault("page", 1)
+        query.setdefault("page_size", 10)
     return query
 
 

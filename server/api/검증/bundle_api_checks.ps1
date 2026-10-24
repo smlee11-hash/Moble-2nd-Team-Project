@@ -1,4 +1,4 @@
-﻿param([string]$BaseUrl='http://127.0.0.1:5017')
+param([string]$BaseUrl='http://127.0.0.1:5017')
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Net.Http
 $client=[Net.Http.HttpClient]::new()
@@ -55,7 +55,7 @@ try {
     Check '보류' {param($b) $b.cameras[1].status='HOLD';$b.cameras[1].reason='증거 부족'} 200 'HOLD'
     Check '오류는 FAULT' {param($b) Set-Uninspected $b.cameras[1] 'ERROR';$b.cameras[1].reason='카메라 연결 끊김'} 200 $null 'FAULT'
     Check '오류와 미완료' {param($b) Set-Uninspected $b.cameras[1] 'ERROR';$b.cameras[1].reason='촬영 실패';Set-Uninspected $b.cameras[2] 'PENDING'} 200 $null 'FAULT'
-    Check '보류와 불량의 보수적 초안' {param($b) $b.cameras[0].status='DEFECT';$b.cameras[0].defects=@(@{defect_type='MCP_LABEL_MISSING'});$b.cameras[1].status='HOLD';$b.cameras[1].reason='증거 부족'} 200 'HOLD'
+    Check '완료된 검사에서 DEFECT가 HOLD보다 우선' {param($b) $b.cameras[0].status='DEFECT';$b.cameras[0].defects=@(@{defect_type='MCP_LABEL_MISSING'});$b.cameras[1].status='HOLD';$b.cameras[1].reason='증거 부족'} 200 'DEFECT'
     Check '시간대 오프셋 허용' {param($b) $b.cameras[0].inspected_at='2026-10-19T19:00:00+09:00'}
     Check '카메라 하나 빠짐' {param($b) $b.cameras=@($b.cameras[0],$b.cameras[1])} 400
     Check '카메라 역할 중복' {param($b) $b.cameras[2].position='LEFT'} 400

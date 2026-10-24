@@ -1,15 +1,16 @@
-﻿// 순수 집계 규칙. 같은 제품의 여러 누락 핀·좌우 불량은 핀 불량 제품 한 개다.
+// 순수 집계 규칙. 같은 제품의 여러 누락 핀·좌우 불량은 핀 불량 제품 한 개다.
 using Manufacturing.Server.DTOs;
 
 namespace Manufacturing.Server.Services;
 
 public sealed class QualityCalculator
 {
-    public static readonly (string Component, string DatabaseComponent, string Defect, string DatabaseDefect)[] Types =
+    // 2026-10-23 확정한 점검 대상이다. 불량의 실제 발생 원인을 확정하는 매핑은 아니다.
+    public static readonly (string Component, string DatabaseComponent, string Defect, string DatabaseDefect, string ProcessCode, string ProcessName)[] Types =
     [
-        ("MCP3008", "MCP3008", "MCP_LABEL_MISSING", "LABEL_MISSING"),
-        ("MCP3008", "MCP3008", "MCP_PIN_MISSING", "PIN_MISSING"),
-        ("CAMERA_MODULE", "RASPBERRY_PI_CAMERA_MODULE", "CAM_LENS_MISSING", "LENS_MISSING")
+        ("MCP3008", "MCP3008", "MCP_LABEL_MISSING", "LABEL_MISSING", "LABEL_APPLICATION", "라벨 부착 공정"),
+        ("MCP3008", "MCP3008", "MCP_PIN_MISSING", "PIN_MISSING", "LEAD_PROCESSING", "리드 가공 공정"),
+        ("CAMERA_MODULE", "RASPBERRY_PI_CAMERA_MODULE", "CAM_LENS_MISSING", "LENS_MISSING", "LENS_ASSEMBLY", "렌즈 조립 공정")
     ];
 
     public QualitySummaryResponse Calculate(IReadOnlyList<QualitySample> samples, QualityPolicy policy, DateTimeOffset now)
@@ -25,7 +26,7 @@ public sealed class QualityCalculator
             decimal? rate = ready ? 100m * bad / valid.Length : null;
             string? severity = !ready ? null : rate >= policy.InspectionRequestPercent ? "INSPECTION_REQUEST"
                 : rate >= policy.WarningPercent ? "WARNING" : "NORMAL";
-            return new QualityItemResponse(type.Component, type.Defect, null, null,
+            return new QualityItemResponse(type.Component, type.Defect, type.ProcessCode, type.ProcessName,
                 ready ? "READY" : "COLLECTING", severity, valid.Length, bad, candidates.Length - valid.Length,
                 rate, policy.WarningPercent, policy.InspectionRequestPercent, window, policy.MinimumCount,
                 valid.Length == 0 ? null : valid.Max(p => p.PassageId));

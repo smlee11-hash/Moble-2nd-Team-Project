@@ -4,6 +4,17 @@
 // Integration-only settings. Original main and auxiliary presets are NOT changed.
 // 0 = UNSET. Measure each origin separately before entering a nonzero duration.
 namespace MainAuxSettings {
+// Two-wire normally closed dry contact: D26 to common GND when released.
+// HIGH (pressed/disconnected) latches software STOP; power is not cut here.
+constexpr uint8_t ESTOP_INPUT_PIN = 26;
+static_assert(ESTOP_INPUT_PIN == 26, "Review physical NC emergency-stop input wiring before changes");
+// Environment monitoring is independent from product routing and STOP recovery.
+// Newly reserved wiring: DHT11 DATA D18, passive piezo buzzer D8.
+constexpr uint8_t ENV_DHT_PIN = 18, ENV_BUZZER_PIN = 8;
+constexpr bool ENV_BUZZER_ENABLED = true;
+constexpr uint32_t ENV_SAMPLE_MS = 2000, ENV_REPORT_MS = 2000, ENV_STALE_MS = 7000;
+static_assert(ENV_DHT_PIN == 18 && ENV_BUZZER_PIN == 8,
+              "Review environment interrupt pin, wiring and timer allocation before changes");
 constexpr uint32_t TRANSFER_TOP_MS = 8000;
 constexpr uint32_t TRANSFER_SIDE_MS = 4500;
 constexpr uint32_t MAX_TRANSFER_MS = 9000; // User-requested TOP transfer 8000 ms; MAIN max continuous run 10000 ms.

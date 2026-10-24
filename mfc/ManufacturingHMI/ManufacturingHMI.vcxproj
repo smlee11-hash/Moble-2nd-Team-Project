@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -285,7 +285,12 @@
   <ItemGroup><ClCompile Include="Core\COperatorSequence.cpp" /></ItemGroup>
   <ItemGroup><ClCompile Include="Dialogs\CAdvancedMcuDlg.cpp" /></ItemGroup>
   <ItemGroup><ClInclude Include="Dialogs\CAdvancedMcuDlg.h" /></ItemGroup>
+  <ItemGroup><ClCompile Include="Communication\CQualityParser.cpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="Communication\CQualityParser.h" /></ItemGroup>
+  <ItemGroup><ClCompile Include="Communication\CQualityReader.cpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="Communication\CQualityReader.h" /></ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+<ItemGroup><ClCompile Include="Communication\CRecentInspectionReader.cpp"></ClCompile><ClInclude Include="Communication\CRecentInspectionReader.h"></ClInclude></ItemGroup>
 </Project>

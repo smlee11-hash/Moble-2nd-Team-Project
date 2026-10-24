@@ -1,3 +1,33 @@
+## 2026-10-24 22:11 KST — 현재 통합본 main 반영 승인·게시 준비
+
+사용자가 현재 버전의 main 게시를 명시 승인했다. 최신 `feature/opencv ad11797`의 API/Flask/DB/Pi 도구를 보존하고, 검증한 최신 MFC 결합·환경 D18/NC D26·S3우157°/보조9500ms·현재640×480/기존 YOLO를 결합했다. 새 YOLO는 출처/설정/ONNX/PT 전체를 비활성 비교 후보로만 포함한다. 개인INI/검사사진/outbox/DB/비밀/실행산출물은 제외한다.
+
+게시 폴더에서 MFC/API Release·PC43/MFC111·API24/26/19·Mega64058B/실제참조·환경/AVR/NC/라벨/수동·경로66·Flask구문/브라우저스크립트 검증을 수행했다. Flask Python 기능 시험 재실행은 패키지 부재로 미실행이며 새 설치 없음. 기존 후보 Debug/Release 및 제어/품질/최근50/재전송 검증과 이번 결과를 구분한다. DEFECT+HOLD·하드웨어 미해결 사항을 유지한다.
+
+이 게시의 기준은 [main 반영 구성/실행/미검증](docs/MAIN_RELEASE_20261024.md)이다. 다른 원격 브랜치는 이번에 갱신하지 않는다. 기존 모든 작업물/미커밋/사용 중 MFC는 보존하며 장비/운영 데이터/서버 배포를 조작하지 않는다. 아래 Git 금지/구 후보 server 설명은 각 작성 당시 이력이다.
+
+## 2026-10-24 21:13 KST — 최신 MFC 결합·장비 없는 검증 완료
+
+사용자 승인으로 기존 `final-mfc-ui-integration-20261023`을 보존한 별도 `tmp/final-mfc-merged-20261024` 후보에서 feature/opencv ad11797의 최신 MFC를 기존 통합 제어와 결합했다. 실행은 후보의 `mfc/x64/Release/ManufacturingHMI.exe`다. 새 후보는 파일 폴더이며 Git 커밋/푸시/PR/병합은 하지 않았다. 기존 원본827파일 SHA256 동일·삭제0·기존 게시 checkout HEAD/dirty 동일.
+
+최신 UI·최근DB50·사진 검증/유지·서버 품질 알림/ACK·원문 고정 재전송을 반영하고, 일반3절차/상세8명령·기존 단일Serial/STOP·ENV 일치ACK/NC·혼합 검사/CameraFresh/작업·저장 대응을 보존했다. Arduino·모델·알고리즘·640×480·S3우157°/보조9500ms·서버/DB/Flask는 변경하지 않았다. 새 서버 기능은 최신 서버 계약 제공이 필요하며 이번에 서버 묶음을 반입/배포하지 않았다.
+
+이번 후보에서 Debug/Release 성공. 환경135·NC122·수동136·FINAL02 113·작업46·STATUS401·혼합87·시작설정48·운전복구/품질189·회차조회81·품질HTTP24+4·재전송33+44·Windows잠금14·최근50/UI101·작업HTTP11·PC각43·MFC111·네이티브UI111(실패0) 통과. MemoryChannel/저장사진/실제ONNX/임시파일/loopback HTTP만 사용했다. 실물/COM/카메라/운영 API/DB/Pi는 미실행.
+
+기존 사용자 INI는 바이트 동일하며 이 PC의 ApiEnabled=1 설정을 유지한다. 기존 outbox357파일/90,509,090바이트를 해시 대조해 복사했다(completed31·검사증거35·pending0). 재전송/실제 저장은 하지 않았다. 기존 실제 flash/EEPROM 백업은 원본 build 이력에 남아 있다.
+
+다음은 새 후보와 최신 운영 서버의 연결 확인 및 변경 접점 실물 검증이다. 완료한 Arduino·카메라 개별 시험을 다시 초기화하지 않는다. 기존 부저 무음·S2/S3 반복성·USER_BANG·NC 실물/판정정책 문제는 남아 있다. [전체 보고](docs/MFC_MERGE_REPORT_20261024.md) · [사용법](docs/MFC_통합본_간단사용법_20261024.md). 아래 날짜별 설명은 작성 당시 이력이다.
+
+## 최신 환경·NC 실제 적용 — 2026-10-23 16:48 KST
+
+현재 상태는 docs/ENVIRONMENT_ESTOP_DEPLOYMENT_20261023.md → PROJECT_STATUS.md를 먼저 읽는다. DHT11 D18(18/TX1)·부저D8·NC 접점D26/GND를 기존 단일 Mega에 결합했다. 사용자 준비 확인 후 이전 실제 flash/EEPROM 보존·최종64,058B 업로드/검증·온습도20회 연속 정상·NC 해제입력 수신을 완료했고 COM은 닫혀 있다. DHT 자기신호 pending과 완료시각 역전 만료를 수집부에서 최소 보완했고 실패·보완·실물 결과를 따로 보존했다.
+
+새 HOME/START/RESUME/수동 이동/실제 버튼 누름·환경 UI·부저·제품과 동시 구동은 이번에 실행하지 않았다. 버튼 해제는 자동 복구가 아니며 기존 비움 확인·성공 응답·별도 새 운전을 유지한다. NC 소프트웨어 입력은 물리 구동전원 차단과 구분한다. 사용자 외부 전원 유지 방침을 존중하고 업로드/장비 조작을 임의 반복하지 않는다. 원본/운영 API·DB·다른 작업 폴더·Git은 보존한다. 아래 미업로드/NC 미지원은 해당 과거 단계의 기록이다.
+
+## 최신 환경 추가 작업 — 2026-10-23
+
+사용자 제공 DHT11 환경 ZIP·Uno 실물 성공 확인을 바탕으로 현재 후보에 환경 기능을 추가했다. docs/ENVIRONMENT_MEGA_INTEGRATION_20261023.md → PROJECT_STATUS.md를 읽는다. 센서DATA18·수동 부저신호8, 기존ENV9필드·명시ENV_SET/일치ACK·비차단측정·단일Serial/STOP우선을 유지한다. 기존 MCU공정/우157°/9500ms/비전/서버계약은 그대로다. 소프트웨어 빌드·모의검증은 완료했지만 새 환경판의 실제 업로드/배선/측정/부저는 아직 미실행이다. 직전14:07 우157° 적용을 환경 실물 성공으로 혼동하지 않는다. 원본ZIP·이전펌웨어·다른작업폴더·운영데이터·Git은 보존한다.
+
 ## 최신 승인 — 공식 소스 경로·main 및 전체 브랜치 공통화 (2026-10-23)
 
 사용자가 현재 통합본의 실행 경로 정리, 로컬 동일 반영, main 병합 및 나머지 모든 원격 브랜치의 같은 파일 버전 동기화를 승인했다. docs/SOURCE_LAYOUT.md → PROJECT_STATUS.md → docs/HANDOFF.md가 현재 기준이다. 실제 MCU는 arduino/integration/main_aux_sorting 및 루트 메인·보조 코어, PC 검사·촬영은 vision/runtime이다. 과거 독립 코드와 원본 해시는 archive/standalone 및 경로 대응 manifest에 보존한다. 모델·알고리즘·공정·핀/각도/시간·API/DB 계약은 이번 경로 정리에서 바꾸지 않는다. 실물 시험/업로드/COM/운영 데이터 변경 승인이 아니다.

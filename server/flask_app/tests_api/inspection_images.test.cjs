@@ -1,12 +1,18 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {safePath,fetchImage,attach}=require('../app/static/inspection_images.js');
-function fixture(decode=async()=>{}){
-  const revoked=[],doc={createElement(tag){return {tag,textContent:'',style:{},attrs:{},dataset:{},children:[],
+function fixture(decode=async()=>{},withViewer=false){
+  const revoked=[],ids={},doc={getElementById(id){return ids[id]||null;},createElement(tag){return {tag,textContent:'',style:{},attrs:{},dataset:{},children:[],listeners:{},
     setAttribute(k,v){this.attrs[k]=v;},replaceChildren(...items){this.children=items;},append(...items){this.children.push(...items);},
-    addEventListener(k,fn){this[k]=fn;},decode};}};
+    removeAttribute(k){delete this[k];delete this.attrs[k];},addEventListener(k,fn){this.listeners[k]=fn;},fire(k){return this.listeners[k]?.();},decode};}};
+  if(withViewer){
+    for(const id of ['image-viewer-dialog','image-viewer-image','image-viewer-title','image-viewer-caption','record-title'])ids[id]=doc.createElement('div');
+    ids['record-title'].textContent='회차 #12 · MCP3008';
+    ids['image-viewer-dialog'].showModal=function(){this.open=true;};
+    ids['image-viewer-dialog'].close=function(){this.open=false;this.fire('close');};
+  }
   const root=doc.createElement('div');root.ownerDocument=doc;
-  return {root,revoked,urls:{createObjectURL:()=> 'blob:test',revokeObjectURL:url=>revoked.push(url)}};
+  return {root,revoked,ids,urls:{createObjectURL:()=> 'blob:test',revokeObjectURL:url=>revoked.push(url)}};
 }
 const camera={path:'/api/images/2',status:'DEFECT',label:'좌측 · LEFT'};
 test('fixed image proxy path only; external, traversal and invalid IDs rejected',()=>{
@@ -65,4 +71,30 @@ test('a late previous-passage image cannot replace the current card',async()=>{
 test('request deadline gives timeout and manual retry rather than indefinite loading',async()=>{
   const f=fixture();const result=attach(f.root,camera,{...f,timeoutMs:5,load:(path,signal)=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>{const e=new Error('abort');e.name='AbortError';reject(e);} ))});
   assert.equal(await result.ready,false);assert.match(f.root.children[0].textContent,/초과/);assert.equal(f.root.dataset.imageState,'error');
+});
+test('enlarging uses the decoded image and preserves camera/passage identity without another request',async()=>{
+  const f=fixture(async()=>{},true);let calls=0;
+  const result=attach(f.root,camera,{...f,load:async()=>{calls++;return {size:70};}});
+  await result.ready;
+  const open=f.root.children[0],dialog=f.ids['image-viewer-dialog'],large=f.ids['image-viewer-image'];
+  assert.equal(open.tag,'button');assert.equal(open.attrs['aria-haspopup'],'dialog');
+  assert.equal(open.children[0].alt,'좌측 · LEFT 검사 사진');
+  open.fire('click');
+  assert.equal(dialog.open,true);assert.equal(large.src,open.children[0].src);
+  assert.equal(f.ids['image-viewer-title'].textContent,'좌측 · LEFT 검사 사진');
+  assert.equal(f.ids['image-viewer-caption'].textContent,'회차 #12 · MCP3008');
+  assert.equal(calls,1);
+  dialog.close();assert.equal(large.src,undefined);assert.deepEqual(f.revoked,[]);
+  open.fire('click');assert.equal(dialog.open,true);assert.equal(calls,1);
+  result.dispose();assert.equal(dialog.open,false);assert.equal(large.src,undefined);assert.deepEqual(f.revoked,['blob:test']);
+});
+test('refresh invalidates the enlarged old image and does not automatically display new bytes in it',async()=>{
+  const f=fixture(async()=>{},true);let calls=0;
+  const result=attach(f.root,camera,{...f,load:async()=>{calls++;return {size:70};}});
+  await result.ready;f.root.children[0].fire('click');
+  assert.equal(f.ids['image-viewer-dialog'].open,true);
+  await result.retry();
+  assert.equal(calls,2);assert.equal(f.ids['image-viewer-dialog'].open,false);
+  assert.equal(f.ids['image-viewer-image'].src,undefined);assert.deepEqual(f.revoked,['blob:test']);
+  result.dispose();
 });

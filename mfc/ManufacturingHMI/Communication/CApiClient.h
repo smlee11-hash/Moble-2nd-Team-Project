@@ -19,6 +19,7 @@ struct ApiResponse
 class CApiClient
 {
 public:
+    void SetTimeouts(unsigned operationMs,unsigned totalMs);
     void SetBaseUrl(const CString& url);
     const CString& BaseUrl() const;
     static bool ValidateBaseUrl(const CString& url, CString& error);
@@ -28,6 +29,7 @@ public:
     ApiResponse Post(const CString& path, const CString& jsonBody, const std::atomic_bool* cancelled = nullptr);
 
 private:
+    DWORD m_timeoutMs=1000;ULONGLONG m_totalMs=5000;
     CString m_baseUrl = L"http://127.0.0.1:5000"; // Suggested local development URL only.
     ApiResponse Request(const CString& path, bool binary, const std::atomic_bool* cancelled, const CString* jsonBody = nullptr);
 };

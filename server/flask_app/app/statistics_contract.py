@@ -143,7 +143,9 @@ def validate_statistics(value, query):
                 part = parts[kind]
                 normalized.append({"day": expected_day, "component": kind,
                                    **{k: part["counts"][k] for k in ("normal", "defect", "hold", "pending")},
-                                   "rates": [{"type": key, "value": part["types"][key]["rate"]} for key in KINDS[kind]]})
+                                   "rates": [{"type": key, "value": part["types"][key]["rate"],
+                                              "valid": part["types"][key]["valid"],
+                                              "defect": part["types"][key]["defect"]} for key in KINDS[kind]]})
         sum_counts(daily_counts, total)
         for kind in wanted:
             sum_counts([parts[kind]["counts"] for parts in daily_components], summary[kind]["counts"])

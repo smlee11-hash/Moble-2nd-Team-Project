@@ -1,4 +1,4 @@
-# 현재 Mega 통합 펌웨어 — 메인·보조·수동 제어 v0.4
+# 현재 Mega 통합 펌웨어 — 메인·보조·수동·환경·D26 NC
 
 이 폴더가 현재 MFC와 연결하는 공식 Mega 실행 소스다. 메인·보조를 각각 업로드하지 않고, 이 폴더의 `main_aux_sorting.ino`를 전체 저장소 구조 안에서 컴파일한다. 경로 정리는 기존 실행 소스를 그대로 옮긴 것이며 공정·핀·시간·각도·프로토콜을 변경하지 않는다.
 
@@ -8,6 +8,7 @@
 | --- | --- |
 | 메인·보조 연결, 준비·복구·라벨 정책 | `arduino/integration/main_aux_sorting/MainAuxController.cpp`와 `Settings.h` |
 | 수동 제어 계약 | 같은 폴더의 `ManualControl.inc` |
+| DHT11 환경·부저 / NC 입력 감시 | 같은 폴더의 `EnvironmentMonitor.inc` / `EstopInput.inc` |
 | 메인 센서·정상 S1/S2 코어 | `arduino/bench/main_sorting_test/main_sorting_test.ino` |
 | 보조 벨트·가이드 코어 | `sorting/bench/aux_sensorless_main_bridge_D11/` |
 | 장비 없는 회귀 시험 | `tests/final_handoff/`와 `tests/integration/main_aux_sorting/` |
@@ -18,7 +19,7 @@
 
 - 메인 D2/D3, 보조 D5/D6, TOP D22·SIDE D24, S1 D12·S2 D13·가이드 D11.
 - TOP 670ms·SIDE 900ms·SIDE→S2 2500ms, 메인 PWM128, 필터5ms, S1 180→0→180·S2 0→180→0, 명령 변화율220도/초.
-- TOP→보조 8000ms·SIDE→보조4500ms. 메인 출력 시작 후 보조 시작 대기는 각각6000ms·1000ms. 보조 자동 출력9500ms·PWM192·가이드 중앙5°/좌60°/우160°.
+- TOP→보조 8000ms·SIDE→보조4500ms. 메인 출력 시작 후 보조 시작 대기는 각각6000ms·1000ms. 보조 자동 출력9500ms·PWM192·가이드 중앙5°/좌60°/우157°. 오른쪽은 2026-10-23 사용자 조정값이다.
 - 라벨 불량도 SIDE를 검사하며 라벨 경로는 유지한다. 라벨·좌우 핀 원본 불량 원인을 함께 보존한다. LABEL→LEFT, PIN→END, LENS→RIGHT.
 - 부팅은 자동 구동·서보 attach를 수행하지 않는다. STOP/!는 두 벨트·예약과 추가 서보 명령 진행을 취소한다. 복구 또는 재연결만으로 자동 재출발하지 않는다.
 - 2026-10-23 사용자 승인으로 COM4에 v0.4를 업로드하고 `MANUAL_STATUS V=1`·`AUX_RUN_MS=9500`·초기 정지 출력을 조회했다. 오늘 경로 정리에서는 장비 연결·업로드·구동을 하지 않는다.
@@ -38,7 +39,7 @@
 
 Windows에서 `tests/final_handoff/run_checks.cmd`를 실행한다. 현재 작업 폴더와 관계없이 저장소 루트에서 시험하고 `build/host`에 결과를 남긴다. 기존 메인96·최종 smoke·S1 guard6·센서 guard3·라벨23·수동22그룹을 실행한다. 구형 `tests/integration/main_aux_sorting/test.cpp`의 47그룹은 smoke/guard 시험의 helper로 보존한 과거 기대값이며 현재 독립 통과 결과로 인용하지 않는다.
 
-현재 컴파일 기준 프로그램57,852bytes·SRAM6,504/8,192(79%)로 잔여1,688bytes 경고가 남아 있다. 호스트 시험은 실제 전류·기구 간섭·서보3 상태·장시간 안정성을 검증하지 않는다.
+환경·D26 추가 전 수동판은 프로그램57,852bytes·SRAM6,504/8,192(79%)였다. 현재 컴파일 수치·실제 적용과 미검증은 [환경·NC 적용 기록](../../../docs/ENVIRONMENT_ESTOP_DEPLOYMENT_20261023.md)을 읽는다. 호스트 시험은 실제 전류·기구 간섭·서보3 상태·장시간 안정성을 검증하지 않는다.
 
 ## 수동 명령과 안전 계약
 
@@ -52,4 +53,12 @@ MANUAL <external_session> <new_token> SERVO <1|2|3> <0..180>
 
 수동 중 `PING <external_session>`을 약1초마다 보내고 MCU의2500ms heartbeat 제한을 유지한다. `MANUAL_ACK`는 접수, `MANUAL_DONE ... PHYSICAL=UNMEASURED`는 명령 출력/램프 종료다. STOP 이후 기존 명령 재실행·자동 복구는 없다.
 
-이 소스에는 별도 팀원 NC ESTOP 실험의 D26 입력과 DHT11 ENV 계약이 없다. ESTOP 지원·물리 비상정지 보장을 주장하거나 이를 우회하지 않는다. 상세 계약·기존 적용 기록은 `docs/MFC_MANUAL_CONTROL_20261023.md`와 `docs/MFC_MANUAL_DEPLOYMENT_20261023.md`를 읽는다.
+현재 소스는 `EstopInput.inc`의 D26 NC 입력 감시를 포함한다. 해제·접점닫힘 LOW, 누름/열림/단선 HIGH로 기존 메인·보조 정지 잠금을 걸며, 버튼 해제만으로 자동 복구하지 않는다. 기존 BENCH·사용자 비움 확인/VERIFYEMPTY·RESUME 성공·CLEAR를 유지한다. 구동 전원을 직접 차단하는 장치와 별개다. [현재 적용·검증 기록](../../../docs/ENVIRONMENT_ESTOP_DEPLOYMENT_20261023.md)과 `docs/MFC_MANUAL_CONTROL_20261023.md`를 읽는다.
+
+## DHT11 환경 추가판 — 2026-10-23
+
+`EnvironmentMonitor.inc`를 기존 단일 Serial·로그 큐에 연결했다. DHT11 DATA=D18, 수동 피에조 부저 신호=D8을 새로 예약한다. 2초 측정/보고·7초 유효기한·체크섬·히스테리시스·센서 오류/부저를 지원하고, 환경 이상이 제품 판정이나 컨베이어 STOP을 자동 발생시키지는 않는다. 기존 메인·보조·서보·센서 핀과 RIGHT157°/보조9500ms는 그대로다.
+
+기존 `ENV,1,...` 9필드로 MFC 환경 탭을 갱신한다. `ENVSTATUS`, 환경 부저만의 `MUTE`/`UNMUTE`, `ENV_SET,wt,wh,ct,ch`를 지원한다. 임계값 변경은 IDLE/BENCH·회차0·모든 장비 출력/수동 명령 종료 상태에서만 허용하고 일치 `ENV_ACK,SET,...` 또는 `ENV_ERR,...`를 반환한다. 값은 RAM에만 저장한다.
+
+기존 환경 설계는 [환경 통합 보고](../../../docs/ENVIRONMENT_MEGA_INTEGRATION_20261023.md), 최신 실제 업로드·수신 결과는 [환경·NC 적용 기록](../../../docs/ENVIRONMENT_ESTOP_DEPLOYMENT_20261023.md)을 읽는다. Uno 단독 스케치로 현재 Mega 전체 펌웨어를 대체하지 않는다.

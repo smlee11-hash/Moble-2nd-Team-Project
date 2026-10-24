@@ -1,5 +1,7 @@
 """Bounded GET-only client for the inspected ASP.NET Core contract."""
 import json
+import csv
+from io import StringIO
 import math
 import re
 import socket
@@ -72,9 +74,16 @@ class ApiClient:
         request = Request(self.base_url + path + suffix, headers={"Accept": accept}, method="GET")
         try:
             with self.opener.open(request, timeout=self.timeout) as response:
+                if path == "/api/v1/passages/export.csv" and response.status != 200:
+                    bad_contract()
                 content = response.read(limit + 1)
                 if len(content) > limit:
                     raise ApiError("API 응답이 허용 크기를 초과했습니다.", 502, "API_BAD_RESPONSE")
+                if path == "/api/v1/passages/export.csv":
+                    length = response.headers.get("Content-Length")
+                    if length is not None and (not length.isascii() or not length.isdecimal()
+                                               or len(length) > 10 or int(length) != len(content)):
+                        bad_contract()
                 return content, response.headers.get_content_type()
         except HTTPError as error:
             try:
@@ -101,7 +110,19 @@ class ApiClient:
                 if error.code == 400:
                     raise ApiError("기간·품종·출처 조건을 확인하세요.", 400, "INVALID_STATISTICS_FILTER") from None
             if path in ("/api/v1/passages", "/api/v1/passages/export.csv"):
+                if path.endswith('.csv'):
+                    messages = {
+                        (400, "CSV_RANGE_LIMIT"): "시작일과 종료일을 포함해 최대 31일까지 내보낼 수 있습니다.",
+                        (503, "HISTORY_RESULT_LIMIT"): "검색 후보가 1만 회차를 초과했습니다. 기간·품종·출처를 좁혀 다시 조회하세요.",
+                        (503, "CSV_SIZE_LIMIT"): "CSV가 20 MiB를 초과합니다. 기간이나 검색 조건을 좁혀 주세요.",
+                        (503, "HISTORY_DATABASE_UNAVAILABLE"): "CSV의 DB 조회가 불가능합니다. API 담당자에게 연결·읽기 권한을 확인하세요.",
+                        (503, "HISTORY_CONFIGURATION_INVALID"): "CSV 자료·설정을 확인해야 합니다. API 담당자에게 확인하세요.",
+                    }
+                    if (error.code, code) in messages:
+                        raise ApiError(messages[(error.code, code)], error.code, code) from None
                 if error.code == 400:
+                    if path.endswith('.csv') and query and 'from_date' in query:
+                        raise ApiError("기간 CSV 요청이 거부됐습니다. 검색 조건과 API의 기간 CSV 규격 지원 여부를 확인하세요.", 400, "INVALID_HISTORY_QUERY") from None
                     raise ApiError("날짜·출처·검색 조건을 확인하세요.", 400, "INVALID_HISTORY_QUERY") from None
                 if error.code == 404:
                     if code in ("NO_INSPECTIONS", "NO_DATA", "NO_INSPECTIONS_FOR_DATE", "NO_EXPORT_DATA"):
@@ -168,10 +189,23 @@ class ApiClient:
             text = content.decode("utf-8-sig")
             if mime not in ("text/csv", "application/csv") or not text.strip() or text.lstrip().startswith(("<", "{")) or "\x00" in text:
                 raise ValueError
-        except (UnicodeError, ValueError):
+            if 'from_date' in query:
+                # Period exports keep the existing API's eleven columns; legacy downloads stay compatible.
+                rows = csv.reader(StringIO(text, newline=''), strict=True)
+                expected = ['회차번호', '작업번호', '제품UUID', '품종', '기록시각(KST)', '실행상태',
+                            '표시판정', 'DB원문판정', '불량코드', '누락핀', '출처']
+                if next(rows, None) != expected:
+                    raise ValueError
+                for count, row in enumerate(rows, 1):
+                    if len(row) != len(expected) or count > 10000:
+                        raise ValueError
+            result = b"\xef\xbb\xbf" + text.encode("utf-8")
+            if len(result) > self.CSV_LIMIT:
+                raise ValueError
+        except (UnicodeError, ValueError, csv.Error):
             bad_contract()
         # Use a local filename, never an upstream path or Content-Disposition.
-        return b"\xef\xbb\xbf" + text.encode("utf-8")
+        return result
 
     @staticmethod
     def _decode_json(content, content_type):

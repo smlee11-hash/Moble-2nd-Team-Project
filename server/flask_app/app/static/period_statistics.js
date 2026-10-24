@@ -4,6 +4,7 @@
   const devices={MCP3008:'MCP3008',CAMERA_MODULE:'카메라 모듈'};
   const types={MCP_LABEL_MISSING:'라벨',MCP_PIN_MISSING:'핀',CAM_LENS_MISSING:'렌즈'};
   const pairs={MCP_LABEL_MISSING:'MCP3008',MCP_PIN_MISSING:'MCP3008',CAM_LENS_MISSING:'CAMERA_MODULE'};
+  const defectNames={MCP_LABEL_MISSING:'라벨 누락',MCP_PIN_MISSING:'핀 누락',CAM_LENS_MISSING:'렌즈 누락'};
   const count=value=>Number.isSafeInteger(value)&&value>=0;
   const percent=value=>value==null?'—':new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2}).format(value)+'%';
   const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -54,7 +55,8 @@
       if(keys.has(key)||row.day<query.from||row.day>query.to||!wanted.includes(row.component))throw new Error('일별 날짜·품종을 확인하세요.');
       keys.add(key);donutModel(row);
       if(!Array.isArray(row.rates)||row.rates.length>2||new Set(row.rates.map(r=>r.type)).size!==row.rates.length)throw new Error('일별 비율을 확인하세요.');
-      for(const rate of row.rates)if(pairs[rate.type]!==row.component||(rate.value!==null&&(!Number.isFinite(rate.value)||rate.value<0||rate.value>100)))throw new Error('일별 비율을 확인하세요.');
+      for(const rate of row.rates)if(pairs[rate.type]!==row.component||!count(rate.valid)||!count(rate.defect)||rate.defect>rate.valid||
+        (rate.valid===0?rate.value!==null:(!Number.isFinite(rate.value)||rate.value<0||rate.value>100)))throw new Error('일별 비율을 확인하세요.');
     }
     return data;
   }
@@ -80,6 +82,14 @@
         const data=validateView(await load(q),q);lastSuccess=data.generatedAt;success(data,lastSuccess);return true;
       }catch(error){failure(error instanceof TypeError?new Error('통계 응답 형식을 확인하세요.'):error,lastSuccess,false);return false;}finally{busy=false;}
     }};
+  }
+  function dailyRateRows(daily,day,component='all'){
+    return Object.keys(pairs).filter(type=>component==='all'||pairs[type]===component).map(type=>{
+      const kind=pairs[type],rate=daily.find(row=>row.day===day&&row.component===kind)?.rates.find(row=>row.type===type);
+      return {component:kind,type,label:devices[kind]+' · '+defectNames[type],
+        state:!rate?'unavailable':rate.valid===0?'empty':'ready',
+        rate:rate?.value??null,valid:rate?.valid??null,defect:rate?.defect??null};
+    });
   }
   function bind(root,{load=loadStatistics}={}){
     const $=selector=>root.querySelector(selector),doc=root.ownerDocument;
@@ -109,6 +119,7 @@
       root.querySelectorAll('[data-stats-device]').forEach(card=>drawDevice(card,null));
       table('[data-stats-types]',[],5,'유형별 통계 미수신');table('[data-stats-daily]',[],5,'일별 통계 미수신');
       $('[data-stats-daily-chart]')?.replaceChildren(node('p','일별 통계 미수신','api-hint'));
+      $('[data-stats-rate-chart]')?.replaceChildren(node('p','날짜별 통계 미수신','api-hint'));
       text('[data-stats-generated]','집계 시각: 미수신');
     }
     function typeChart(data){
@@ -116,29 +127,22 @@
       target.replaceChildren(...data.types.map(t=>{const row=node('div',null,'statistics-day-row');row.append(node('span',devices[t.component]+' · '+types[t.type]));const track=node('div',null,'statistics-day-track rate-track'),fill=node('span');
         if(t.rate!==null){fill.style.width=t.rate+'%';track.append(fill);}row.append(track,node('span',percent(t.rate)));return row;}));
     }
-    function rateChart(daily){
+    function rateChart(day){
       const target=$('[data-stats-rate-chart]');if(!target)return;
-      const ns='http://www.w3.org/2000/svg',svg=doc.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 820 250');svg.setAttribute('role','img');svg.setAttribute('aria-label','날짜별 유형별 불량률, 0~100%. 산출 불가 날짜는 선을 연결하지 않습니다. 정확한 수치는 날짜를 선택한 뒤 수치 보기에서 확인하세요.');
-      const add=(tag,attrs,label)=>{const el=doc.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));if(label!==undefined)el.textContent=label;svg.append(el);return el;};
-      const days=[...new Set(daily.map(d=>d.day))],x=index=>days.length===1?430:55+index/(days.length-1)*740,y=value=>205-value*1.7;
-      for(const v of [0,25,50,75,100]){add('line',{x1:55,x2:795,y1:y(v),y2:y(v),stroke:'#e3e7ec'});add('text',{x:45,y:y(v)+4,'text-anchor':'end',fill:'#617084','font-size':11},v+'%');}
-      days.forEach((day,i)=>{if(i===0||i===days.length-1||i%Math.max(1,Math.ceil(days.length/6))===0)add('text',{x:x(i),y:230,'text-anchor':'middle',fill:'#617084','font-size':10},day.slice(5));});
-      const colors={MCP_LABEL_MISSING:'#4d7396',MCP_PIN_MISSING:'#b97837',CAM_LENS_MISSING:'#775f99'};
-      for(const key of Object.keys(types)){
-        let previous=null;
-        days.forEach((day,i)=>{const rate=daily.find(d=>d.day===day&&d.component===pairs[key])?.rates.find(r=>r.type===key)?.value;
-          if(rate==null){previous=null;return;}const point={x:x(i),y:y(rate)};
-          if(previous)add('line',{x1:previous.x,y1:previous.y,x2:point.x,y2:point.y,stroke:colors[key],'stroke-width':2});
-          const dot=add('circle',{cx:point.x,cy:point.y,r:3,fill:colors[key]}),title=doc.createElementNS(ns,'title');title.textContent=day+' · '+types[key]+' '+percent(rate);dot.append(title);previous=point;
-        });
-      }
-      target.replaceChildren(svg);const legend=node('div',null,'statistics-rate-legend');
-      for(const key of Object.keys(types))if(daily.some(d=>d.component===pairs[key])){const label=node('span',types[key]),mark=node('i');mark.style.background=colors[key];label.prepend(mark);legend.append(label);}
-      target.append(legend);
+      const rows=dailyRateRows(dailyRows,day,lastView?.range.component||'all');
+      target.replaceChildren(...rows.map(item=>{
+        const row=node('div',null,'daily-rate-row '+item.state),heading=node('div',null,'daily-rate-heading');
+        heading.append(node('span',item.label,'daily-rate-label'),node('strong',item.state==='ready'?percent(item.rate):item.state==='empty'?'집계 대상 없음':'통계 미제공','daily-rate-value'));
+        const track=node('div',null,'daily-rate-track');track.setAttribute('aria-hidden','true');
+        if(item.state==='ready'){const fill=node('span');fill.style.width=item.rate+'%';track.append(fill);}
+        const detail=item.state==='unavailable'?'해당 날짜의 유형별 통계를 받지 못했습니다.':'불량 '+item.defect.toLocaleString('ko-KR')+'건 / 집계 대상 '+item.valid.toLocaleString('ko-KR')+'건';
+        row.append(heading,track,node('p',detail,'daily-rate-counts'));return row;
+      }));
     }
     let dailyRows=[];
     function dailyTable(day){
       text('[data-stats-selectedday]',day+' · 한국 시간');
+      rateChart(day);
       table('[data-stats-daily]',dailyRows.filter(d=>d.day===day).map(d=>[devices[d.component],d.normal,d.defect,d.hold,d.rates.map(r=>types[r.type]+' '+percent(r.value)).join(' · ')]),5,'해당 날짜의 자료가 없습니다.');
     }
     function countChart(rows){
@@ -169,7 +173,7 @@
       dailyRows=daily;
       const chooser=$('[data-stats-day]');
       if(chooser){const selected=chooser.value,days=[...new Set(daily.map(d=>d.day))];chooser.replaceChildren(...days.map(day=>{const option=node('option',day);option.value=day;return option;}));chooser.value=days.includes(selected)?selected:data.range.to;dailyTable(chooser.value);}
-      countChart(daily);rateChart(daily);
+      countChart(daily);
       text('[data-stats-message]','');text('[data-stats-success]','조회 '+time(stamp));text('[data-stats-generated]','집계 시각: '+time(data.generatedAt)+' · 한국 시간');busy(false);
     }
     const controller=createController({load,loading(){busy(true);root.setAttribute('data-stale','true');text('[data-stats-message]',lastView?'최신 통계 조회 중 · 표시 수치는 이전 조회 결과입니다.':'최신 통계 조회 중');},success:render,failure(error,lastSuccess,input){
@@ -191,7 +195,7 @@
     doc.addEventListener('statistics:refresh',refreshActive);
     search();return controller;
   }
-  const api={selection,range,donutModel,validateView,createController,loadStatistics,bind};
+  const api={selection,range,donutModel,validateView,createController,loadStatistics,dailyRateRows,bind};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else {global.PeriodStatistics=api;global.document.querySelectorAll('[data-period-statistics]').forEach(element=>bind(element));}
 })(globalThis);

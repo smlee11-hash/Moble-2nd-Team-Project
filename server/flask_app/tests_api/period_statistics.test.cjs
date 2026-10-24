@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const fs=require('node:fs');
-const {selection,range,donutModel,validateView,createController,loadStatistics,bind}=require('../app/static/period_statistics.js');
+const {selection,range,donutModel,validateView,createController,loadStatistics,dailyRateRows,bind}=require('../app/static/period_statistics.js');
 const q={from:'2026-10-22',to:'2026-10-22',component:'all',source:'VISION_PC'};
 function view(query=q){
   const devices=[{component:'MCP3008',normal:95,defect:5,hold:10,pending:2},{component:'CAMERA_MODULE',normal:1,defect:1,hold:2,pending:1}];
@@ -9,7 +9,7 @@ function view(query=q){
     {component:'MCP3008',type:'MCP_PIN_MISSING',valid:100,defect:5,excluded:12,rate:5},
     {component:'CAMERA_MODULE',type:'CAM_LENS_MISSING',valid:2,defect:1,excluded:3,rate:50}];
   return {range:{...query},generatedAt:'2026-10-22T03:00:00Z',totals:{inspected:117,normal:96,defect:6,hold:12,pending:3},devices,types,
-    daily:devices.map(d=>({day:query.from,...d,rates:types.filter(t=>t.component===d.component).map(t=>({type:t.type,value:t.rate}))}))};
+    daily:devices.map(d=>({day:query.from,...d,rates:types.filter(t=>t.component===d.component).map(t=>({type:t.type,value:t.rate,valid:t.valid,defect:t.defect}))}))};
 }
 test('31 inclusive days, leap dates and recent 7 days cross months correctly',()=>{
   assert.equal(selection({...q,from:'2026-10-01',to:'2026-10-31'}).days,31);
@@ -82,7 +82,8 @@ test('visible UI replaces charts, excludes hold from donut and retains clearly s
   assert.equal(root.map['[data-stats-daily]'].children[0].children.length,5);
   assert.equal(root.map['[data-stats-daily-chart]'].children[0].children.filter(e=>e.tag==='rect').length,6);
   assert.equal(root.map['[data-stats-daily]'].children[0].children[0].textContent,'MCP3008');
-  assert.equal(root.map['[data-stats-rate-chart]'].children[0].attrs.role,'img');
+  assert.equal(root.map['[data-stats-rate-chart]'].children.length,3);
+  assert.equal(root.map['[data-stats-rate-chart]'].children[0].children[0].children[0].textContent,'MCP3008 · 라벨 누락');
   assert.equal(cards[0].map['[data-stats-donut]'].children[0].children.length,3);
   doc.events['statistics:refresh']();await new Promise(r=>setImmediate(r));assert.equal(calls,2);
   assert.equal(cards[0].map['[data-stats-donut]'].children.length,2);
@@ -120,4 +121,40 @@ test('applied source and brand stay attached to displayed statistics until a suc
 test('dashboard no longer schedules five-second page or quality polling',()=>{
   const source=fs.readFileSync(require.resolve('../app/static/api_dashboard.js'),'utf8');
   assert.doesNotMatch(source,/setInterval|setTimeout|visibilitychange|refreshTimer/);
+});
+
+test('selected day comparison preserves server rate/counts, separates 0% from no valid data and respects component filter',()=>{
+  const data=view();
+  data.daily[0].rates[1].value=5.125;
+  data.daily[1].rates[0]={type:'CAM_LENS_MISSING',value:null,valid:0,defect:0};
+  const rows=dailyRateRows(data.daily,q.from);
+  assert.equal(rows.length,3);assert.equal(rows[0].state,'ready');assert.equal(rows[0].rate,0);
+  assert.equal(rows[0].valid,100);assert.equal(rows[0].defect,0);
+  assert.equal(rows[1].rate,5.125);assert.equal(rows[1].defect,5);
+  assert.equal(rows[2].state,'empty');assert.equal(rows[2].rate,null);
+  assert.equal(dailyRateRows(data.daily,q.from,'CAMERA_MODULE').length,1);
+  assert.equal(dailyRateRows(data.daily,'2026-10-23')[0].state,'unavailable');
+});
+
+test('changing comparison date replaces bars and visible counts without another GET or changing the count trend',async()=>{
+  const {root}=ui();let calls=0;
+  bind(root,{load:async query=>{
+    calls++;const data=view(query);
+    if(query.from!==query.to){
+      const second=data.daily.map(row=>({...row,day:query.to,rates:row.rates.map(r=>({...r,value:null,valid:0,defect:0}))}));
+      data.daily.push(...second);
+    }
+    return data;
+  }});
+  await new Promise(r=>setImmediate(r));
+  root.map['[data-stats-from]'].value='2026-10-22';root.map['[data-stats-to]'].value='2026-10-23';
+  root.map['[data-stats-form]'].events.submit({preventDefault(){}});
+  await new Promise(r=>setImmediate(r));
+  const chart=root.map['[data-stats-rate-chart]'],trend=root.map['[data-stats-daily-chart]'].children[0];
+  assert.equal(chart.children[0].children[0].children[1].textContent,'집계 대상 없음');
+  const before=calls;root.map['[data-stats-day]'].value='2026-10-22';root.map['[data-stats-day]'].events.change();
+  assert.equal(calls,before);assert.equal(root.map['[data-stats-daily-chart]'].children[0],trend);
+  assert.equal(chart.children[0].children[0].children[1].textContent,'0%');
+  assert.equal(chart.children[0].children[2].textContent,'불량 0건 / 집계 대상 100건');
+  assert.equal(chart.children[1].children[1].children[0].style.width,'5%');
 });

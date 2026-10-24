@@ -5,6 +5,7 @@ get_filename_component(ROOT "../.." ABSOLUTE)
 set(VISION "${ROOT}/vision/runtime")
 add_library(pc_integration STATIC
     src/IntegrationPipeline.cpp
+    src/UploadOutbox.cpp
     ${VISION}/automatic/yolo_top_inspector.cpp
     ${VISION}/automatic/payload.cpp
     ${VISION}/automatic/submission.cpp

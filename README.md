@@ -1,4 +1,28 @@
+## 2026-10-24 22:11 KST — 현재 통합본 main 반영 승인·게시 준비
+
+사용자가 현재 버전의 main 게시를 명시 승인했다. 최신 `feature/opencv ad11797`의 API/Flask/DB/Pi 도구를 보존하고, 검증한 최신 MFC 결합·환경 D18/NC D26·S3우157°/보조9500ms·현재640×480/기존 YOLO를 결합했다. 새 YOLO는 출처/설정/ONNX/PT 전체를 비활성 비교 후보로만 포함한다. 개인INI/검사사진/outbox/DB/비밀/실행산출물은 제외한다.
+
+게시 폴더에서 MFC/API Release·PC43/MFC111·API24/26/19·Mega64058B/실제참조·환경/AVR/NC/라벨/수동·경로66·Flask구문/브라우저스크립트 검증을 수행했다. Flask Python 기능 시험 재실행은 패키지 부재로 미실행이며 새 설치 없음. 기존 후보 Debug/Release 및 제어/품질/최근50/재전송 검증과 이번 결과를 구분한다. DEFECT+HOLD·하드웨어 미해결 사항을 유지한다.
+
+이 게시의 기준은 [main 반영 구성/실행/미검증](docs/MAIN_RELEASE_20261024.md)이다. 다른 원격 브랜치는 이번에 갱신하지 않는다. 기존 모든 작업물/미커밋/사용 중 MFC는 보존하며 장비/운영 데이터/서버 배포를 조작하지 않는다. 아래 Git 금지/구 후보 server 설명은 각 작성 당시 이력이다.
+
+## 2026-10-24 21:13 KST — 최신 MFC 결합·장비 없는 검증 완료
+
+사용자 승인으로 기존 `final-mfc-ui-integration-20261023`을 보존한 별도 `tmp/final-mfc-merged-20261024` 후보에서 feature/opencv ad11797의 최신 MFC를 기존 통합 제어와 결합했다. 실행은 후보의 `mfc/x64/Release/ManufacturingHMI.exe`다. 새 후보는 파일 폴더이며 Git 커밋/푸시/PR/병합은 하지 않았다. 기존 원본827파일 SHA256 동일·삭제0·기존 게시 checkout HEAD/dirty 동일.
+
+최신 UI·최근DB50·사진 검증/유지·서버 품질 알림/ACK·원문 고정 재전송을 반영하고, 일반3절차/상세8명령·기존 단일Serial/STOP·ENV 일치ACK/NC·혼합 검사/CameraFresh/작업·저장 대응을 보존했다. Arduino·모델·알고리즘·640×480·S3우157°/보조9500ms·서버/DB/Flask는 변경하지 않았다. 새 서버 기능은 최신 서버 계약 제공이 필요하며 이번에 서버 묶음을 반입/배포하지 않았다.
+
+이번 후보에서 Debug/Release 성공. 환경135·NC122·수동136·FINAL02 113·작업46·STATUS401·혼합87·시작설정48·운전복구/품질189·회차조회81·품질HTTP24+4·재전송33+44·Windows잠금14·최근50/UI101·작업HTTP11·PC각43·MFC111·네이티브UI111(실패0) 통과. MemoryChannel/저장사진/실제ONNX/임시파일/loopback HTTP만 사용했다. 실물/COM/카메라/운영 API/DB/Pi는 미실행.
+
+기존 사용자 INI는 바이트 동일하며 이 PC의 ApiEnabled=1 설정을 유지한다. 기존 outbox357파일/90,509,090바이트를 해시 대조해 복사했다(completed31·검사증거35·pending0). 재전송/실제 저장은 하지 않았다. 기존 실제 flash/EEPROM 백업은 원본 build 이력에 남아 있다.
+
+다음은 새 후보와 최신 운영 서버의 연결 확인 및 변경 접점 실물 검증이다. 완료한 Arduino·카메라 개별 시험을 다시 초기화하지 않는다. 기존 부저 무음·S2/S3 반복성·USER_BANG·NC 실물/판정정책 문제는 남아 있다. [전체 보고](docs/MFC_MERGE_REPORT_20261024.md) · [사용법](docs/MFC_통합본_간단사용법_20261024.md). 아래 날짜별 설명은 작성 당시 이력이다.
+
 # 최종 통합 공통 개발 기준 — 2026-10-23
+
+**현재 로컬 추가 작업:** [DHT11 환경·D26 NC 입력 통합 적용 결과](docs/ENVIRONMENT_ESTOP_DEPLOYMENT_20261023.md). COM4 최종 업로드·검증과 온습도20회 연속 정상 수신·NC 해제 입력을 확인했다. 기존 공정·S3 우157°·보조9.5초는 유지한다. 실제 버튼 누름/복구·MFC 환경 화면·부저·분류 동시 시험은 남아 있고 이 추가 작업은 Git에 게시하지 않았다.
+
+**양승희 전달 문서:** [이전 Git·최신 ZIP 대비 MFC 변경 규모, 연결 기능, 후속 작업](docs/양승희_MFC_최종통합_변경전달_20261023.md). 현재 로컬에서 작성한 전달 자료이며 별도 Git 게시 전이다.
 
 **현재 수정할 위치:** [담당별 실행 소스·빌드·동기화 안내](docs/SOURCE_LAYOUT.md). 실제 Mega 코드는 `arduino/integration/main_aux_sorting/`와 루트의 메인·보조 코어, 실제 TOP/SIDE/촬영 코드는 `vision/runtime/`으로 정리했다. 예전 독립 코드는 `archive/standalone/`에 보존했다. 아래 이전 보고의 경로·해시는 당시 기록이다.
 

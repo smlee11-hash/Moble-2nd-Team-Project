@@ -2,6 +2,8 @@
 #include "CSerialManager.h"
 #include "../Models/ManualControlProtocol.h"
 #include <algorithm>
+#include <cmath>
+#include <cwchar>
 #include <sstream>
 
 CJsonLinesFramer::CJsonLinesFramer(size_t maxLineBytes)
@@ -130,13 +132,22 @@ bool CSerialManager::SendLine(const CString& input) {
     if(text.find_first_of("\r\n\t")!=std::string::npos){m_lastError=L"명령 줄 삽입 금지";return false;}
     std::istringstream words(text);std::string cmd,arg,extra;words>>cmd>>arg>>extra;
     const bool queryOnly=text=="STATUS"||text=="LINK_STATUS"||text=="HELP";
+    const bool environment=text.rfind("ENV_SET,",0)==0;
+    if(environment){
+        double wt=0,wh=0,ct=0,ch=0;
+        if(swscanf_s(input.GetString(),L"ENV_SET,%lf,%lf,%lf,%lf",&wt,&wh,&ct,&ch)!=4||
+            !std::isfinite(wt)||!std::isfinite(wh)||!std::isfinite(ct)||!std::isfinite(ch)||
+            wt<0||wt>=ct||ct>60||wh<0||wh>=ch||ch>100){m_lastError=L"ENV_SET 값 검증 실패";return false;}
+        CString canonical;canonical.Format(L"ENV_SET,%.1f,%.1f,%.1f,%.1f",wt,wh,ct,ch);
+        if(input!=canonical){m_lastError=L"ENV_SET은 소수점 한 자리의 정확한 형식 필요";return false;}
+    }
     const bool recovery=text=="BENCH"||text=="VERIFYEMPTY"||text=="RESUME"||text=="CLEAR";
     const bool single=text=="HOME1"||text=="HOME2"||text=="START";
     manual_control::Request manualRequest;
     const bool manual=manual_control::Wire(text,manualRequest)&&ValidMegaSession(manualRequest.session);
     const bool pair=extra.empty()&&((cmd=="SESSION"&&ValidMegaSession(arg))||
         (cmd=="PING"&&ValidMegaSession(arg))||(cmd=="MODE"&&(arg=="BENCH"||arg=="LIVE")));
-    if(!queryOnly&&!recovery&&!single&&!pair&&!manual){m_lastError=L"허용된 MCU 준비/운전/복구/수동 명령 필요";return false;}
+    if(!queryOnly&&!recovery&&!single&&!pair&&!manual&&!environment){m_lastError=L"허용된 MCU 준비/운전/복구/수동 명령 필요";return false;}
     if(manual&&(!m_sessionConfirmed||manualRequest.session!=m_sessionCandidate)){m_lastError=L"수동 명령 외부 SESSION 불일치";return false;}
     if((single||cmd=="MODE"||cmd=="PING")&&(!m_sessionConfirmed||(cmd=="PING"&&arg!=m_sessionCandidate))){m_lastError=L"외부 SESSION 접수/STATUS 일치 전 운전 명령 차단";return false;}
     if(m_resultStopLatched&&!queryOnly&&!recovery&&cmd!="SESSION"){m_lastError=L"STOP 잠금: MCU 복구 확인과 명시 CLEAR 필요";return false;}
@@ -157,6 +168,10 @@ bool CSerialManager::SendPriorityStop() {
     m_queries.clear();m_stopQueued=true;m_resultStopLatched=true;
     m_clearWritten=m_clearEcho=m_clearRecoveryReady=false;
     m_resultContext={};m_resultLine.clear();return true;
+}
+void CSerialManager::CancelEnvironmentSettings(){
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_queries.erase(std::remove_if(m_queries.begin(),m_queries.end(),[](const std::string& line){return line.rfind("ENV_SET,",0)==0;}),m_queries.end());
 }
 bool CSerialManager::AcknowledgeRecovered(std::uint64_t generation) {
     std::lock_guard<std::mutex> lock(m_mutex);

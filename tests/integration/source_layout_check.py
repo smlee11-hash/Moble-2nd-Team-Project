@@ -16,7 +16,11 @@ def main():
         data = destination.read_bytes()
         actual = hashlib.sha256(data).hexdigest()
         normalized = hashlib.sha256(data.replace(b'\r\n', b'\n')).hexdigest()
-        assert actual == row['sha256'] or normalized == row['normalized_sha256'], row['to']
+        # Preserve the original relocation evidence while checking explicitly
+        # recorded, reviewed changes made after the relocation.
+        expected = row.get('current_sha256', row['sha256'])
+        expected_normalized = row.get('current_normalized_sha256', row['normalized_sha256'])
+        assert actual == expected or normalized == expected_normalized, row['to']
         checked += 1
     cmake = (ROOT / 'integration/pc/CMakeLists.txt').read_text(encoding='utf-8')
     assert 'set(VISION "${ROOT}/vision/runtime")' in cmake

@@ -26,6 +26,8 @@ private:
     std::wstring m_url;
     std::filesystem::path m_outbox;
     std::future<integration::UploadReceipt> m_upload;
+    std::future<integration::UploadRecovery> m_recovery;
+    ULONGLONG m_lastRecoveryTick=0;
     std::string m_uploadInspectionId;
     struct UploadTask {std::shared_ptr<const integration::Upload> upload;std::wstring url;std::uint64_t revision=0;};
     std::deque<UploadTask> m_uploadQueue;

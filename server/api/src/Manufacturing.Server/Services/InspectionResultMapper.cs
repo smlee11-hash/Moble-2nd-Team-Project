@@ -1,4 +1,4 @@
-﻿// DB 검사 결과를 클라이언트 공통 응답으로 변환한다. MFC·Flask 이력·기간 통계가 같은 판정 규칙을 사용한다.
+// DB 검사 결과를 클라이언트 공통 응답으로 변환한다. MFC·Flask 이력·기간 통계가 같은 판정 규칙을 사용한다.
 // 기존 MfcInspectionResponse와 image_url은 외부 API 계약이므로 이름·경로를 유지한다.
 // 촬영·검출·DB 조회·시험 자료 생성은 담당하지 않는다.
 using Manufacturing.Server.DTOs;
@@ -39,9 +39,12 @@ public sealed class InspectionResultMapper
         string? final = pending ? null : Judgment(passage.FinalJudgment);
         if (!pending && final is not null)
         {
-            string aggregate = cameras.Any(c => c.Status == "HOLD") ? "HOLD" : cameras.Any(c => c.Status == "DEFECT") ? "DEFECT" : "PASS";
+            // 저장 시와 같은 DEFECT 우선 규칙을 적용하되 개별 채널의 HOLD는 바꾸지 않는다.
+            string aggregate = cameras.Any(c => c.Status == "DEFECT") ? "DEFECT" : cameras.Any(c => c.Status == "HOLD") ? "HOLD" : "PASS";
+            bool duplicate = passage.Results.GroupBy(r => r.Position).Any(group => group.Count() > 1);
             // DB 최종 판정과 상세가 충돌하면 양품으로 표시하지 않고 확인 대상으로 남긴다.
-            if (aggregate != final)
+            // 중복 채널은 판정 보류와 다른 자료 오류이므로 DEFECT가 있어도 확인 대상으로 둔다.
+            if (duplicate || aggregate != final)
                 final = "HOLD";
         }
 

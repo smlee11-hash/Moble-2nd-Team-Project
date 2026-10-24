@@ -27,6 +27,11 @@ CVisionIntegration::CVisionIntegration(CDataManager& data,CSerialManager& serial
     if(Ini(config,L"Enabled",L"0")!=L"1")return;
     try{
         const auto root=std::filesystem::weakly_canonical(config.parent_path()/Ini(config,L"Root",L"../../.."));
+        m_api=Ini(config,L"ApiEnabled",L"0")==L"1";
+        m_validateOnly=Ini(config,L"ApiMode",L"validate")!=L"store";
+        m_url=Ini(config,L"ApiUrl");
+        m_outbox=root/Ini(config,L"Outbox",L"build/mfc-upload-outbox");
+        m_data.uploadRetryAvailable=m_api;
         integration::Options options;options.model_config=root/Ini(config,L"ModelConfig",L"integration/pc/config/yolo.yml");
         // MFC never trusts the historical INI WorkOrderId; only an API receipt binds a cycle.
         options.work_order_id=0;
@@ -40,10 +45,7 @@ CVisionIntegration::CVisionIntegration(CDataManager& data,CSerialManager& serial
         options.right_device=_wtoi(Ini(config,L"RightDevice",L"-1").c_str());
         const auto fixture=[&](const wchar_t* key){const auto s=Ini(config,key);return s.empty()?std::filesystem::path{}:root/s;};
         options.top_file=fixture(L"TopFile");options.left_file=fixture(L"LeftFile");options.right_file=fixture(L"RightFile");
-        m_api=Ini(config,L"ApiEnabled",L"0")==L"1";
-        m_validateOnly=Ini(config,L"ApiMode",L"validate")!=L"store";
-        m_url=Ini(config,L"ApiUrl");
-        m_outbox=root/Ini(config,L"Outbox",L"build/mfc-upload-outbox");
+
         options.evidence_dir=m_outbox/"inspection-evidence";
         if(m_data.pcInspectionOwner)throw std::runtime_error("Another PC inspection adapter already owns this UI");
         m_worker=std::make_unique<integration::AsyncWorker>(options);
@@ -55,6 +57,7 @@ CVisionIntegration::CVisionIntegration(CDataManager& data,CSerialManager& serial
     }catch(const std::exception& e){m_data.Log(L"[통합 비전 설정 오류] "+Wide(e.what()));}
 }
 CVisionIntegration::~CVisionIntegration(){
+    m_data.uploadRetryAvailable=false;
     if(m_worker){Cancel();m_data.pcInspectionOwner=false;}
 }
 void CVisionIntegration::Cancel(){
@@ -122,7 +125,7 @@ void CVisionIntegration::Publish(const integration::Reply& result){
         if(!result.finalization_pending()){
             snapshot->executionStatus=L"COMPLETED";
             snapshot->finalJudgment=hold?L"HOLD":defect?L"DEFECT":L"PASS";
-        } // Mixed quality routing remains an explicit MCU/team policy decision.
+        } // Keep the current mixed DEFECT/HOLD decision pending until its policy is selected.
     }
     const std::string states[]={result.top,result.left,result.right};
     const std::vector<unsigned char>* images[]={&result.top_png,&result.left_png,&result.right_png};
@@ -178,10 +181,10 @@ void CVisionIntegration::PublishCameraFrames(CDataManager& data,const std::vecto
     }
 }
 void CVisionIntegration::Pump(){
+    PumpUploads();
     if(!m_worker)return;
     // Camera readiness must arrive before START, even with no MCU connection.
     PublishCameraFrames(m_data,m_worker->drain_frames());
-    PumpUploads();
     const auto now=m_clock?m_clock():GetTickCount64();const auto& machine=m_data.machine;
     const bool invalid=!machine.connected||!machine.fresh||machine.stopRequested||machine.reportedMcuState==L"FAULT"||machine.state==L"FAULT"||machine.faultCode!=0;
     if(invalid||m_lastConnection!=machine.serialGeneration){
@@ -259,12 +262,46 @@ void CVisionIntegration::PumpUploads(){
         }
         m_data.Log(L"[통합 저장] "+Wide(m_uploadInspectionId)+L" · "+text);
     }
-    if(!m_upload.valid()&&!m_uploadQueue.empty()){
+    if(!m_upload.valid()&&!m_recovery.valid()&&!m_uploadQueue.empty()){
         const auto task=m_uploadQueue.front();m_uploadQueue.pop_front();const auto upload=task.upload;
         m_activeUpload=upload;
         m_uploadInspectionId=upload->inspection_id;
         const auto path=m_outbox;const auto url=task.url;const bool validate=m_validateOnly;
         m_upload=std::async(std::launch::async,[upload,path,url,validate]{return integration::persist_upload(*upload,path,url,validate);});
     }
+    if(m_recovery.valid()&&m_recovery.wait_for(std::chrono::milliseconds(0))==std::future_status::ready){
+        try{
+            const auto restored=m_recovery.get();
+            if(restored.scanned){
+                m_data.uploadOutboxPending=restored.pending;m_data.uploadOutboxReview=restored.review+restored.blocked;
+                m_data.uploadOutboxStatus.Format(L"미전송 %zu · 확인 필요 %zu · 완료 %zu",restored.pending,restored.review+restored.blocked,restored.completed);
+                if(restored.validated)m_data.uploadOutboxStatus+=L" · 검증 자료 별도";
+            }
+            if(!restored.error.empty()){m_data.Log(L"[미전송 복원] "+Wide(restored.error));if(!restored.scanned)m_data.uploadOutboxStatus=L"보관함 확인 실패 · 재확인 대기";}
+            for(const auto& item:restored.results){
+                const auto& receipt=item.receipt;
+                const CString text=receipt.saved?L"DB 저장 완료 · 회차 "+Wide(receipt.passage_id):receipt.validated?CString(L"검증 완료 · DB 미저장"):
+                    receipt.retryable?CString(L"미전송 · 재시도 대기"):CString(L"확인 필요 · ")+Wide(receipt.reason);
+                if(m_data.liveVision&&m_data.liveVision->inspectionId==Wide(item.inspection_id))m_data.liveStorageText=text;
+                bool updated=false;
+                for(auto& row:m_data.workStorage)if(row.inspectionId==Wide(item.inspection_id)&&row.requestId==Wide(item.request_id)){
+                    row.dbPassageId=Wide(receipt.passage_id);row.outcome=text;updated=true;break;
+                }
+                if(!updated){if(m_data.workStorage.size()>=100)m_data.workStorage.pop_front();m_data.workStorage.push_back({item.work_order_id,Wide(item.inspection_id),Wide(item.request_id),Wide(receipt.passage_id),text});}
+                m_data.Log(L"[미전송 재시도] "+Wide(item.inspection_id)+L" · "+text);
+            }
+        }catch(const std::exception& e){m_data.uploadOutboxStatus=L"보관함 확인 실패";m_data.Log(Wide(e.what()));}
+    }
+    const auto retryNow=GetTickCount64();
+    if(m_api&&!m_outbox.empty()&&!m_upload.valid()&&!m_recovery.valid()&&m_uploadQueue.empty()&&
+        (m_data.uploadRetryRequested||!m_lastRecoveryTick||retryNow-m_lastRecoveryTick>=5000)){
+        const bool force=m_data.uploadRetryRequested;m_data.uploadRetryRequested=false;m_lastRecoveryTick=retryNow;
+        CString base=m_data.serverBaseUrl;base.Trim();base.TrimRight(L"/");
+        const std::wstring url=base.IsEmpty()?m_url:std::wstring(base.GetString())+(m_validateOnly?L"/api/v1/inspection-submissions/validate":L"/api/v1/inspection-submissions");
+        const auto path=m_outbox;const bool validate=m_validateOnly;
+        try{m_recovery=std::async(std::launch::async,[path,url,validate,force]{return integration::retry_pending_uploads(path,url,validate,force);});}
+        catch(const std::exception& e){m_data.uploadOutboxStatus=L"재시도 작업 시작 실패";m_data.Log(Wide(e.what()));}
+    }
+    m_data.uploadRecoveryBusy=m_recovery.valid();
     m_data.storagePending=m_upload.valid()||!m_uploadQueue.empty();
 }

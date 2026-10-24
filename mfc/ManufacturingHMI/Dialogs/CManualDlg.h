@@ -6,11 +6,16 @@ class CManualDlg : public CHmiPage
 {
 public:
     CManualDlg(CDataManager& data, CCommandManager& commands, CWnd* parent = nullptr);
-    CSize LayoutSize() const override { return {1660, 348}; }
+    CSize LayoutSize() const override { return {1660, m_compact?224:348}; }
+    void UseCompactLayout(){m_compact=true;}
+    void SetCompactConfirmation(bool value){m_compactConfirmed=value;}
+    bool ManualConfirmed() const {return m_manualConfirmed;}
     void Build() override;
     void Refresh() override;
 
 protected:
+    bool m_compact=false,m_compactConfirmed=false;
+    void BuildCompact();void RefreshCompact();void OnCompactAction(UINT);bool CompactEnabled(UINT) const;
     enum : UINT
     {
         IdMode = 2100,

@@ -1,4 +1,4 @@
-﻿// 검증된 검사 결과를 기존 DB 테이블에 기록하는 SQL 구현이다.
+// 검증된 검사 결과를 기존 DB 테이블에 기록하는 SQL 구현이다.
 // passages → inspection_results → defect_details 순서로 외래 키를 연결하며 같은 트랜잭션 안에서 처리한다.
 using System.Globalization;
 using System.Text.Json;
@@ -21,13 +21,15 @@ public sealed class InspectionSubmissionRepository(InspectionDatabase database) 
         public async Task<IReadOnlyList<ExistingSubmission>> FindAsync(string inspectionId, string requestId, CancellationToken cancellationToken)
         {
             await using var cmd = Command("""
-                SELECT id,request_id,finalization_request_id,payload_hash FROM passages
+                SELECT id,request_id,finalization_request_id,payload_hash,
+                    CASE final_judgment WHEN 'OK' THEN 'PASS' WHEN 'NG' THEN 'DEFECT' ELSE 'HOLD' END
+                FROM passages
                 WHERE request_id=@inspection OR finalization_request_id=@request
                 """, ("@inspection", inspectionId), ("@request", requestId));
             await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
             var result = new List<ExistingSubmission>();
             while (await reader.ReadAsync(cancellationToken))
-                result.Add(new(reader.GetInt32(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetString(3)));
+                result.Add(new(reader.GetInt32(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetString(3), reader.GetString(4)));
             return result;
         }
 
@@ -47,7 +49,7 @@ public sealed class InspectionSubmissionRepository(InspectionDatabase database) 
             await using var passage = Command("""
                 INSERT INTO passages (work_order_id,component_type,created_at,final_judgment,final_policy_version,
                 finalization_source,finalized_at,finalization_request_id,finalization_payload_hash,request_id,payload_hash)
-                VALUES (@work,@component,@created,@judgment,'bundle-upload-v1','VISION_PC',@now,@request,@hash,@inspection,@hash)
+                VALUES (@work,@component,@created,@judgment,'bundle-defect-first-v1','VISION_PC',@now,@request,@hash,@inspection,@hash)
                 """, ("@work", s.Metadata.WorkOrderId), ("@component", component), ("@created", started), ("@judgment", Judgment(s.FinalJudgment)), ("@now", now), ("@request", b.RequestId), ("@hash", s.PayloadHash), ("@inspection", b.InspectionId));
             await passage.ExecuteNonQueryAsync(cancellationToken);
             int id = checked((int)passage.LastInsertedId);

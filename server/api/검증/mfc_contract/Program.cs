@@ -1,4 +1,4 @@
-﻿using Manufacturing.Server.Services;
+using Manufacturing.Server.Services;
 using Manufacturing.Server.DTOs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Hosting;
@@ -17,6 +17,16 @@ Check(mapped.ExecutionStatus=="COMPLETED" && mapped.FinalJudgment=="DEFECT");
 Check(mapped.Cameras[1].MissingPinNumbers.SequenceEqual(new[]{3,6}) && mapped.Cameras[1].DefectCodes.SequenceEqual(new[]{"MCP_PIN_MISSING"}));
 Check(mapped.Cameras[2].ImageUrl=="/api/v1/mfc/images/3");
 var inconsistent = Passage(final: "OK"); inconsistent.Results.AddRange(p.Results); Check(service.FromDatabase(inconsistent).FinalJudgment=="HOLD");
+var mixed = Passage(); mixed.Results.Add(Result(10,"TOP","NG")); mixed.Results[0].Defects.Add(new(){DefectType="LABEL_MISSING"});
+mixed.Results.Add(Result(11,"LEFT","UNDECIDABLE")); mixed.Results.Add(Result(12,"RIGHT"));
+var mixedView=service.FromDatabase(mixed);
+Check(mixedView.FinalJudgment=="DEFECT" && mixedView.ExecutionStatus=="COMPLETED");
+Check(mixedView.Cameras[1].Status=="HOLD" && mixedView.Cameras[0].DefectCodes.SequenceEqual(new[]{"MCP_LABEL_MISSING"}));
+var historical=Passage(final:"UNDECIDABLE"); historical.Results.AddRange(mixed.Results);
+Check(service.FromDatabase(historical).FinalJudgment=="HOLD"); // 과거 저장 판정의 임의 승격 금지.
+mixed.Results.Add(Result(13,"LEFT","OK")); Check(service.FromDatabase(mixed).FinalJudgment=="HOLD"); // 중복 자료 오류 유지.
+var held=Passage(final:"UNDECIDABLE"); held.Results.Add(Result(14,"TOP","UNDECIDABLE")); held.Results.Add(Result(15,"LEFT")); held.Results.Add(Result(16,"RIGHT"));
+Check(service.FromDatabase(held).FinalJudgment=="HOLD");
 p.Results.RemoveAt(2);mapped=service.FromDatabase(p);
 Check(mapped.ExecutionStatus=="PENDING" && mapped.FinalJudgment==null && mapped.Cameras[2].ImageUrl==null);
 p.Results.Add(Result(4,"LEFT"));mapped=service.FromDatabase(p);Check(mapped.Cameras[1].Status=="HOLD" && mapped.Cameras[1].ImageUrl==null);

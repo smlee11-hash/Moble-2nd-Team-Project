@@ -1,4 +1,4 @@
-﻿"""기존 MySQL 서비스·Pi와 분리된 신규 datadir/포트의 실제 SQL 통합 시험."""
+"""기존 MySQL 서비스·Pi와 분리된 신규 datadir/포트의 실제 SQL 통합 시험."""
 import concurrent.futures
 import copy
 import ctypes
@@ -107,6 +107,12 @@ def main():
         return meta
     def save(meta, files):
         return http.post(meta, files, endpoint='')
+    def api_json(method,path,body=None):
+        payload = None if method=='GET' else (b'' if body is None else json.dumps(body,ensure_ascii=False).encode())
+        request=urllib.request.Request(URL+path,payload,{'Content-Type':'application/json'},method=method)
+        try: response=urllib.request.urlopen(request,timeout=10)
+        except urllib.error.HTTPError as error: response=error
+        with response: return response.status,json.load(response)
     try:
         print('신규 임시 MySQL 데이터 디렉터리 초기화',flush=True)
         init=subprocess.run([str(MYSQL_BIN/'mysqld.exe'),'--no-defaults','--initialize-insecure',
@@ -140,6 +146,8 @@ def main():
             ('시험 작업',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),'test-work-running',REPEAT('a',64),'RUNNING'),
             ('종료 작업',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),'test-work-closed',REPEAT('b',64),'COMPLETED');""")
         start_api()
+        import recent_mysql_checks
+        recent_mysql_checks.run(sql, start_api, api_json, check, get)
         files=[(r+'_image',http.png()) for r in ['top','left','right']]
         meta=new_meta()
         meta['bundle']['cameras'][1].update(status='DEFECT',defects=[
@@ -206,12 +214,6 @@ def main():
         check(local_image.read_bytes()==b'changed','손상 파일 덮어쓰기 금지')
         local_image.write_bytes(data_before)
         # 작업 관리 API와 기존 검사 저장의 연결을 같은 실제 임시 DB에서 검증한다.
-        def api_json(method,path,body=None):
-            payload = None if method=='GET' else (b'' if body is None else json.dumps(body,ensure_ascii=False).encode())
-            request=urllib.request.Request(URL+path,payload,{'Content-Type':'application/json'},method=method)
-            try: response=urllib.request.urlopen(request,timeout=10)
-            except urllib.error.HTTPError as error: response=error
-            with response: return response.status,json.load(response)
         def start_body():return dict(request_id=uuid.uuid4().hex,name='MCP 시험 작업',recipe_version='recipe-v1')
         check(api_json('GET','/api/v1/work-orders/current')[1]['work_order_id']==1,'기존 진행 작업 조회')
         check(api_json('POST','/api/v1/work-orders/start',start_body())[1]['code']=='WORK_ORDER_ALREADY_RUNNING','기존 작업 중 새 작업 생성 차단')
@@ -282,6 +284,8 @@ def main():
         if '--statistics' in __import__('sys').argv:
             import statistics_mysql_checks
             statistics_mysql_checks.run(sql, start_api, api_json, check)
+        import mixed_judgment_mysql_checks
+        mixed_judgment_mysql_checks.run(sql, start_api, api_json, check, new_meta, save, files, get)
         print(f'실제 임시 MySQL 통합 검증: {CHECKS}건 통과',flush=True)
     except Exception:
         for log in logs:log.flush()

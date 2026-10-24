@@ -11,7 +11,7 @@
   const text=(id,value)=>{$(id).textContent=value;};
   const element=(tag,value,cls)=>{const e=document.createElement(tag);if(value!=null)e.textContent=value;if(cls)e.className=cls;return e;};
   let active={},page=1,snapshot=null,lastSuccess=null,loaded=null,requestId=0,controller;
-  let csvController,csvRequest=0;
+  const periodCsv=ScopePeriodCsv.bind({document,getFields:readFields,today});
   function message(value){text('history-error',value);$('history-error').hidden=!value;$('history-retry').hidden=!value;$('history-error-details').hidden=true;text('history-error-detail','');}
   function empty(value){const tr=element('tr'),td=element('td',value,'history-empty');td.colSpan=6;tr.append(td);$('history-rows').replaceChildren(tr);}
   function saveUrl(){
@@ -50,7 +50,7 @@
       row.append(element('td',summary.join(' · ')||(state==='PASS'?'불량 없음':state==='PENDING'?'필수 검사 결과 대기':'품질 판정 확인 필요')));
       const imageRoles=item.images.filter(image=>image.image_url!==null).map(image=>image.camera_role);
       row.append(element('td',imageRoles.length?imageRoles.join(' · ')+' · 상세에서 확인':'이미지 없음','history-muted'));
-      const action=element('td'),link=element('a','상세 보기 →','text-link');link.href='/inspections/'+item.passage_id;
+      const action=element('td'),link=element('a','상세 보기 →','text-link');link.href='/inspections/'+item.passage_id+location.search;
       link.setAttribute('aria-label','회차 '+item.passage_id+' 상세 보기');action.append(link);row.append(action);return row;
     });
     if(rows.length)$('history-rows').replaceChildren(...rows);else empty('선택한 기간·조건의 검사 기록이 없습니다.');
@@ -62,7 +62,7 @@
   async function load(reset=false){
     if(reset){snapshot=null;page=1;}
     controller?.abort();controller=new AbortController();const own=++requestId;
-    loaded=null;message('');$('history-rows').dataset.stale='true';
+    loaded=null;periodCsv.invalidate();message('');$('history-rows').dataset.stale='true';
     if(!lastSuccess)empty('검사 이력 조회 중');
     document.querySelectorAll('#history-form input,#history-form select,#history-form button,#history-size,#history-retry').forEach(el=>el.disabled=true);
     $('history-prev').disabled=true;$('history-next').disabled=true;text('history-page','조회 중');text('history-count','조회 중 · '+sources[active.source]);
@@ -71,7 +71,7 @@
       if(!response.ok)throw new Error(await safeError(response));
       const body=await response.json();if(own!==requestId)return;
       const data=body.data;snapshot=data.snapshot_max_passage_id;loaded=data;lastSuccess=formatTime(new Date().toISOString());
-      saveUrl();render(data);delete $('history-rows').dataset.stale;
+      saveUrl();render(data);periodCsv.setResult(active,data);delete $('history-rows').dataset.stale;
     }catch(error){
       if(error.name==='AbortError'||own!==requestId)return;
       empty('검사 기록을 불러오지 못했습니다. 다시 시도해 주세요.');
@@ -88,7 +88,7 @@
   for(const [key,id] of Object.entries(fields))$(id).value=params.get(key)||((key==='from'||key==='to')?today():key==='source'?'VISION_PC':'');
   if(!params.has('from')&&!params.has('to')&&['today','week'].includes(params.get('period')))chooseRange(params.get('period')==='week'?7:1);
   if(!$('history-source').value)$('history-source').value='VISION_PC';
-  $('history-size').value=params.get('size')==='10'?'10':'5';
+  $('history-size').value='10';
   const requested=Number(params.get('page'));page=Number.isSafeInteger(requested)&&requested>0&&requested<=2147483647?requested:1;
   if(params.has('snapshot')&&/^\d{1,10}$/.test(params.get('snapshot'))&&Number(params.get('snapshot'))<=2147483647)snapshot=Number(params.get('snapshot'));
   $('history-form').addEventListener('submit',event=>{event.preventDefault();search();});
@@ -99,33 +99,6 @@
   $('history-prev').addEventListener('click',()=>{if(loaded&&page>1){--page;load();}});
   $('history-next').addEventListener('click',()=>{if(loaded?.has_next){++page;load();}});
   $('refresh-button').addEventListener('click',()=>load(true));
-  const dialog=$('csv-dialog');
-  function csvReady(){
-    const valid=$('csv-date').validity.valid&&Boolean($('csv-date').value);
-    $('csv-download').disabled=!valid;text('csv-count',valid?'선택한 날짜 전체 · '+sources[$('csv-source').value]:'날짜를 선택하세요.');
-  }
-  $('history-csv').addEventListener('click',()=>{
-    $('csv-date').value=active.from===active.to?active.from:today();$('csv-source').value='VISION_PC';csvReady();dialog.showModal();
-  });
-  $('csv-date').addEventListener('input',csvReady);$('csv-source').addEventListener('change',csvReady);
-  $('csv-cancel').addEventListener('click',()=>dialog.close());
-  dialog.addEventListener('close',()=>{++csvRequest;csvController?.abort();$('csv-date').disabled=false;$('csv-source').disabled=false;});
-  $('csv-form').addEventListener('submit',async event=>{
-    event.preventDefault();if(!$('csv-date').value||!$('csv-date').validity.valid)return;
-    csvController?.abort();csvController=new AbortController();const own=++csvRequest;
-    const day=$('csv-date').value,source=$('csv-source').value;
-    $('csv-download').disabled=true;$('csv-date').disabled=true;$('csv-source').disabled=true;text('csv-count','서버에서 선택일 전체 CSV를 받는 중입니다.');
-    try{
-      const q=new URLSearchParams({date:day,source});
-      const response=await fetch('/api/dashboard/export.csv?'+q,{cache:'no-store',signal:csvController.signal});
-      if(!response.ok)throw new Error(await safeError(response));
-      if(!response.headers.get('Content-Type')?.startsWith('text/csv'))throw new Error('CSV 응답 형식이 아닙니다.');
-      const blob=await response.blob();if(own!==csvRequest)return;
-      const url=URL.createObjectURL(blob),link=element('a');link.href=url;link.download='inspection_history_'+day+'_'+source+'.csv';
-      document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-      text('csv-count','다운로드 요청 완료 · '+day+' · '+sources[source]);
-    }catch(error){if(error.name!=='AbortError'&&own===csvRequest)text('csv-count','다운로드 실패 · '+error.message);}
-    finally{if(own===csvRequest){$('csv-download').disabled=false;$('csv-date').disabled=false;$('csv-source').disabled=false;}}
-  });
+  window.addEventListener('pagehide',()=>{controller?.abort();periodCsv.dispose();});
   try{active=readFields();load();}catch(error){message(error.message);}
 })();

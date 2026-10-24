@@ -1,3 +1,7 @@
+## 2026-10-24 MFC 결합 후보
+
+[이번 보고](../../docs/MFC_MERGE_REPORT_20261024.md) 기준으로 저장 복원 접점만 결합했다. 기존 촬영640×480·혼합/보류 판정·알고리즘을 유지한다. 원문/작업/목적지 보호·재시도/Windows 이동 검증 완료, 운영 전송은 미실행이다.
+
 # 현재 수정 경로 — 2026-10-23
 
 실제 통합 프로그램이 사용하는 YOLO·OpenCV·카메라 소스는 [`vision/runtime/`](../../vision/runtime/)이다. 이 폴더의 `CMakeLists.txt`가 그 소스를 빌드하며, `vision/top_yolo/opencv_memory_api/`는 이동 안내만 남긴다. 과거 독립 카메라·측면 검사 원본은 [`archive/standalone/vision/`](../../archive/standalone/vision/)에 보존한다. 보존본을 수정해도 현재 MFC 실행에는 반영되지 않는다. 아래 날짜별 완료·미실행 설명은 기존 이력이며, 이 경로 정리로 알고리즘·모델·통신 계약을 변경하지 않았다.

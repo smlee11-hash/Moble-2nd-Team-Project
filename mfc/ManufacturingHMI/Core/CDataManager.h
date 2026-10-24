@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "../Models/MachineStatus.h"
+#include "../Communication/CRecentInspectionReader.h"
 #include "../Models/InspectionResult.h"
 #include "../Models/QualityAlert.h"
 #include "../Models/JobRecipe.h"
@@ -30,6 +31,9 @@ public:
     explicit CDataManager(bool demoFixture = false);
 
     bool ApplyEnvironmentLine(const std::string&, ULONGLONG now);
+    CString EnvironmentSettingsBlockedReason() const;
+    CString EstopBlockedReason(bool allowRecoveryLatch=false) const;
+    bool environmentProtocol=false, environmentApplyUncertain=false;
     Environment::History environmentHistory{300};
     ULONGLONG environmentLastReceivedTick=0;
     CString environmentLastEvent;
@@ -66,6 +70,9 @@ public:
     WorkBinding work;
     CString visionModelVersion, visionCriteriaVersion;
     bool storagePending=false;
+    bool uploadRetryAvailable=false,uploadRetryRequested=false,uploadRecoveryBusy=false;
+    CString uploadOutboxStatus;
+    std::size_t uploadOutboxPending=0,uploadOutboxReview=0;
     std::deque<WorkStorageRecord> workStorage;
     std::function<bool(const CString&,const CString&,const CString&,int)> workRequest;
     CurrentInspectionState currentInspection;
@@ -88,7 +95,13 @@ public:
     bool liveVisionStale=false;
     std::uint64_t liveVisionSequence=0;
     CString liveStorageText;
+    std::shared_ptr<const RecentInspectionList> recentInspections;
+    CString recentListStatus=L"목록 연결 대기",recentLastSuccess;
+    bool recentMode=false,recentLatest=true,recentFailed=false,recentBusy=false;
+    std::uint64_t recentRevision=0;
+    std::int64_t recentSelectedPassage=0;
     bool apiPolling = false, apiRequestBusy = false, apiInspectionStale = false;
+    CString apiConnectionError;
     CString apiHealthText = L"미연결", apiReadError, apiResultText, apiLastResultAt;
     std::uint64_t apiGeneration = 0, apiRequestSequence = 0, apiInspectionSequence = 0;
     CString previewProductType = L"MCP3008"; // UI preview, never an applied recipe.

@@ -1,4 +1,24 @@
-﻿# ASP.NET Core API
+> **실행 대상 / 통합 담당자 확인**
+> 이 폴더는 PC·Pi 공통 API 소스다. 기존 PC용 VS/Windows 실행 방식은 유지한다. Pi 전용 설정을 PC 설정에 덮어쓰지 않는다.
+> Pi에서는 이 소스를 Linux ARM64로 별도 빌드한 USB 묶음을 사용한다. 설치·이미지 경로·DB 접속·수동 실행·선택적 systemd 설정은 `../pi_migration/README.md`를 따른다. 실제 Pi 배포는 아직이다.
+> 아래 과거 안내의 `dotnet Manufacturing.Server.dll`·자동 시작 미사용은 당시 수동 배포 설명이다. 이번 Pi 묶음의 정확한 실행은 `pi_setup.py start-api`, 자동 시작은 검증 후 `enable-services`다.
+
+# 2026-10-24 최신 서버 공유 / feature/opencv
+
+Pi 이전에 사용할 현재 API 소스다. 해상도/이전 자체를 위해 새 API·DB 컬럼을 만들지 않았고, 그동안 담당자 요청으로 작성한 기능과 확정 판정을 이번 게시에 함께 반영했다. 아래 10/22 기능/검증은 당시 이력이다. [전체 변경·검증](../../docs/UPDATE_20261024.md).
+
+## README 필수 기록
+
+1. **미사용 파일:** Services/MfcInspectionService.cs는 이전 참고 사본으로 남아 있으나 Program.cs의 DI와 실행 경로에 등록하지 않는다. 실제 조회는 InspectionQueryService·Repository·InspectionResultMapper, DEMO는 별도 MfcDemoService다.
+2. **최종 판정 변경:** DEFECT → HOLD → PASS. TOP DEFECT/LEFT HOLD/RIGHT PASS이면 제품 DEFECT이고 LEFT HOLD는 그대로 저장한다. 저장·조회·기간/품질 집계의 해석을 맞췄으며 MCU 물리 분류를 새로 바꾸지 않는다.
+3. **Flask 담당자 요청 기능 추가:** 기존 선택일 CSV를 유지하고 기간·품종·판정/상태·출처·회차·조회 상한의 전체 기간 CSV를 제공한다. 같은31일/후보1만 제한과 기존11열을 유지한다. [예제](examples/history.http).
+4. **MFC 담당자 요청 기능 추가:** GET /api/v1/mfc/inspections/recent?limit=50. DB 실제 VISION_PC 최대50회차, passage_id 내림차순, 빈 목록은200/items=[], 검사 시각은 UTC를 반환한다. [예제](examples/mfc.http).
+
+공정명은 라벨 부착 공정 / 리드 가공 공정 / 렌즈 조립 공정이다. 불량률은 서버 계산이며 최근60분·유효100개·3%/5%는 임시 감시 정책이다. 기간 통계에 60분/100개 기준을 강제하지 않는다.
+
+[Pi USB 재생성·설치·백업 복귀](../pi_migration/README.md). 실제 PC 설정/비밀번호·실제 PNG·실행본은 게시하지 않았다. 공개 API 설정의 저장/품질 기본 비활성은 유지하며, 이전 도구의 configure에서 승인된 Pi 설정을 별도로 생성한다. 실제 Pi 적용은 아직이다.
+
+# ASP.NET Core API
 
 업데이트: **2026-10-22 / 우지훈 / feature/opencv**
 
@@ -99,7 +119,7 @@ Content-Type은 multipart/form-data다. metadata 텍스트 필드1개에 JSON을
 
 - metadata 최대32KiB, PNG 각5MiB 이하, 전체 요청16MiB 이하. 비인터레이스8bit RGB/RGBA PNG, 한 변 최대8192px·2000만 화소. 확장자뿐 아니라 PNG 구조·CRC·압축 내용을 검증한다.
 - 필수 채널은 PASS/DEFECT/HOLD로 완료된 뒤 저장한다. PENDING/ERROR·미확정 품종은 최종 저장 대상이 아니다. HOLD는 사유가 필수이며 실행 오류와 구분한다.
-- LEFT 핀1~8, RIGHT9~16. TOP 불량은 MCP_LABEL_MISSING 또는 CAM_LENS_MISSING, 측면은 MCP_PIN_MISSING이다. HOLD→DEFECT→PASS 우선순위로 제품 최종 판정을 모은다.
+- LEFT 핀1~8, RIGHT9~16. TOP 불량은 MCP_LABEL_MISSING 또는 CAM_LENS_MISSING, 측면은 MCP_PIN_MISSING이다. DEFECT→HOLD→PASS 우선순위로 제품 최종 판정을 모은다.
 - API PASS/DEFECT/HOLD는 DB OK/NG/UNDECIDABLE로 변환한다. 시간대가 있는 ISO8601을 받아 UTC로 저장한다.
 
 | 응답 | 의미·PC 처리 |
@@ -120,9 +140,9 @@ Content-Type은 multipart/form-data다. metadata 텍스트 필드1개에 JSON을
 - 품질 임시 기준: 최근60분·유형별 유효100제품 이상·주의3% 이상/점검 요청5% 이상. 설정으로 변경 가능하며 운영 확정값이 아니다. HOLD·불완전·출처 불일치·모순 자료는 제외한다. 여러 핀/좌우 누락도 같은 제품이면 핀 불량 제품1개다.
 - 알림은 서버가 판단한다. MFC는 API 응답으로 목록·팝업·상태를 표시하며 독립 재계산하지 않는다. 서버 주기 평가 기본5초는 OS 서비스 등록이나 웹5초 갱신을 뜻하지 않는다.
 - OPEN=미확인, ACKNOWLEDGED=확인, RESOLVED=해제. 주의→점검 상승 시 같은 알림이 OPEN으로 돌아올 수 있다. 비율 하락으로 자동 해제하지 않는다. status=OPEN은 미확인, active는 확인 상태도 포함한다. limit은1~100이며 전체 미확인 총건수 필드는 아직 없다.
-- 확인·해제 본문은 request_id(소문자32자리UUID)·actor·note. 같은 조치 재전송에는 원본 UUID/본문을 유지한다. 새 조치에는 새 UUID를 쓴다. 공정명은 아직 미협의로 null이다.
+- 확인·해제 본문은 request_id(소문자32자리UUID)·actor·note. 같은 조치 재전송에는 원본 UUID/본문을 유지한다. 새 조치에는 새 UUID를 쓴다. 공정명은 라벨 부착 공정·리드 가공 공정·렌즈 조립 공정으로 확정했다.
 - 이력은 한국 날짜 양끝 포함·기본 VISION_PC, page/page_size와 snapshot_max_passage_id로 조회한다. SIMULATOR/all은 내부 시험용 명시 선택이다. 웹에서 시험 출처 선택을 제거하는 UI 작업과 서버의 기존 조회 계약은 별개다.
-- CSV는 date·source의 전체 기록이다. 현재 페이지나 추가 품종/판정 필터와 다르다. UTF-8 BOM·인용·수식 셀 보호를 유지한다.
+- CSV는 기존 date·source 선택일 전체와 from_date/to_date·검색 조건·조회 상한을 사용하는 기간 형식을 함께 지원한다. 기간은 최대31일·필터 전 후보1만 제한이며 현재 페이지와 무관하다. UTF-8 BOM·인용·수식 셀 보호를 유지한다.
 - 기간 통계 조건은 from_date/to_date·component_type·source다. 한국 날짜 양끝 포함 최대31일·최대1만 후보, 요약·품종·유형·빈 날짜 포함 일별 결과를 한 응답으로 제공한다. 화면 조회/새로고침에서 GET을 호출한다.
 - 기간 통계는 최근60분 감시와 달리 최소100개나 알림 단계를 적용하지 않는다. 유형별 불량률=불량 제품/유효 제품×100, 유효0은 null이다. total_count=pass+defect+hold+pending이다. 웹에서 미완료를 숨겨도 서버 pending_count는 유지한다.
 - 확대·검출 ROI·핀 번호 그리기는 검사 프로그램 담당이다. 서버는 받은 PNG를 그대로 보관·반환하며 재검출/자동 크롭하지 않는다.
@@ -160,7 +180,7 @@ dotnet run --project 검증/quality_contract/QualityChecks.csproj --configuratio
 
 남은 공동 시험: 실제 촬영→검사→저장→MFC/Flask의 같은 회차·사진·통계·CSV 대조, 검사 프로그램의 영속 보관/재전송, DB/통신 장애와 중복 요청, MFC 알림 확인/해제 후 Flask 상태, 자동 촬영 신호·MCU 회차 연결. 서버의 재전송 수신이 검사 프로그램의 자동 재전송이나 장비 정지를 구현하는 것은 아니다.
 
-논의 후 추가할 범위: 전체 알림 조치 이력 조회, 알림 최초 발생 근거 별도 보존, 공정명 매핑. 기간 통계 API는 이번에 구현했으므로 미구현 논의 항목이 아니다. 미참조 이미지 정리·실행 오류 영속 기록은 별도 후속이다.
+논의 후 추가할 범위: 전체 알림 조치 이력 조회, 알림 최초 발생 근거 별도 보존. 공정명 매핑은 이미 확정·반영했다. 기간 통계 API는 이번에 구현했으므로 미구현 논의 항목이 아니다. 미참조 이미지 정리·실행 오류 영속 기록은 별도 후속이다.
 
 MFC 이미지 깜빡임, 표시 ROI/확대·해상도 변경과 카메라 지원 해상도 조사는 이번 서버 변경에서 제외한다. 통합 확인 후 API와 저장 이미지를 Pi로 이전하고 수동 시작/종료를 시험한다. 서비스 등록·자동 시작은 하지 않는다.
 

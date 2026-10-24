@@ -24,7 +24,7 @@ FILES = {'run.py','wsgi.py','requirements-lock.txt'} | {
     '_workspace_operations.html','_workspace_analytics.html','_workspace_alerts.html',
     '_workspace_criteria.html','_workspace_lookup.html','_quality_summary.html','_period_statistics.html']
 } | {'app/static/'+p for p in ['api_dashboard.css','api_dashboard.js','brand.svg','live_history.js',
-    'quality_chart.js','period_statistics.js','inspection_images.js','compact.css','compact_ui.js']}
+    'quality_chart.js','period_statistics.js','inspection_images.js','period_csv.js','compact.css','compact_ui.js']}
 OLD = 'flask_web_8df1e7a'
 OLD_COMMIT = '8df1e7a14ed79d728a728174f7c18bc389ef9cf7'
 digest = lambda b: hashlib.sha256(b).hexdigest()

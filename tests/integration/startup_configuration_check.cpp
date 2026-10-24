@@ -76,7 +76,11 @@ int wmain(int argc, wchar_t** argv) {
             const auto file = deployment / (deployment.filename() == L"config" ? L"mfc.default.ini" : L"ManufacturingHMI.ini");
             check(fs::is_regular_file(file), "source/Release/Debug INI exists");
             check(::GetPrivateProfileIntW(L"Integration", L"Enabled", 0, file.c_str()) == 1, "vision enabled");
-            check(::GetPrivateProfileIntW(L"Integration", L"ApiEnabled", 1, file.c_str()) == 0, "inspection upload remains disabled");
+            const auto apiEnabled = ::GetPrivateProfileIntW(L"Integration", L"ApiEnabled", 2, file.c_str());
+            if (deployment.filename() == L"config")
+                check(apiEnabled == 0, "factory template never enables inspection upload");
+            else
+                check(apiEnabled == 0 || apiEnabled == 1, "existing deployed upload choice retained; test does not start adapter");
             check(::GetPrivateProfileIntW(L"Integration", L"CamerasConfirmed", 0, file.c_str()) == 1, "existing mapping selected");
             check(::GetPrivateProfileIntW(L"Integration", L"TopDevice", -1, file.c_str()) == 0, "TOP0");
             check(::GetPrivateProfileIntW(L"Integration", L"LeftDevice", -1, file.c_str()) == 1, "LEFT1");

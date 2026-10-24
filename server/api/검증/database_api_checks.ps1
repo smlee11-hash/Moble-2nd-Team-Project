@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$BaseUrl = 'http://127.0.0.1:5017',
     [ValidateSet('NOT_CONFIGURED','INVALID_CONFIGURATION','UNAVAILABLE')]
     [string]$ExpectedStatus = 'NOT_CONFIGURED'

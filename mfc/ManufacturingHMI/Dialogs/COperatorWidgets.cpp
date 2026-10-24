@@ -1,4 +1,4 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include "COperatorWidgets.h"
 #include <cmath>
 
@@ -47,8 +47,7 @@ void COperatorProcessFlow::SetState(const MachineStatus& machine)
         const CString report = machine.reportedMcuState.IsEmpty() ? machine.processStep : machine.reportedMcuState;
         if (machine.faultCode || machine.state == L"FAULT") state = L"설비 오류";
         else if (machine.stopRequested || machine.state == L"STOPPED") state = L"정지";
-        else if(report==L"IDLE") {step=-1;state=L"운전 시작 전 · 제품 투입 안 함";}
-        else if (IsAny(report, {L"WAIT_PRODUCT", L"WAIT_TOP_IR", L"WAIT_START"})) { step = 0; state = L"제품 1개 투입 대기 · MCU 보고"; }
+        else if (IsAny(report, {L"IDLE", L"WAIT_PRODUCT", L"WAIT_TOP_IR", L"WAIT_START"})) { step = 0; state = L"제품 투입 대기"; }
         else if (IsAny(report, {L"TOP_DELAY", L"TOP_SETTLE", L"WAIT_TOP_RESULT", L"TOP_INSPECTION"})) { step = 1; state = L"상부 검사"; }
         else if (IsAny(report, {L"SEEK_SIDE", L"SIDE_DELAY", L"SIDE_SETTLE", L"WAIT_SIDE_RESULT", L"SIDE_INSPECTION", L"MOVE_SIDE"})) { step = 2; state = L"측면 검사"; }
         else if (IsAny(report, {L"CLASSIFICATION", L"FINAL_JUDGMENT", L"WAIT_CLASSIFY", L"FINAL_RESULT", L"WAIT_LABEL_POLICY", L"WAIT_ROUTE_CHOICE"})) { step = 3; state = L"최종 판정"; }
@@ -73,16 +72,20 @@ void COperatorProcessFlow::DrawCanvas(CDC& target)
     auto* oldBitmap = dc.SelectObject(&bitmap); dc.FillSolidRect(area, Hmi::Panel);
     CFont font; Hmi::Font(font, 10, true);
     const wchar_t* names[] = {L"1  투입 대기", L"2  상부 검사", L"3  측면 검사", L"4  최종 판정", L"5  분류"};
-    const int gap = (std::min)(24, area.Width() / 20), width = (std::max)(1, (area.Width() - gap * 4) / 5);
+    const int gap = 18;
+    const int width = (std::max)(1,(std::min)(170,(area.Width()-gap*4)/5));
+    const int left=(area.Width()-(width*5+gap*4))/2;
+    const int height=(std::min)(30,area.Height());
+    const int top=(area.Height()-height)/2;
     for (int i = 0; i < 5; ++i)
     {
-        CRect box(i * (width + gap), 0, i * (width + gap) + width, area.Height());
+        CRect box(left+i*(width+gap),top,left+i*(width+gap)+width,top+height);
         const bool current = i == m_active;
         dc.FillSolidRect(box, current ? Hmi::NavSelected : RGB(236, 241, 247));
         Hmi::Label(dc, names[i], box, font, current ? RGB(255, 255, 255) : Hmi::Ink, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         if (i < 4)
         {
-            CRect arrow(box.right, 0, box.right + gap, area.Height());
+            CRect arrow(box.right, top, box.right+gap, top+height);
             Hmi::Label(dc, L"›", arrow, font, Hmi::Muted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         }
     }
@@ -97,8 +100,9 @@ END_MESSAGE_MAP()
 
 void COperatorQualityCard::SetCard(const QualityCard& card)
 {
-    if (m_card.label == card.label && m_card.level == card.level && m_card.validCount == card.validCount &&
-        m_card.defectCount == card.defectCount && m_card.rate == card.rate) return;
+    if (m_card.code == card.code && m_card.label == card.label && m_card.componentType == card.componentType &&
+        m_card.level == card.level && m_card.validCount == card.validCount && m_card.defectCount == card.defectCount &&
+        m_card.hasCounts == card.hasCounts && m_card.hasRate == card.hasRate && m_card.rate == card.rate) return;
     m_card = card; if (GetSafeHwnd()) Invalidate(FALSE);
 }
 void COperatorQualityCard::OnPaint() { CPaintDC dc(this); DrawCanvas(dc); }
@@ -117,7 +121,8 @@ void COperatorQualityCard::DrawCanvas(CDC& target)
     const int diameter = (std::max)(12, (std::min)(76, area.Height() - 40));
     CRect ring(13, 35, 13 + diameter, 35 + diameter); ring.DeflateRect(5, 5);
     const COLORREF color = QualityColor(m_card.level);
-    const bool ready = m_card.level == QualityLevel::Normal || m_card.level == QualityLevel::Caution || m_card.level == QualityLevel::InspectionRequested;
+    const bool ready = m_card.hasRate && std::isfinite(m_card.rate) &&
+        (m_card.level == QualityLevel::Normal || m_card.level == QualityLevel::Caution || m_card.level == QualityLevel::InspectionRequested);
     CPen track(PS_SOLID, 8, ready ? RGB(214, 235, 224) : RGB(223, 228, 235));
     auto* oldPen = dc.SelectObject(&track); auto* oldBrush = dc.SelectStockObject(NULL_BRUSH);
     dc.Ellipse(ring);

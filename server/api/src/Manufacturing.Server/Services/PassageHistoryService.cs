@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text;
 using Manufacturing.Server.Data;
 using Manufacturing.Server.DTOs;
@@ -45,17 +45,26 @@ public sealed class PassageHistoryService(PassageHistoryRepository repository, I
         { throw new HistoryException(503, "HISTORY_CONFIGURATION_INVALID", "검사 이력 설정·자료를 확인해 주세요."); }
     }
 
-    // 선택한 한국 날짜의 전체 제품을 한 파일로 내보낸다. 화면 페이지와 독립적이다.
-    public static byte[] Csv(PassageHistoryResponse result)
+    public const int MaximumCsvBytes = 20 * 1024 * 1024;
+
+    // 선택한 날짜·기간의 검색 결과 전체를 내보낸다. 화면 페이지와 독립적이다.
+    // 기간 CSV는 응답을 시작하기 전에 BOM·헤더·행의 UTF-8 바이트 합계를 확인한다.
+    public static byte[] Csv(PassageHistoryResponse result, bool enforceSizeLimit = false, CancellationToken ct = default)
     {
         var csv = new StringBuilder();
         csv.Append("회차번호,작업번호,제품UUID,품종,기록시각(KST),실행상태,표시판정,DB원문판정,불량코드,누락핀,출처\r\n");
+        long bytes = Encoding.UTF8.GetPreamble().Length + Encoding.UTF8.GetByteCount(csv.ToString());
         foreach (var p in result.Items)
         {
+            ct.ThrowIfCancellationRequested();
             string?[] cells = [p.PassageId.ToString(CultureInfo.InvariantCulture), p.WorkOrderId.ToString(CultureInfo.InvariantCulture),
                 p.ProductInspectionId, p.ComponentType, p.CreatedAt.ToOffset(TimeSpan.FromHours(9)).ToString("yyyy-MM-dd HH:mm:ss.ffffff zzz", CultureInfo.InvariantCulture),
                 p.ExecutionStatus, p.FinalJudgment, p.RawFinalJudgment, string.Join(";", p.DefectCodes), string.Join(";", p.MissingPinNumbers), p.Source];
-            csv.Append(string.Join(",", cells.Select(Cell))).Append("\r\n");
+            string line = string.Join(",", cells.Select(Cell)) + "\r\n";
+            bytes += Encoding.UTF8.GetByteCount(line);
+            if (enforceSizeLimit && bytes > MaximumCsvBytes)
+                throw new HistoryException(503, "CSV_SIZE_LIMIT", "CSV 파일이 20 MiB를 초과했습니다. 검색 조건을 좁혀 주세요.");
+            csv.Append(line);
         }
         return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv.ToString())];
     }

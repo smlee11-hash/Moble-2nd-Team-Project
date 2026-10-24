@@ -1,4 +1,4 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include "CEnvironmentDlg.h"
 #include "../resource.h"
 #include "../Core/CDataManager.h"
@@ -17,34 +17,33 @@ void CEnvironmentDlg::Build() {
     Panel({0,0,532,164},L"TEMPERATURE  ·  실시간 온도",L"DHT11 / °C");
     Panel({546,0,1078,164},L"HUMIDITY  ·  실시간 습도",L"DHT11 / %RH");
     Panel({1092,0,1660,164},L"ENVIRONMENT HEALTH",L"MCU 판정 · 센서 상태");
-    Text(TempValue,L"--.- °C",{23,60,500,116},28,Hmi::Ink,true);
-    Text(HumidityValue,L"--.- %",{568,60,1050,116},28,Hmi::Ink,true);
-    Text(StatusValue,L"데이터 수신 대기",{1115,51,1624,91},18,Hmi::Amber,true);
-    Text(StatusReason,L"센서 데이터를 기다리는 중",{1115,104,1631,148},9,Hmi::Muted);
+    Text(TempValue,L"--.- °C",{23,60,500,126},28,Hmi::Ink,true).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE);
+    Text(HumidityValue,L"--.- %",{568,60,1050,126},28,Hmi::Ink,true).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE);
+    Text(StatusValue,L"데이터 수신 대기",{1115,51,1624,91},18,Hmi::Red,true).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE | SS_ENDELLIPSIS);
+    Text(StatusReason,L"센서 데이터를 기다리는 중",{1115,104,1631,148},9,Hmi::Muted).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE | SS_ENDELLIPSIS);
     Panel({0,177,820,489},L"TEMPERATURE TREND",L"최근 실제 측정값 300개");
     Panel({834,177,1660,489},L"HUMIDITY TREND",L"최근 실제 측정값 300개");
     m_temperatureGraph.Create(L"",WS_CHILD|WS_VISIBLE|SS_NOTIFY,{22,226,797,468},this,TempGraph);
     m_temperatureGraph.Configure(CEnvironmentGraph::Kind::Temperature,&m_data.environmentHistory);
     m_humidityGraph.Create(L"",WS_CHILD|WS_VISIBLE|SS_NOTIFY,{856,226,1636,468},this,HumidityGraph);
     m_humidityGraph.Configure(CEnvironmentGraph::Kind::Humidity,&m_data.environmentHistory);
-    Panel({0,501,820,740},L"PC 참고 기준",L"v0.3 원격 환경 설정 미지원");
+    Panel({0,501,820,740},L"MCU THRESHOLD CONTROL",L"Arduino 적용 후 ACK 확인");
     Panel({834,501,1660,740},L"EVENT AUDIT TRAIL",L"상태 변화 · 설정 변경 · 최대 500건");
-    Text(ConnectionValue,L"ENV 수신 대기",{18,535,801,562},10,Hmi::Amber,true);
-    Text(LatestValue,L"마지막 수신 없음",{18,564,801,587},9,Hmi::Muted);
-    Text(2790,L"주의 °C",{20,595,117,620},9,Hmi::Muted);
-    Text(2791,L"주의 %",{208,595,295,620},9,Hmi::Muted);
-    Text(2792,L"위험 °C",{398,595,488,620},9,Hmi::Muted);
-    Text(2793,L"위험 %",{591,595,677,620},9,Hmi::Muted);
-    auto setup=[&](UINT id,CRect r,double v){ auto& e=Edit(id,r);CString t;t.Format(L"%.1f",v);e.SetWindowText(t);};
-    setup(WarnTempEdit,{115,592,190,622},m_data.environmentPreviewWarnTemp);
-    setup(WarnHumEdit,{290,592,375,622},m_data.environmentPreviewWarnHumidity);
-    setup(CriticalTempEdit,{486,592,568,622},m_data.environmentPreviewCriticalTemp);
-    setup(CriticalHumEdit,{675,592,793,622},m_data.environmentPreviewCriticalHumidity);
-    Button(ApplyPreview,L"PC 참고 기준 저장",{20,635,224,675},Hmi::Tone::Blue);
-    Button(ExportSamples,L"측정 CSV",{234,635,412,675});
-    Button(ExportAudit,L"이벤트 CSV",{422,635,604,675});
-    Button(2761,L"MCU 기준 적용 · 미연동",{614,635,797,675}); Enable(2761,false);
-    Text(PreviewNotice,L"PC 참고 표시/기록만 변경 · MCU·부저에는 전송하지 않음",{20,693,797,729},9,Hmi::Muted);
+    Text(ConnectionValue,L"ENV 수신 대기",{18,543,801,577},10,Hmi::Red,true).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE | SS_ENDELLIPSIS);
+    Text(LatestValue,L"마지막 수신 없음",{18,582,801,608},9,Hmi::Muted).ModifyStyle(SS_TYPEMASK, SS_CENTER | SS_CENTERIMAGE | SS_ENDELLIPSIS);
+    Text(2790,L"주의 °C",{20,616,104,652},9,Hmi::Ink);
+    Text(2791,L"주의 %",{215,616,292,652},9,Hmi::Ink);
+    Text(2792,L"위험 °C",{410,616,487,652},9,Hmi::Ink);
+    Text(2793,L"위험 %",{605,616,682,652},9,Hmi::Ink);
+    auto setup=[&](UINT id,CRect r,double v){ auto& e=Edit(id,r,false,true); e.ModifyStyle(0,ES_CENTER); CString t;t.Format(L"%.1f",v);e.SetWindowText(t);};
+    setup(WarnTempEdit,{106,616,190,652},m_data.environmentPreviewWarnTemp);
+    setup(WarnHumEdit,{294,616,385,652},m_data.environmentPreviewWarnHumidity);
+    setup(CriticalTempEdit,{489,616,580,652},m_data.environmentPreviewCriticalTemp);
+    setup(CriticalHumEdit,{684,616,795,652},m_data.environmentPreviewCriticalHumidity);
+    Button(ApplyPreview,L"Arduino에 기준 적용",{20,662,240,700},Hmi::Tone::Blue);
+    Button(ExportSamples,L"측정 CSV",{252,662,420,700});
+    Button(ExportAudit,L"이벤트 CSV",{432,662,600,700});
+    Text(PreviewNotice,L"실제 경보 기준 전송 · MCU 응답(ACK) 확인 필요 · 자동 재전송 안 함",{20,707,797,737},9,Hmi::Muted);
     List(AuditList,{856,552,1638,711},{{L"PC 시각",178},{L"유형",146},{L"이벤트 내용",435}});
     Text(AlarmValue,L"아직 이벤트가 없습니다.",{858,712,1630,735},9,Hmi::Muted);
     Refresh();
@@ -53,9 +52,8 @@ void CEnvironmentDlg::OnSize(UINT type,int cx,int cy){CHmiPage::OnSize(type,cx,c
 void CEnvironmentDlg::PlaceGraphs(){
     if(!m_temperatureGraph.GetSafeHwnd()||!m_humidityGraph.GetSafeHwnd())return;
     CRect r;GetClientRect(r);if(r.Width()<1||r.Height()<1)return;
-    double sx=r.Width()/1660.0,sy=r.Height()/740.0;
     auto place=[&](CEnvironmentGraph& graph,int l,int t,int right,int bottom){
-        graph.MoveWindow(int(l*sx),int(t*sy),(std::max)(1,int((right-l)*sx)),(std::max)(1,int((bottom-t)*sy)),FALSE);
+        graph.MoveWindow(MapLayoutRect({l,t,right,bottom}),FALSE);
     };
     place(m_temperatureGraph,22,226,797,470);place(m_humidityGraph,856,226,1636,470);
 }
@@ -63,9 +61,9 @@ void CEnvironmentDlg::Refresh(){
     const auto& history=m_data.environmentHistory.Samples();
     if(history.empty()){
         SetText(TempValue,L"--.- °C");SetText(HumidityValue,L"--.- %");
-        SetText(StatusValue,L"연결 대기");SetTone(StatusValue,Hmi::Tone::Amber);
-        SetText(StatusReason,L"Mega v0.3은 DHT11 ENV 보고 미지원 · 환경 MCU 계약 연결 전");
-        SetText(ConnectionValue,L"ENV 데이터 미수신");SetText(LatestValue,L"마지막 수신: 없음");
+        SetText(StatusValue,L"연결 대기");SetTone(StatusValue,Hmi::Tone::Red);
+        SetText(StatusReason,L"Arduino 연결 후 환경 데이터를 수신합니다.");
+        SetText(ConnectionValue,L"ENV 데이터 미수신");SetTone(ConnectionValue,Hmi::Tone::Red);SetText(LatestValue,L"마지막 수신: 없음");
         RefreshAudit();return;
     }
     const auto& sample=history.back();
@@ -76,7 +74,7 @@ void CEnvironmentDlg::Refresh(){
         text.Format(L"%.1f %%",sample.humidity);SetText(HumidityValue,text);}
     else {SetText(TempValue,L"측정 실패");SetText(HumidityValue,L"측정 실패");}
     if(!fresh){SetText(StatusValue,L"수신 끊김");SetTone(StatusValue,Hmi::Tone::Red);
-        SetText(StatusReason,L"최근 6.5초 내 새 데이터가 없습니다. USB·센서를 점검하세요.");}
+        SetText(StatusReason,L"USB·센서 연결을 확인해 주세요.");}
     else {
         switch(sample.state){
         case Environment::State::Normal:SetText(StatusValue,L"NORMAL  ·  정상");SetTone(StatusValue,Hmi::Tone::Green);break;
@@ -84,9 +82,10 @@ void CEnvironmentDlg::Refresh(){
         case Environment::State::Critical:SetText(StatusValue,L"CRITICAL  ·  위험");SetTone(StatusValue,Hmi::Tone::Red);break;
         default:SetText(StatusValue,L"SENSOR ERROR  ·  센서 이상");SetTone(StatusValue,Hmi::Tone::Red);break;
         }
-        SetText(StatusReason,L"DHT11 기준 상태 판정 · 시연용 경고 설정, 산업 안전 인증값 아님");
+        SetText(StatusReason,L"센서 데이터 수신 중");
     }
     SetText(ConnectionValue,fresh?L"● Arduino 연결  ·  환경 데이터 수신 중":L"● 연결 / 최신 데이터 확인 필요");
+    SetTone(ConnectionValue,fresh?Hmi::Tone::Green:Hmi::Tone::Red);
     text.Format(L"최근 데이터 #%lu  ·  Arduino 경과 %.1f초  ·  %u개 기록",sample.sequence,sample.deviceMs/1000.0,
         static_cast<unsigned>(history.size()));SetText(LatestValue,text);
 
@@ -154,11 +153,21 @@ void CEnvironmentDlg::OnApplyPreview(){
        wt < 0 || ct > 60 || wt >= ct || wh < 0 || ch > 100 || wh >= ch){
         AfxMessageBox(L"유효한 범위를 입력하세요. 온도 0~60°C, 습도 0~100%, 주의 < 위험이어야 합니다.",MB_ICONWARNING);return;
     }
-    m_data.environmentPreviewWarnTemp=wt;m_data.environmentPreviewWarnHumidity=wh;
-    m_data.environmentPreviewCriticalTemp=ct;m_data.environmentPreviewCriticalHumidity=ch;
-    m_data.environmentApplyNotice=L"PC 참고 기준만 저장 · v0.3 ENV_SET/ACK 계약 미지원 · MCU/부저 변경 없음";
-    m_data.AddEnvironmentAudit(L"PC 참고 기준",m_data.environmentApplyNotice);
-    SetText(PreviewNotice,m_data.environmentApplyNotice);RefreshAudit();
+    const auto tick=GetTickCount64();
+    if(m_data.environmentAwaitingAck || !m_data.environmentPendingCommand.IsEmpty()){
+        AfxMessageBox(L"이전 설정 요청의 응답을 기다리고 있습니다.");return;
+    }
+    if(m_data.environmentLastReceivedTick==0 || tick-m_data.environmentLastReceivedTick>6500){
+        AfxMessageBox(L"ENV 수신이 없습니다. Arduino 연결 상태를 확인하세요.",MB_ICONWARNING);return;
+    }
+    CString cmd;cmd.Format(L"ENV_SET,%.1f,%.1f,%.1f,%.1f",wt,wh,ct,ch);
+    m_data.environmentRequested[0]=wt;m_data.environmentRequested[1]=wh;
+    m_data.environmentRequested[2]=ct;m_data.environmentRequested[3]=ch;
+    m_data.environmentPendingCommand=cmd;
+    m_data.environmentApplyNotice=L"Arduino에 설정 명령 전송 대기 중 · 아직 적용되지 않음";
+    m_data.AddEnvironmentAudit(L"관리자 설정 요청",cmd);
+    SetText(PreviewNotice,m_data.environmentApplyNotice);
+    RefreshAudit();
 }
 void CEnvironmentDlg::OnExportSamples(){
     const auto& samples=m_data.environmentHistory.Samples();

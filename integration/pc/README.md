@@ -1,3 +1,11 @@
+## 2026-10-24 최신 연결
+
+공통1600×1200 촬영/전송·기존640×480 검사 분리와 원문 보관/재전송을 반영했다. 서버 소스/검증은 저장소의 server/api, DB 구조는 server/database다. run_server_handoff_checks.py는 --workspace에 저장소 루트를 지정하면 두 공식 경로를 사용한다. 실제 COM·카메라·운영 DB에는 연결하지 않는다. [공유 범위](../../docs/UPDATE_20261024.md).
+
+## 로컬 인수 검증 — 2026-10-23
+
+[현재 MFC 안내](../../../README.md)가 우선이다. 현재 프로젝트 SDK를 사용하는 mfc/빌드_MFC.ps1로 OpenCV 포함 Debug/Release 통합 빌드를 확인했다. UploadOutbox 복원 ID를 실제 metadata.bundle 계약에 맞췄고 최신 외부 서버의 새 임시 DB와 실전송·복원·조회 시험을 통과했다. 새 시험 입구는 tests/run_server_handoff_checks.py이며 --workspace와 --opencv-root를 명시한다. 내부 예전 서버를 자동으로 고르는 기존 시험과 구분한다. COM·카메라·실물 운전은 이번 시험에서 사용하지 않았다.
+
 # 현재 수정 경로 — 2026-10-23
 
 실제 통합 프로그램이 사용하는 YOLO·OpenCV·카메라 소스는 [`vision/runtime/`](../../vision/runtime/)이다. 이 폴더의 `CMakeLists.txt`가 그 소스를 빌드하며, `vision/top_yolo/opencv_memory_api/`는 이동 안내만 남긴다. 과거 독립 카메라·측면 검사 원본은 [`archive/standalone/vision/`](../../archive/standalone/vision/)에 보존한다. 보존본을 수정해도 현재 MFC 실행에는 반영되지 않는다. 아래 날짜별 완료·미실행 설명은 기존 이력이며, 이 경로 정리로 알고리즘·모델·통신 계약을 변경하지 않았다.

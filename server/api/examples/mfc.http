@@ -1,7 +1,16 @@
-﻿@server = http://127.0.0.1:5000
+@server = http://127.0.0.1:5000
 
 ### 실제 DB 최신 제품 — DB 미설정이면 503, 빈 DB면 404
 GET {{server}}/api/v1/mfc/inspections/latest
+
+### 실제 검출 최근50회차 — 날짜 제한 없음, 회차 내림차순, 빈 목록은200·items=[]
+GET {{server}}/api/v1/mfc/inspections/recent?limit=50
+
+### limit 생략은50, 허용 범위1~50
+GET {{server}}/api/v1/mfc/inspections/recent
+
+### 입력 오류400 INVALID_RECENT_FILTER
+GET {{server}}/api/v1/mfc/inspections/recent?limit=51
 
 ### 실제 DB의 회차 ID로 조회
 GET {{server}}/api/v1/mfc/inspections/1

@@ -1,6 +1,7 @@
-﻿// MFC용 검사 결과와 이미지 조회 창구다. 실제 DB 조회와 설정으로 켜는 DEMO 조회를 구분한다.
+// MFC용 검사 결과와 이미지 조회 창구다. 실제 DB 조회와 설정으로 켜는 DEMO 조회를 구분한다.
 // HTTP 연결 성공은 카메라·MCU 연결 성공을 뜻하지 않는다.
 using Manufacturing.Server.Data;
+using Manufacturing.Server.DTOs;
 using Manufacturing.Server.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,6 +12,28 @@ namespace Manufacturing.Server.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class MfcController(InspectionQueryService queries, InspectionResultMapper views, MfcDemoService demos, InspectionImageService images, IConfiguration configuration) : ControllerBase
 {
+    [HttpGet("inspections/recent")]
+    public async Task<IActionResult> Recent(CancellationToken cancellationToken)
+    {
+        int? limit = RecentInspectionFilter.ParseLimit(Request.Query);
+        if (limit is null)
+            return BadRequest(new { code = "INVALID_RECENT_FILTER", message = "limit는 1~50 정수이며 빈 값·중복·미지원 조건은 허용하지 않습니다." });
+        try
+        {
+            var passages = await queries.GetRecentPassagesAsync(limit.Value, cancellationToken);
+            // 최종 판정을 다시 계산하지 않고 기존 상세의 공통 변환을 그대로 사용한다.
+            var items = passages.Select(p =>
+            {
+                var view = views.FromDatabase(p);
+                return new MfcRecentInspectionItem(p.PassageId, view.InspectionId, view.ComponentType,
+                    view.ExecutionStatus, view.FinalJudgment, p.CreatedAt);
+            }).ToArray();
+            return Ok(new MfcRecentInspectionsResponse("DATABASE", "VISION_PC", limit.Value, items.Length,
+                "PASSAGE_ID_DESC", "PASSAGE_CREATED_AT_UTC", DateTimeOffset.UtcNow, items));
+        }
+        catch (DatabaseAccessException error) { return DatabaseError(error); }
+    }
+
     [HttpGet("inspections/latest")]
     public async Task<IActionResult> Latest(CancellationToken cancellationToken)
     {

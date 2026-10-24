@@ -52,12 +52,9 @@ struct Reply {
     std::shared_ptr<const Upload> upload;
     std::string storage_note;
     std::string applied_recipe_token,evidence_path,evidence_error;
-    // Unresolved aggregate policy: do not turn raw DEFECT+HOLD into a final API record.
-    bool finalization_pending() const {
-        const bool hold=top=="HOLD"||left=="HOLD"||right=="HOLD";
-        const bool defect=top=="DEFECT"||left=="DEFECT"||right=="DEFECT";
-        return hold&&defect;
-    }
+    // Completed DEFECT+HOLD is storable; MCU routing remains unchanged.
+    bool finalization_pending() const { return false; }
+
 };
 // Raw live-camera preview only. No judgement, request lease or equipment action.
 struct CameraPreview {
@@ -68,6 +65,14 @@ struct CameraPreview {
     std::string error;
 };
 struct UploadReceipt { bool saved=false,validated=false,retryable=false; std::string reason,passage_id; };
+struct RecoveredUpload { int work_order_id=0; std::string inspection_id,request_id; UploadReceipt receipt; };
+struct UploadRecovery {
+    bool scanned=false;
+    std::size_t pending=0,completed=0,validated=0,review=0,blocked=0;
+    std::vector<RecoveredUpload> results;
+    std::string error;
+};
+UploadRecovery retry_pending_uploads(const std::filesystem::path&,const std::wstring&,bool validate_only,bool force=false);
 UploadReceipt send_upload(const Upload&,const std::wstring& url,bool validate_only=true);
 UploadReceipt persist_upload(const Upload&,const std::filesystem::path& outbox,const std::wstring& url,bool validate_only=true);
 

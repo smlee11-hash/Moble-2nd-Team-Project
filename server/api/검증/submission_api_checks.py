@@ -1,4 +1,4 @@
-﻿"""전용 임시 API에서 multipart 수신 계약을 검증한다. 실제 DB·로컬 비밀 설정은 읽지 않는다."""
+"""전용 임시 API에서 multipart 수신 계약을 검증한다. 실제 DB·로컬 비밀 설정은 읽지 않는다."""
 import copy
 import contextlib
 import shutil
@@ -125,6 +125,14 @@ def main():
                 assert expect(meta, files, 200)['final_judgment'] == 'DEFECT'
                 meta = copy.deepcopy(base); meta['bundle']['cameras'][0].update(status='HOLD', reason='uncertain')
                 assert expect(meta, files, 200)['final_judgment'] == 'HOLD'
+                meta['bundle']['cameras'][1].update(status='DEFECT', defects=[dict(defect_type='MCP_PIN_MISSING', pin_number=3)])
+                assert expect(meta, files, 200)['final_judgment'] == 'DEFECT'
+                meta = copy.deepcopy(base)
+                meta['bundle']['cameras'][0].update(status='DEFECT', defects=[dict(defect_type='MCP_LABEL_MISSING')])
+                meta['bundle']['cameras'][1].update(status='HOLD', reason='uncertain')
+                assert expect(meta, files, 200)['final_judgment'] == 'DEFECT'
+                meta['bundle']['cameras'][2].update(status='HOLD', reason='uncertain')
+                assert expect(meta, files, 200)['final_judgment'] == 'DEFECT'
                 meta = copy.deepcopy(base); meta['bundle']['cameras'][0].update(status='ERROR', reason='inference failed')
                 expect(meta, files, 400)
                 meta = copy.deepcopy(base); del meta['bundle']['cameras'][0]['defects']
@@ -176,6 +184,13 @@ def main():
                 assert work_request('POST','/api/v1/work-orders/start',dict(name='missing id'))[0]==400
                 checks+=1
                 if '--regression' in __import__('sys').argv:
+                    status,body=work_request('GET','/api/v1/mfc/inspections/recent')
+                    assert status==503 and body['code']=='DATABASE_UNAVAILABLE' and body['status']=='NOT_CONFIGURED'
+                    checks+=1
+                    for query in ['limit=0','limit=51','limit=','limit=1&limit=2','page=1','source=all','limit=NaN']:
+                        status,body=work_request('GET','/api/v1/mfc/inspections/recent?'+query)
+                        assert status==400 and body['code']=='INVALID_RECENT_FILTER'
+                        checks+=1
                     for script in ['server_api_checks.ps1','database_api_checks.ps1','bundle_api_checks.ps1','mfc_api_checks.ps1','quality_api_checks.ps1']:
                         subprocess.run(['powershell','-NoProfile','-ExecutionPolicy','Bypass','-File',str(ROOT/'검증'/script),'-BaseUrl',URL],check=True,timeout=60)
 

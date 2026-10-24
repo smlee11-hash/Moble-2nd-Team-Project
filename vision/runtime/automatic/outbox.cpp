@@ -72,7 +72,18 @@ std::vector<fs::path> Outbox::list(const std::string& state)const {
 }
 fs::path Outbox::mark(const fs::path& from,const std::string& state) {
     if(state!="validated"&&state!="completed"&&state!="review")throw std::runtime_error("Invalid outbox state");
-    auto to=root_/state/from.filename();if(from==to)return from;fs::rename(from,to);return to;
+    auto to=root_/state/from.filename();if(from==to)return from;
+    // Windows의 일시적인 파일/폴더 잠금으로 상태 이동이 실패할 수 있다.
+    // HTTP를 다시 보내거나 원문을 복사/삭제하지 않고 같은 폴더의 이동만 최대620ms 재시도한다.
+    // 대상 덮어쓰기와 실제 권한 오류 우회는 허용하지 않는다. 실패 시 pending 원문은 남는다.
+    for(unsigned attempt=0;;++attempt){
+        if(MoveFileExW(from.c_str(),to.c_str(),MOVEFILE_WRITE_THROUGH))return to;
+        const DWORD error=GetLastError();
+        if(attempt>=5||(error!=ERROR_ACCESS_DENIED&&error!=ERROR_SHARING_VIOLATION&&error!=ERROR_LOCK_VIOLATION))
+            throw fs::filesystem_error("Cannot move outbox state; original retained",from,to,
+                std::error_code(static_cast<int>(error),std::system_category()));
+        Sleep(20u<<attempt);
+    }
 }
 void Outbox::saveReceipt(const fs::path& path,const std::string& response) {
     if(response.empty())throw std::runtime_error("Saved response receipt missing");

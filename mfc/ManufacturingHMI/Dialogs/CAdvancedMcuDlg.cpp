@@ -1,4 +1,4 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include "CAdvancedMcuDlg.h"
 #include "CManualDlg.h"
 #include "../resource.h"
@@ -33,4 +33,20 @@ void CAdvancedMcuDlg::Refresh(){
         result.command.GetString(),result.phase.GetString(),result.ackText.GetString(),result.reason.GetString(),m_commands.OperatorNotice().GetString());
     CString previous;m_report.GetWindowText(previous);if(previous!=text)m_report.SetWindowText(text);
     if(m_manual&&m_manual->GetSafeHwnd())m_manual->Refresh();
+}
+
+bool CAdvancedMcuDlg::ManualConfirmed() const {return m_manual&&m_manual->ManualConfirmed();}
+void CAdvancedMcuDlg::OpenManual(UINT action) {
+    const bool stop=action==2163||action==2166;
+    Open(!stop);if(!m_manual||!m_manual->GetSafeHwnd())return;
+    // STOP uses the unchanged original handler. Mode and movement choices open
+    // the existing controls: AUTO/MANUAL labels never silently become BENCH/LIVE.
+    if(stop){
+        auto* b=m_manual->GetDlgItem(action);
+        if(b&&b->IsWindowEnabled())m_manual->SendMessage(WM_COMMAND,MAKEWPARAM(action,BN_CLICKED),reinterpret_cast<LPARAM>(b->GetSafeHwnd()));
+    }else{
+        const UINT input=action==2160||action==2161?action:action==2162?2170:action==2164||action==2165?2172:2174+(action-2167);
+        if(auto* edit=m_manual->GetDlgItem(input))edit->SetFocus();
+    }
+    Refresh();
 }

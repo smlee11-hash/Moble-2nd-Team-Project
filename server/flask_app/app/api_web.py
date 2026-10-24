@@ -172,8 +172,9 @@ def history_csv():
     query = read_history_query(export=True)
     content = client().get_history_csv(query)
     response = Response(content, content_type="text/csv; charset=utf-8")
+    scope = query['date'] if 'date' in query else f"{query['from_date']}_{query['to_date']}"
     response.headers.set("Content-Disposition", "attachment",
-                         filename=f"inspection_history_{query['date']}_{query['source']}.csv")
+                         filename=f"inspection_history_{scope}_{query['source']}.csv")
     return response
 
 

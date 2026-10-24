@@ -1,7 +1,12 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include "HmiTheme.h"
 #include <algorithm>
 #include <cmath>
+#include <atlbase.h>
+#include <wincodec.h>
+
+#pragma comment(lib, "windowscodecs.lib")
+#pragma comment(lib, "ole32.lib")
 
 namespace Hmi
 {
@@ -33,10 +38,11 @@ void Label(CDC& dc, const CString& text, CRect r, CFont& font, COLORREF color, U
 }
 }
 
-void CHmiButton::SetNotificationCount(unsigned count)
+void CHmiButton::SetNotificationCount(unsigned count, bool atLimit)
 {
-    if (m_notificationCount == count) return;
+    if (m_notificationCount == count && m_notificationCountAtLimit == atLimit) return;
     m_notificationCount = count;
+    m_notificationCountAtLimit = atLimit;
     if (GetSafeHwnd()) Invalidate(FALSE);
 }
 
@@ -45,13 +51,14 @@ void CHmiButton::DrawItem(LPDRAWITEMSTRUCT item)
     CDC dc; dc.Attach(item->hDC);
     CRect r(item->rcItem);
     const bool disabled = (item->itemState & ODS_DISABLED) != 0;
+    const bool showDisabledSelection = disabled && selected && retainSelectionWhenDisabled;
     const bool down = (item->itemState & ODS_SELECTED) != 0;
     if (navigation) dc.FillSolidRect(r, Hmi::Navy);
     const bool solid = tone != Hmi::Tone::Neutral || selected;
     COLORREF bg = solid ? Hmi::Foreground(selected ? Hmi::Tone::Blue : tone) : RGB(247, 250, 253);
     if (navigation) bg = selected ? Hmi::NavSelected : Hmi::Navy;
     else if (outlined) bg = Hmi::Background(tone);
-    if (disabled) bg = RGB(231, 236, 241);
+    if (disabled && !showDisabledSelection) bg = RGB(231, 236, 241);
     else if (down) bg = Hmi::Navy;
     CBrush brush(bg); CPen pen(PS_SOLID, 1, outlined && !disabled ? Hmi::Foreground(tone) : solid || navigation ? bg : Hmi::Line);
     auto oldBrush = dc.SelectObject(&brush); auto oldPen = dc.SelectObject(&pen);
@@ -59,14 +66,15 @@ void CHmiButton::DrawItem(LPDRAWITEMSTRUCT item)
     dc.SelectObject(oldPen); dc.SelectObject(oldBrush);
     CString caption; GetWindowText(caption);
     CFont* font = GetFont(); CFont* oldFont = font ? dc.SelectObject(font) : nullptr;
-    dc.SetTextColor(disabled ? RGB(152, 163, 176) : navigation ? RGB(232,241,251) : down || (solid && !outlined) ? RGB(255,255,255) : Hmi::Foreground(tone));
+    dc.SetTextColor(disabled && !showDisabledSelection ? RGB(152, 163, 176) : showDisabledSelection ? RGB(255,255,255) : navigation ? RGB(232,241,251) : down || (solid && !outlined) ? RGB(255,255,255) : Hmi::Foreground(tone));
     dc.SetBkMode(TRANSPARENT);
     const CRect bounds = r;
     CRect badge;
     if (m_notificationCount)
     {
         const int height = (std::min)(22, (std::max)(16, r.Height() - 8));
-        const int width = height + (m_notificationCount >= 10 ? 6 : 0) + (m_notificationCount > 99 ? 4 : 0);
+        const int width = height + (m_notificationCount >= 10 ? 6 : 0) + (m_notificationCount > 99 ? 4 : 0)
+            + (m_notificationCountAtLimit ? 7 : 0);
         badge = CRect(r.right - width - 5, r.top + (r.Height() - height) / 2,
             r.right - 5, r.top + (r.Height() + height) / 2);
         r.right = badge.left - 2;
@@ -78,7 +86,8 @@ void CHmiButton::DrawItem(LPDRAWITEMSTRUCT item)
         auto previousBrush = dc.SelectObject(&badgeBrush); auto previousPen = dc.SelectObject(&badgePen);
         dc.RoundRect(badge, CPoint(badge.Height(), badge.Height()));
         dc.SelectObject(previousPen); dc.SelectObject(previousBrush);
-        CString count; if (m_notificationCount > 99) count = L"99+"; else count.Format(L"%u", m_notificationCount);
+        CString count; count.Format(L"%u", m_notificationCount);
+        if (m_notificationCountAtLimit) count += L"+";
         CFont badgeFont; Hmi::Font(badgeFont, badge.Height() >= 20 ? 9 : 8, true);
         Hmi::Label(dc, count, badge, badgeFont, RGB(255, 255, 255), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
@@ -86,6 +95,24 @@ void CHmiButton::DrawItem(LPDRAWITEMSTRUCT item)
     if (item->itemState & ODS_FOCUS) { r.DeflateRect(2, 2); dc.DrawFocusRect(r); }
     if (oldFont) dc.SelectObject(oldFont); dc.Detach();
 }
+
+BEGIN_MESSAGE_MAP(CHmiEditFrame, CStatic)
+    ON_WM_PAINT()
+    ON_MESSAGE(WM_PRINTCLIENT, &CHmiEditFrame::OnPrintClient)
+    ON_WM_ERASEBKGND()
+END_MESSAGE_MAP()
+void CHmiEditFrame::DrawCanvas(CDC& dc)
+{
+    CRect bounds; GetClientRect(bounds);
+    dc.FillSolidRect(bounds, Hmi::Panel);
+    dc.Draw3dRect(bounds, Hmi::Line, Hmi::Line);
+}
+void CHmiEditFrame::OnPaint() { CPaintDC dc(this); DrawCanvas(dc); }
+LRESULT CHmiEditFrame::OnPrintClient(WPARAM w, LPARAM)
+{
+    CDC dc; dc.Attach(reinterpret_cast<HDC>(w)); DrawCanvas(dc); dc.Detach(); return 0;
+}
+BOOL CHmiEditFrame::OnEraseBkgnd(CDC*) { return TRUE; }
 
 BEGIN_MESSAGE_MAP(CHmiLiveView, CStatic)
     ON_WM_PAINT()
@@ -297,80 +324,130 @@ LRESULT CHmiApiImage::OnPrintClient(WPARAM w, LPARAM)
 {
     CDC dc; dc.Attach(reinterpret_cast<HDC>(w)); DrawCanvas(dc); dc.Detach(); return 0;
 }
+namespace
+{
+bool DecodeApiPhotograph(const std::vector<BYTE>& bytes, CImage& replacement, CString& error)
+{
+    error = L"이미지 디코딩 실패";
+    if (bytes.empty() || bytes.size() > 24u * 1024u * 1024u)
+    { error = L"이미지 크기 초과 또는 빈 이미지"; return false; }
+    const HRESULT apartment = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    struct ScopedApartment
+    {
+        HRESULT result;
+        ~ScopedApartment() { if (SUCCEEDED(result)) CoUninitialize(); }
+    } scoped{apartment};
+    if (FAILED(apartment) && apartment != RPC_E_CHANGED_MODE) return false;
+    CComPtr<IWICImagingFactory> factory;
+    if (FAILED(factory.CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER))) return false;
+    const HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes.size());
+    if (!memory) { error = L"이미지 메모리 부족"; return false; }
+    void* target = GlobalLock(memory);
+    if (!target) { GlobalFree(memory); error = L"이미지 메모리 처리 실패"; return false; }
+    memcpy(target, bytes.data(), bytes.size()); GlobalUnlock(memory);
+    CComPtr<IStream> stream;
+    if (FAILED(CreateStreamOnHGlobal(memory, TRUE, &stream)))
+    { GlobalFree(memory); error = L"이미지 스트림 생성 실패"; return false; }
+    UINT width = 0, height = 0;
+    {
+        // Validate dimensions before CImage allocates its decoded bitmap. The
+        // HTTP worker has already validated normal incoming photographs too.
+        CComPtr<IWICBitmapDecoder> decoder;
+        if (FAILED(factory->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnDemand, &decoder))) return false;
+        GUID format{};
+        if (FAILED(decoder->GetContainerFormat(&format)) ||
+            (format != GUID_ContainerFormatBmp && format != GUID_ContainerFormatJpeg && format != GUID_ContainerFormatPng))
+        { error = L"지원하지 않는 이미지 형식"; return false; }
+        CComPtr<IWICBitmapFrameDecode> frame;
+        if (FAILED(decoder->GetFrame(0, &frame)) || FAILED(frame->GetSize(&width, &height)) ||
+            !width || !height || width > 8192 || height > 8192 ||
+            static_cast<std::uint64_t>(width) * height > 16u * 1024u * 1024u)
+        { error = L"이미지 크기 초과 또는 잘못된 크기"; return false; }
+    }
+    LARGE_INTEGER start{};
+    if (FAILED(stream->Seek(start, STREAM_SEEK_SET, nullptr)) || FAILED(replacement.Load(stream)) ||
+        replacement.IsNull() || replacement.GetWidth() != static_cast<int>(width) ||
+        replacement.GetHeight() != static_cast<int>(height)) return false;
+    error.Empty(); return true;
+}
+}
 void CHmiApiImage::SetInspection(const ApiInspectionSnapshot* snapshot, const ApiCameraResult* camera,
     std::uint64_t sequence, bool stale)
 {
     const bool valid = snapshot && !snapshot->inspectionId.IsEmpty() && camera && camera->role == channel;
-    const CString id = valid ? snapshot->inspectionId : CString();
+    const bool sameBinding = valid && m_dataSource == snapshot->dataSource && m_inspectionId == snapshot->inspectionId
+        && m_passageId == snapshot->passageId && m_componentType == snapshot->componentType
+        && m_role == camera->role && m_status == camera->status && m_imageUrl == camera->imageUrl
+        && m_inspectedAt == camera->inspectedAt && m_reason == camera->reason
+        && m_missingPins == camera->missingPins && m_defectCodes == camera->defectCodes;
     const CString status = valid ? camera->status : CString();
     const CString imageState = valid ? camera->imageState : CString();
     const CString url = valid ? camera->imageUrl : CString();
+    const bool permitted = valid && (status == L"PASS" || status == L"DEFECT" || status == L"HOLD")
+        && !url.IsEmpty() && imageState != L"NONE" && imageState != L"NOT_REQUIRED";
     const bool demo = valid && snapshot->dataSource == L"DEMO";
-    const bool local = valid && snapshot->dataSource == L"LOCAL_INSPECTION";
-    const bool permitted = valid && !stale && status != L"PENDING" && status != L"NOT_REQUIRED"
-        && status != L"ERROR" && (local || !url.IsEmpty()) && imageState == L"READY";
     const auto bytes = permitted ? camera->imageBytes : nullptr;
-    CString notice;
-    if (!valid) notice = L"검사 결과 수신 대기";
-    else if (stale) notice = L"최신 정보 확인 불가 · 이전 이미지 숨김";
-    else if (status == L"NOT_REQUIRED") notice = L"해당 없음 (N/A)";
-    else if (status == L"PENDING") notice = L"검사 대기";
-    else if (status == L"ERROR") notice = L"검사 실행 오류 · 이미지 표시 안 함";
-    else if ((!local && url.IsEmpty()) || imageState == L"NONE" || imageState == L"MISSING") notice = L"이미지 없음";
-    else if (imageState == L"ERROR") notice = L"이미지 수신 실패";
-    else if (!bytes || bytes->empty()) notice = local ? L"검사 이미지 대기" : L"이미지 다운로드 대기";
-
-    const bool changed = m_inspectionId != id || m_requestSequence != sequence || m_bytes != bytes
-        || m_status != status || m_imageState != imageState || m_imageUrl != url
-        || m_demo != demo || m_stale != stale || m_local != local;
-    if (changed)
+    bool changed = !sameBinding || m_imageState != imageState || m_demo != demo || m_stale != stale;
+    if (!sameBinding || !permitted)
     {
-        // Reset before decoding so another product's photograph cannot survive a
-        // missing/invalid/new channel response, even when an URL is reused.
-        m_image.Destroy(); m_decodeError.Empty(); m_bytes = bytes;
-        m_inspectionId = id; m_requestSequence = sequence; m_status = status;
-        m_imageState = imageState; m_imageUrl = url; m_demo = demo; m_stale = stale; m_local = local;
-        if (bytes && !bytes->empty())
+        // An unchanged URL cannot identify a product. Every part of the product
+        // and channel metadata must match before a previous bitmap can survive.
+        changed = changed || !m_image.IsNull();
+        m_image.Destroy(); m_bytes.reset(); m_attemptedBytes.reset(); m_decodeError.Empty();
+    }
+    if (permitted && bytes && !bytes->empty())
+    {
+        if (m_bytes == bytes && !m_image.IsNull())
         {
-            const size_t size = bytes->size();
-            const BYTE* source = bytes->data();
-            const bool bmp = size >= 2 && source[0] == 'B' && source[1] == 'M';
-            const BYTE pngSignature[] = {137, 80, 78, 71, 13, 10, 26, 10};
-            const bool png = size >= sizeof(pngSignature) && memcmp(source, pngSignature, sizeof(pngSignature)) == 0;
-            const bool jpg = size >= 3 && source[0] == 0xff && source[1] == 0xd8 && source[2] == 0xff;
-            if (size > 24u * 1024u * 1024u || (!bmp && !png && !jpg))
-                m_decodeError = L"지원하지 않거나 크기가 초과된 이미지";
-            else
+            // Sequence, revalidation, transport failure and stale flags only
+            // change the badge; matching pixels are never blanked or redecoded.
+            changed = changed || !m_decodeError.IsEmpty();
+            m_attemptedBytes = bytes; m_decodeError.Empty();
+        }
+        else if (m_attemptedBytes != bytes)
+        {
+            CImage replacement;
+            m_attemptedBytes = bytes;
+            if (DecodeApiPhotograph(*bytes, replacement, m_decodeError))
             {
-                HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, size);
-                if (memory)
-                {
-                    void* target = GlobalLock(memory);
-                    if (target)
-                    {
-                        memcpy(target, source, size); GlobalUnlock(memory);
-                        IStream* stream = nullptr;
-                        if (SUCCEEDED(CreateStreamOnHGlobal(memory, TRUE, &stream)))
-                        {
-                            const HRESULT loaded = m_image.Load(stream);
-                            stream->Release(); // Releases the owned HGLOBAL too.
-                            if (FAILED(loaded) || m_image.IsNull() || m_image.GetWidth() <= 0 || m_image.GetHeight() <= 0
-                                || m_image.GetWidth() > 16384 || m_image.GetHeight() > 16384
-                                || static_cast<long long>(m_image.GetWidth()) * m_image.GetHeight() > 40000000)
-                            {
-                                m_image.Destroy(); m_decodeError = L"이미지 디코딩 실패";
-                            }
-                        }
-                        else { GlobalFree(memory); m_decodeError = L"이미지 스트림 생성 실패"; }
-                    }
-                    else { GlobalFree(memory); m_decodeError = L"이미지 메모리 처리 실패"; }
-                }
-                else m_decodeError = L"이미지 메모리 부족";
+                // Decode completely before swapping. A failed replacement keeps
+                // only the prior bitmap for this exact same binding.
+                m_image.Destroy(); m_image.Attach(replacement.Detach()); m_bytes = bytes;
             }
+            changed = true;
         }
     }
-    if (!m_decodeError.IsEmpty()) notice = m_decodeError;
-    if (changed || m_notice != notice) { m_notice = notice; Invalidate(FALSE); }
+
+    m_dataSource = valid ? snapshot->dataSource : CString();
+    m_inspectionId = valid ? snapshot->inspectionId : CString();
+    m_passageId = valid ? snapshot->passageId : std::optional<std::int64_t>();
+    m_componentType = valid ? snapshot->componentType : CString();
+    m_role = valid ? camera->role : CString();
+    m_status = status; m_imageUrl = url; m_imageState = imageState;
+    m_inspectedAt = valid ? camera->inspectedAt : CString(); m_reason = valid ? camera->reason : CString();
+    m_missingPins = valid ? camera->missingPins : std::vector<int>();
+    m_defectCodes = valid ? camera->defectCodes : std::vector<CString>();
+    m_requestSequence = sequence; m_demo = demo; m_stale = stale;
+    m_lastImage = !m_image.IsNull() && (stale || imageState != L"READY" || !bytes || m_bytes != bytes || !m_decodeError.IsEmpty());
+
+    CString notice, badge;
+    if (!valid) notice = L"이미지 대기";
+    else if (status == L"NOT_REQUIRED" || status == L"NOT_APPLICABLE") notice = L"해당 없음 (N/A)";
+    else if (status == L"PENDING") notice = L"검사 대기";
+    else if (status == L"ERROR") notice = L"검사 오류";
+    else if (!m_decodeError.IsEmpty()) notice = m_decodeError;
+    else if (url.IsEmpty() || imageState == L"NONE" || imageState == L"MISSING") notice = L"이미지 없음";
+    else if (imageState == L"ERROR") notice = L"이미지 수신 실패";
+    else if (m_image.IsNull()) notice = stale ? L"이미지 확인 불가" : L"이미지 수신 중";
+    if (m_lastImage)
+    {
+        badge = stale ? L"마지막 이미지 · 최신 확인 불가" : !m_decodeError.IsEmpty() ? L"마지막 이미지 · 디코딩 오류" :
+            imageState == L"MISSING" ? L"마지막 이미지 · 이미지 없음" : imageState == L"ERROR" ?
+            L"마지막 이미지 · 수신 오류" : L"마지막 이미지 · 갱신 대기";
+    }
+    changed = changed || m_notice != notice || m_badge != badge;
+    m_notice = notice; m_badge = badge;
+    if (changed) Invalidate(FALSE);
 }
 void CHmiApiImage::DrawCanvas(CDC& target)
 {
@@ -387,12 +464,18 @@ void CHmiApiImage::DrawCanvas(CDC& target)
         const int x = (bounds.Width() - width) / 2, y = (bounds.Height() - height) / 2;
         const int mode = dc.SetStretchBltMode(HALFTONE); m_image.Draw(dc, x, y, width, height); dc.SetStretchBltMode(mode);
     }
-    if (!m_notice.IsEmpty())
+    if (m_image.IsNull() && !m_notice.IsEmpty())
         Hmi::Label(dc, m_notice, CRect(12, bounds.Height() / 3, bounds.right - 12, bounds.Height() * 2 / 3),
             normal, RGB(201, 214, 228), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
-    if (m_demo || m_stale)
-        Hmi::Label(dc, m_demo ? L"시험" : L"마지막 결과", CRect(8, 7, bounds.right - 8, 29),
+    if (m_demo)
+        Hmi::Label(dc, L"시험", CRect(8, 7, bounds.right - 8, 29),
             smallFont, RGB(242, 202, 125), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    if (!m_badge.IsEmpty())
+    {
+        CRect badge(0, (std::max)(0L, bounds.bottom - 28L), bounds.right, bounds.bottom);
+        dc.FillSolidRect(badge, RGB(91, 34, 43));
+        Hmi::Label(dc, m_badge, badge, smallFont, RGB(255, 229, 232), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    }
     target.BitBlt(0, 0, bounds.Width(), bounds.Height(), &dc, 0, 0, SRCCOPY); dc.SelectObject(old);
 }
 
@@ -402,6 +485,8 @@ BEGIN_MESSAGE_MAP(CHmiPage,CDialogEx)
     ON_WM_PAINT()
     ON_MESSAGE(WM_PRINTCLIENT, &CHmiPage::OnPrintClient)
     ON_WM_SIZE()
+    ON_WM_VSCROLL()
+    ON_WM_MOUSEWHEEL()
     ON_WM_ERASEBKGND()
     ON_WM_CTLCOLOR()
 END_MESSAGE_MAP()
@@ -419,7 +504,7 @@ CHmiPage::Widget& CHmiPage::Register(std::unique_ptr<CWnd> w,CRect r,int points,
 }
 CStatic& CHmiPage::Text(UINT id,const CString& s,CRect r,int pt,COLORREF color,bool bold)
 {
-    auto w=std::make_unique<CStatic>(); w->Create(s,WS_CHILD|WS_VISIBLE|SS_LEFT|SS_NOPREFIX,r,this,id);
+    auto w=std::make_unique<CStatic>(); w->Create(s,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|SS_LEFT|SS_NOPREFIX|SS_CENTERIMAGE|SS_ENDELLIPSIS,r,this,id);
     auto& meta=Register(std::move(w),r,pt,bold); meta.color=color; return *static_cast<CStatic*>(meta.window.get());
 }
 CHmiButton& CHmiPage::Button(UINT id,const CString& s,CRect r,Hmi::Tone tone)
@@ -435,11 +520,23 @@ CListCtrl& CHmiPage::List(UINT id,CRect r,const std::vector<std::pair<CString,in
     auto& meta=Register(std::move(w),r,9); for(const auto& col:columns) meta.columns.push_back(col.second);
     return *static_cast<CListCtrl*>(meta.window.get());
 }
-CEdit& CHmiPage::Edit(UINT id,CRect r,bool multiline)
+CEdit& CHmiPage::Edit(UINT id,CRect r,bool multiline,bool verticallyCentered)
 {
-    auto w=std::make_unique<CEdit>(); DWORD style=WS_CHILD|WS_VISIBLE|WS_TABSTOP|WS_BORDER;
+    std::unique_ptr<CStatic> frame;
+    if (verticallyCentered && !multiline)
+    {
+        frame = std::make_unique<CHmiEditFrame>();
+        // Draw the thin surround in the client area, so native paint and print
+        // have the same white field and border without stock frame artifacts.
+        frame->Create(L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | SS_LEFT,
+            r, this, static_cast<UINT>(-1));
+    }
+    auto w=std::make_unique<CEdit>(); DWORD style=WS_CHILD|WS_VISIBLE|WS_TABSTOP|WS_CLIPSIBLINGS;
+    if (!frame) style |= WS_BORDER;
     style|=multiline?ES_MULTILINE|ES_AUTOVSCROLL|ES_WANTRETURN|WS_VSCROLL:ES_AUTOHSCROLL;
-    w->Create(style,r,this,id); auto& meta=Register(std::move(w),r); return *static_cast<CEdit*>(meta.window.get());
+    w->Create(style,r,this,id); auto& meta=Register(std::move(w),r);
+    meta.editFrame = std::move(frame);
+    return *static_cast<CEdit*>(meta.window.get());
 }
 CComboBox& CHmiPage::Combo(UINT id,CRect r)
 {
@@ -481,21 +578,102 @@ void CHmiPage::SetTone(UINT id,Hmi::Tone tone)
     }
 }
 void CHmiPage::Repaint() { Invalidate(FALSE); }
+CSize CHmiPage::CanvasSize() const
+{
+    CRect client; GetClientRect(client);
+    return {client.Width(), (std::max)(client.Height(), MinimumContentHeight())};
+}
+CRect CHmiPage::MapLayoutRect(CRect rect) const
+{
+    const CSize canvas = CanvasSize(), logical = LayoutSize();
+    CRect result(MulDiv(rect.left, canvas.cx, logical.cx), MulDiv(rect.top, canvas.cy, logical.cy),
+        MulDiv(rect.right, canvas.cx, logical.cx), MulDiv(rect.bottom, canvas.cy, logical.cy));
+    result.OffsetRect(0, -m_scrollOffset);
+    return result;
+}
 void CHmiPage::Arrange()
 {
+    if (m_arranging) return;
+    m_arranging = true;
+    struct Guard { bool& flag; ~Guard() { flag = false; } } guard{m_arranging};
     CRect r; GetClientRect(r); if(r.Width()<1||r.Height()<1) return;
+    SCROLLINFO scroll{sizeof(scroll), SIF_RANGE | SIF_PAGE | SIF_POS};
+    scroll.nMin = 0; scroll.nMax = (std::max)(r.Height(), ScrollContentHeight()) - 1;
+    scroll.nPage = static_cast<UINT>(r.Height());
+    m_scrollOffset = (std::max)(0, (std::min)(m_scrollOffset, scroll.nMax + 1 - r.Height()));
+    scroll.nPos = m_scrollOffset; SetScrollInfo(SB_VERT, &scroll, TRUE);
+    GetClientRect(r); const CSize canvas = CanvasSize();
     const CSize layout = LayoutSize();
-    const double sx=r.Width()/static_cast<double>(layout.cx),sy=r.Height()/static_cast<double>(layout.cy);
+    const double sx=canvas.cx/static_cast<double>(layout.cx),sy=canvas.cy/static_cast<double>(layout.cy);
     const double scale=(std::max)(0.9,(std::min)(1.0,(std::min)(sx,sy)));
     for(auto& w:m_widgets)
     {
-        CRect target(static_cast<int>(w->rect.left*sx),static_cast<int>(w->rect.top*sy),static_cast<int>(w->rect.right*sx),static_cast<int>(w->rect.bottom*sy));
-        w->window->MoveWindow(target,FALSE); Hmi::Font(*w->font,(std::max)(7.5,w->points*scale),w->bold); w->window->SetFont(w->font.get(),FALSE);
+        CRect target = MapLayoutRect(w->rect);
+        Hmi::Font(*w->font,(std::max)(7.5,w->points*scale),w->bold); w->window->SetFont(w->font.get(),FALSE);
+        if (w->editFrame)
+        {
+            w->editFrame->SetWindowPos(&CWnd::wndBottom, target.left, target.top,
+                target.Width(), target.Height(), SWP_NOACTIVATE);
+            CClientDC dc(w->window.get()); auto previous = dc.SelectObject(w->font.get());
+            TEXTMETRIC metrics{}; dc.GetTextMetrics(&metrics); dc.SelectObject(previous);
+            // Keep the native edit exactly one text line high, centered in its field.
+            // This preserves selection, scrolling, IME and EN_CHANGE on the original ID.
+            const int height = (std::max)(1, (std::min)(target.Height() - 2,
+                static_cast<int>(metrics.tmHeight) + 2));
+            target.DeflateRect((std::max)(3, static_cast<int>(5 * sx)), 0);
+            target.top += (target.Height() - height) / 2;
+            target.bottom = target.top + height;
+        }
+        if (auto* combo = dynamic_cast<CComboBox*>(w->window.get()))
+        {
+            combo->SetItemHeight(-1, 24); combo->SetItemHeight(0, 24);
+        }
+        w->window->MoveWindow(target,FALSE);
+        if (w->editFrame)
+        {
+            // The input is a sibling of its visual field, above that field.
+            // Explicit order also keeps native WM_PRINT and resize redraw clean.
+            w->window->SetWindowPos(&CWnd::wndTop, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            w->editFrame->Invalidate(FALSE);
+        }
         if(!w->columns.empty()) for(size_t i=0;i<w->columns.size();++i) static_cast<CListCtrl*>(w->window.get())->SetColumnWidth(static_cast<int>(i),static_cast<int>(w->columns[i]*sx));
     }
-    RedrawWindow(nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
+    ArrangeContent();
+    RedrawWindow(nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
 }
 void CHmiPage::OnSize(UINT t,int x,int y) { CDialogEx::OnSize(t,x,y); if(GetSafeHwnd()) Arrange(); }
+void CHmiPage::OnVScroll(UINT code, UINT position, CScrollBar* bar)
+{
+    if (bar) { CDialogEx::OnVScroll(code, position, bar); return; }
+    CRect client; GetClientRect(client);
+    int next = m_scrollOffset;
+    switch (code)
+    {
+    case SB_LINEUP: next -= 40; break;
+    case SB_LINEDOWN: next += 40; break;
+    case SB_PAGEUP: next -= client.Height() - 40; break;
+    case SB_PAGEDOWN: next += client.Height() - 40; break;
+    case SB_TOP: next = 0; break;
+    case SB_BOTTOM: next = ScrollContentHeight() - client.Height(); break;
+    case SB_THUMBTRACK: case SB_THUMBPOSITION:
+    { SCROLLINFO info{sizeof(info), SIF_TRACKPOS}; GetScrollInfo(SB_VERT, &info); next = info.nTrackPos; break; }
+    default: return;
+    }
+    m_scrollOffset = (std::max)(0, (std::min)(next, ScrollContentHeight() - client.Height()));
+    Arrange();
+}
+BOOL CHmiPage::OnMouseWheel(UINT flags, short delta, CPoint point)
+{
+    CRect client; GetClientRect(client);
+    if (ScrollContentHeight() <= client.Height()) return CDialogEx::OnMouseWheel(flags, delta, point);
+    // Native combo/list/editor wheel behavior belongs to the focused control.
+    CWnd* focus = GetFocus();
+    if (focus && (focus->IsKindOf(RUNTIME_CLASS(CComboBox)) || focus->IsKindOf(RUNTIME_CLASS(CListCtrl))))
+        return CDialogEx::OnMouseWheel(flags, delta, point);
+    m_scrollOffset += delta > 0 ? -80 : 80;
+    Arrange(); return TRUE;
+}
 BOOL CHmiPage::OnEraseBkgnd(CDC*) { return TRUE; }
 HBRUSH CHmiPage::OnCtlColor(CDC* dc,CWnd* wnd,UINT type)
 {
@@ -523,13 +701,13 @@ LRESULT CHmiPage::OnPrintClient(WPARAM w, LPARAM) { CDC dc; dc.Attach(reinterpre
 void CHmiPage::DrawCanvas(CDC& target)
 { CRect rc;GetClientRect(rc);if(rc.IsRectEmpty())return;
     CDC dc;dc.CreateCompatibleDC(&target);CBitmap bitmap;bitmap.CreateCompatibleBitmap(&target,rc.Width(),rc.Height());auto old=dc.SelectObject(&bitmap);
-    const CSize layout=LayoutSize();
-    dc.FillSolidRect(rc,Hmi::Bg); double sx=rc.Width()/static_cast<double>(layout.cx),sy=rc.Height()/static_cast<double>(layout.cy);
+    const CSize layout=LayoutSize(), canvas=CanvasSize();
+    dc.FillSolidRect(rc,Hmi::Bg); double sx=canvas.cx/static_cast<double>(layout.cx),sy=canvas.cy/static_cast<double>(layout.cy);
     const double scale=(std::max)(0.9,(std::min)(1.0,(std::min)(sx,sy)));
     CFont title,smallFont;Hmi::Font(title,9.5*scale,true);Hmi::Font(smallFont,8.5*scale);
     for(const auto& panel:m_decorations)
     {
-        CRect r(static_cast<int>(panel.rect.left*sx),static_cast<int>(panel.rect.top*sy),static_cast<int>(panel.rect.right*sx),static_cast<int>(panel.rect.bottom*sy));
+        CRect r = MapLayoutRect(panel.rect);
         dc.FillSolidRect(r,panel.note?Hmi::Background(panel.tone):Hmi::Panel);dc.Draw3dRect(r,Hmi::Line,Hmi::Line);
         if(panel.note) { r.DeflateRect(static_cast<int>(10*sx),static_cast<int>(6*sy));Hmi::Label(dc,panel.title,r,smallFont,Hmi::Foreground(panel.tone),DT_LEFT|DT_TOP|DT_WORDBREAK); }
         else

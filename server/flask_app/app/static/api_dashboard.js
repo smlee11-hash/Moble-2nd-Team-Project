@@ -83,7 +83,8 @@
       ['유효 / 불량 제품',item.valid_count+' / '+item.defect_count],['불량률 / 적용 기준',percentText(item.defect_rate_percent)+' / '+percentText(item.threshold_percent)],
       ['평가 구간',qualityWindow(item.window)],['최초 발생 시각',time(item.occurred_at)],
       ['확인 시각',item.acknowledged_at?time(item.acknowledged_at):'미기록'],['해제 시각',item.resolved_at?time(item.resolved_at):'미기록'],
-      ['정책 상태','임시 시험 기준']
+      ['정책 상태','임시 시험 기준'],
+      ['데이터 구분','실제 API 조회']
     ]);
     $('quality-alert-selection').hidden=true;$('quality-alert-facts').hidden=false;
   }
@@ -350,7 +351,7 @@
       updateCsvCount();if($('csv-download').disabled)event.preventDefault();
     });
   }
-  if(preview&&$('history-back'))$('history-back').href='/preview/inspections'+location.search;
+  if($('history-back'))$('history-back').href=(preview?'/preview/inspections':'/inspections')+location.search;
   $('refresh-button').addEventListener('click',()=>{if(refreshBusy)return;refresh();document.dispatchEvent(new CustomEvent('statistics:refresh'));});
   document.querySelectorAll('[data-retry]').forEach(button=>button.addEventListener('click',refresh));
   const officeToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());

@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using Manufacturing.Server.DTOs;
 using Manufacturing.Server.Repositories;
 using Manufacturing.Server.Services;
@@ -7,7 +7,13 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging.Abstractions;
 
-string workspace = Path.GetFullPath(args.Single());
+// 시험 실행 인자가 빠지면 사용법만 표시한다. 개발 PC의 JIT 디버거를 띄우지 않는다.
+if (args.Length != 1)
+{
+    Console.Error.WriteLine("프로젝트 루트 인자가 필요합니다. dotnet run --project server/검증/submission_storage/SubmissionChecks.csproj -- <프로젝트 루트>");
+    return 2;
+}
+string workspace = Path.GetFullPath(args[0]);
 string testRoot = Path.Combine(workspace, "server", "build", "tests", "storage-fixture-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(testRoot);
 int checks = 0;
@@ -49,6 +55,9 @@ try
     Check(File.ReadAllBytes(image).SequenceEqual(sample.Images["TOP"]),"파일 내용");
     var again=await service.SaveAsync(sample,default);
     Check(again.Code=="ALREADY_SAVED" && again.PassageId==saved.PassageId && db.Rows.Count==1,"재전송 중복 방지");
+    // 새 정책으로 수신 검증 결과가 달라져도 이미 저장된 판정·회차를 보존한다.
+    var policyChanged=await service.SaveAsync(sample with { FinalJudgment="DEFECT" },default);
+    Check(policyChanged.FinalJudgment=="PASS" && policyChanged.PassageId==saved.PassageId,"재전송 응답은 DB 기존 판정 유지");
     await ExpectError(Make(new string('a',32),new string('c',32)),409,"SUBMISSION_CONFLICT");
     await ExpectError(Make(new string('d',32),new string('b',32)),409,"SUBMISSION_CONFLICT");
     await ExpectError(Make(new string('a',32),new string('b',32),2),409,"SUBMISSION_CONFLICT");
@@ -81,6 +90,7 @@ finally
     if(!Path.GetFullPath(testRoot).StartsWith(allowed,StringComparison.OrdinalIgnoreCase)) throw new Exception("시험 정리 경로 범위");
     Directory.Delete(testRoot,true);
 }
+return 0;
 
 sealed class FakeRepository : IInspectionSubmissionRepository
 {
@@ -97,7 +107,7 @@ sealed class FakeRepository : IInspectionSubmissionRepository
             =>Task.FromResult<IReadOnlyList<ExistingSubmission>>(db.Rows.Where(x=>x.InspectionId==inspection||x.RequestId==request).ToArray());
         public Task<bool> IsWorkOrderRunningAsync(int id,CancellationToken ct)=>Task.FromResult(id==1);
         public Task<int> InsertAsync(ValidatedSubmission s,IReadOnlyDictionary<string,string> paths,CancellationToken ct)
-        { int id=db.Rows.Count+1;pending=new(id,s.Metadata.Bundle!.InspectionId!,s.Metadata.Bundle.RequestId!,s.PayloadHash);return Task.FromResult(id); }
+        { int id=db.Rows.Count+1;pending=new(id,s.Metadata.Bundle!.InspectionId!,s.Metadata.Bundle.RequestId!,s.PayloadHash,s.FinalJudgment);return Task.FromResult(id); }
         public Task CommitAsync(CancellationToken ct)
         { if(db.FailCommit) throw new IOException("모의 commit 실패");db.Rows.Add(pending!);return Task.CompletedTask; }
         public ValueTask DisposeAsync(){gate.Release();return ValueTask.CompletedTask;}

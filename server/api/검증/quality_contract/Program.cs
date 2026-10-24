@@ -1,4 +1,4 @@
-﻿using Manufacturing.Server.DTOs;
+using Manufacturing.Server.DTOs;
 using Manufacturing.Server.Services;
 using Microsoft.Extensions.Configuration;
 
@@ -43,11 +43,17 @@ var noDetails = Sample(206, pin: true); noDetails.Channels[1].Defects.Clear(); e
 var passWithDetail = Sample(207); passWithDetail.Channels[1].Defects.Add(new("PIN_MISSING", 3)); excluded.Add(passWithDetail);
 excluded.Add(Sample(208) with { FinalJudgment = "NG" });
 var wrongSource = Sample(209); wrongSource.Channels[0] = wrongSource.Channels[0] with { Source = "SIMULATOR" }; excluded.Add(wrongSource);
+// 제품 최종 판정 DEFECT와 유형별 유효 분모는 별개다. HOLD 채널이 있으면 기존 정책대로 제외한다.
+var mixed = Sample(210, top: true); mixed.Channels[1] = mixed.Channels[1] with { Judgment = "UNDECIDABLE" }; excluded.Add(mixed);
+Check(!QualityCalculator.IsValid(mixed, "VISION_PC"), "DEFECT 우선 제품도 HOLD 채널이 있으면 유형별 분모 제외");
 var invalid = Item(samples.Concat(excluded).ToArray());
 Check(invalid.ValidCount == 100 && invalid.ExcludedCount == excluded.Count, "HOLD·미완료·중복채널·불일치·잘못된 불량 제외");
 Check(invalid.DefectCount == 3 && invalid.Severity == "WARNING", "제외자료를 양품·불량 분모에 섞지 않음");
 Check(warning.Window.Start == now.AddMinutes(-60) && warning.Window.End == now, "UTC시간 구간");
-Check(warning.ProcessCode is null && warning.ProcessName is null, "미확정 공정 이름 임의 확정 금지");
+Check(warning.ProcessCode == "LEAD_PROCESSING" && warning.ProcessName == "리드 가공 공정", "확정 핀 공정명");
+var processItems = calculator.Calculate([], policy, now).Items;
+Check(processItems[0].ProcessCode == "LABEL_APPLICATION" && processItems[0].ProcessName == "라벨 부착 공정", "표본 부족도 확정 라벨 공정명 제공");
+Check(processItems[2].ProcessCode == "LENS_ASSEMBLY" && processItems[2].ProcessName == "렌즈 조립 공정", "확정 렌즈 공정명");
 Check(policy.Fingerprint != (policy with { MinimumCount = 50 }).Fingerprint, "정책 변경 구분");
 Check(policy.Fingerprint.Length == 64, "정책 SHA256 지문");
 var configValues = new Dictionary<string, string?>

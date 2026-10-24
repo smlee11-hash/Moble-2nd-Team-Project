@@ -66,7 +66,7 @@ SendResult HttpResultClient::send(const FrozenSubmission& submission) const {
             std::string code;
             try { cv::FileStorage error(body,cv::FileStorage::READ|cv::FileStorage::MEMORY|cv::FileStorage::FORMAT_JSON); error["code"]>>code; } catch(...) {}
             return {false,"API HTTP "+std::to_string(status)+" "+code+"; original work order/request retained",
-                    status==503||status==502||status==504||status==429,false,"",code,body};
+                    status==408||status==429||(status>=500&&status<=599),false,"",code,body};
         }
         try {
             cv::FileStorage response(body, cv::FileStorage::READ | cv::FileStorage::MEMORY | cv::FileStorage::FORMAT_JSON);
@@ -79,7 +79,7 @@ SendResult HttpResultClient::send(const FrozenSubmission& submission) const {
                     if(!response[key].empty() && std::string(response[key])!=(std::string(key)=="inspection_id"?submission.inspection_id:submission.request_id))
                         return {false,"Validation response ID mismatch",false,false};
                 }
-                return {false,"Validated only: NOT saved to DB; request retained",false,true};
+                return {false,"Validated only: NOT saved to DB; request retained",false,true,"",code,body};
             }
             if(options_.validation_only)return {false,"Validation endpoint cannot confirm DB storage",false,false};
             std::string inspection,request_id;response["inspection_id"]>>inspection;response["request_id"]>>request_id;

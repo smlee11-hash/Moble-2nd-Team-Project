@@ -8,6 +8,8 @@ public:
     ~CAdvancedMcuDlg() override;
     void Open(bool activate=true);
     void Refresh();
+    void OpenManual(UINT action);
+    bool ManualConfirmed() const;
 protected:
     BOOL OnInitDialog() override;
     BOOL OnCommand(WPARAM,LPARAM) override;

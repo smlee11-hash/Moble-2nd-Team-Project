@@ -1,4 +1,4 @@
-﻿// 품질 현황 조회와 알림 발생·단계 상승·확인·해제의 업무 규칙을 담당한다. SQL은 Repository가 담당한다.
+// 품질 현황 조회와 알림 발생·단계 상승·확인·해제의 업무 규칙을 담당한다. SQL은 Repository가 담당한다.
 // 조회는 읽기만 하며 평가·조치만 DB를 변경한다. 모든 쓰기 판단은 공통 잠금·트랜잭션 안에서 수행한다.
 using System.Security.Cryptography;
 using System.Text;
@@ -95,9 +95,9 @@ public sealed class QualityService(IConfiguration configuration, InspectionDatab
             string severity = item.Severity == "INSPECTION_REQUEST" || active && previous!.Severity == "INSPECTION_REQUEST"
                 ? "INSPECTION_REQUEST" : "WARNING";
             decimal threshold = severity == "INSPECTION_REQUEST" ? policy.InspectionRequestPercent : policy.WarningPercent;
-            string title = $"{DefectName(item.DefectType)}: 관련 공정 {(severity == "INSPECTION_REQUEST" ? "점검 요청" : "주의")}";
+            string title = $"{DefectName(item.DefectType)}: {item.ProcessName} {(severity == "INSPECTION_REQUEST" ? "점검 요청" : "주의")}";
             string message = $"시험용 임시 정책: 최근 {policy.WindowMinutes}분, 유효 {item.ValidCount}제품 중 불량 {item.DefectCount}제품. 알림 확인·해제는 검사 이력과 비율을 초기화하지 않습니다.";
-            string guide = "해당 불량과 관련된 조립·취급 공정을 확인해 주세요. 구체 공정명·점검 항목은 담당자 협의가 필요합니다.";
+            string guide = $"{item.ProcessName}의 설비·자재·작업 상태를 확인해 주세요. 불량의 원인 공정이 확정됐다는 뜻은 아닙니다.";
             await repository.SaveAlertAsync(unit, new QualityAlertWrite(ruleId, key, active ? previous!.Id : null,
                 upgrade, severity, threshold, title, message, guide, new(policy.PolicyStatus, item), summary.GeneratedAt), ct);
             if (active) updated++; else created++;

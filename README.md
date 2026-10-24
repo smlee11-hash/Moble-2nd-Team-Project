@@ -1,3 +1,29 @@
+> **팀장 통합 기준 — PC 유지 / Pi 별도 준비 (2026-10-24)**
+> - `server/api/`: PC에서 실행·검증한 공통 API 소스. PC 실행 방식은 유지한다. Pi 전용으로 덮어쓴 폴더가 아니다.
+> - `server/flask_app/`: PC·Pi에서 공통으로 사용하는 Flask 소스. 서버 주소 등 실행 환경 설정을 각각 적용한다.
+> - `server/pi_migration/`: 위 공통 소스를 Linux ARM64용으로 빌드하고 Pi 설정·설치·실행을 준비하는 별도 도구와 절차. 독립된 두 번째 API 소스가 아니다.
+> - `mfc/`·`integration/pc/`·`vision/runtime/`: 카메라·Arduino를 연결한 Windows 검사 PC에서 실행한다. 서버를 Pi로 옮겨도 이 프로그램까지 Pi로 옮기지 않는다.
+> - GitHub에는 소스·설치 도구·문서만 올린다. PC 개인 설정·실행본·실제 검사 사진은 로컬 백업/USB 이전 자료로 보관한다.
+> - **실제 Pi 배포는 아직 하지 않았다.** 통합 시 PC와 Pi의 API를 동시에 운영 대상으로 사용하지 말고, 이전 검증 후 MFC·Flask의 API 주소를 Pi로 전환한다. 실패 시 PC 복귀 절차를 따른다.
+> - 아래 과거 날짜의 실행·미게시·브랜치 동기화 설명은 이력이다. 현재 통합 범위와 실행 기준은 이 안내를 우선한다.
+
+# 최신 변경 — 2026-10-24 / feature/opencv
+
+사용자 요청으로 이 브랜치에 해상도·MFC·Flask·서버 Pi 이전 준비를 반영했다. 아래 10/23 이전 안내는 당시 이력이며 최신 범위는 이 표와 [전체 변경·검증](docs/UPDATE_20261024.md)을 우선한다. main과 다른 담당 브랜치는 변경하지 않는다.
+
+| 항목 | 이번 반영 | 남은 실제 확인 |
+| --- | --- | --- |
+| 해상도 향상 | 공통 1600×1200·MJPEG·30fps 요청. 기존 640×480 검사 유지, TOP/SIDE 4:3 확대 PNG | 실촬영 해상도·FPS·USB·화질 |
+| MFC | 최신 운전 UI·최근 DB50건/과거 회차·상세 사진·서버 품질/알림·실패 보관/재전송 | 실물 운전·장애 공동 시험 |
+| Flask 변경 | 최신 웹에서 가상 점검 알림 시험 제거. 실제 조회·사진 확대·기간 CSV 유지 | Pi 운영본 반영 |
+| 서버 Pi 이전 | PC 백업 유지, ARM64 USB 묶음 재생성·설치·설정·자동 시작·복귀 문서 | 실제 Pi 설치·저장·재부팅 |
+
+[카메라/전송 구현](docs/CAMERA_TRANSFER_1600_20261023.md) · [MFC](mfc/README.md) · [Flask](server/flask_app/README.md) · [Pi 이전 도구/USB 생성](server/pi_migration/README.md) · [서버 API](server/api/README.md)
+
+**서버 필수 기록:** 남아 있는 `MfcInspectionService.cs`는 미사용 참고 파일이다. 현재 실제 조회는 QueryService/Mapper를 사용한다. 제품 최종 판정은 **DEFECT → HOLD → PASS**이며 개별 카메라 HOLD는 보존한다. 기간·검색 조건 CSV와 최근50건 API는 각각 **Flask/MFC 담당자 요청으로 추가한 기능**이다.
+
+실제 검사 PNG·실행본·wheel·outbox·개인 INI·비밀번호는 게시하지 않았다. Pi 실행본은 [생성 도구](server/pi_migration/build_usb_bundle.ps1)로 로컬에서 만든다. 현재 실제 Pi 이전 완료를 뜻하지 않는다.
+
 # 최종 통합 공통 개발 기준 — 2026-10-23
 
 **현재 수정할 위치:** [담당별 실행 소스·빌드·동기화 안내](docs/SOURCE_LAYOUT.md). 실제 Mega 코드는 `arduino/integration/main_aux_sorting/`와 루트의 메인·보조 코어, 실제 TOP/SIDE/촬영 코드는 `vision/runtime/`으로 정리했다. 예전 독립 코드는 `archive/standalone/`에 보존했다. 아래 이전 보고의 경로·해시는 당시 기록이다.

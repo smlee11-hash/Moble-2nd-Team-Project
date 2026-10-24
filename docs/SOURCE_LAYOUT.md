@@ -1,3 +1,18 @@
+> **팀장 통합 기준 — PC 유지 / Pi 별도 준비 (2026-10-24)**
+> - `server/api/`: PC에서 실행·검증한 공통 API 소스. PC 실행 방식은 유지한다. Pi 전용으로 덮어쓴 폴더가 아니다.
+> - `server/flask_app/`: PC·Pi에서 공통으로 사용하는 Flask 소스. 서버 주소 등 실행 환경 설정을 각각 적용한다.
+> - `server/pi_migration/`: 위 공통 소스를 Linux ARM64용으로 빌드하고 Pi 설정·설치·실행을 준비하는 별도 도구와 절차. 독립된 두 번째 API 소스가 아니다.
+> - `mfc/`·`integration/pc/`·`vision/runtime/`: 카메라·Arduino를 연결한 Windows 검사 PC에서 실행한다. 서버를 Pi로 옮겨도 이 프로그램까지 Pi로 옮기지 않는다.
+> - GitHub에는 소스·설치 도구·문서만 올린다. PC 개인 설정·실행본·실제 검사 사진은 로컬 백업/USB 이전 자료로 보관한다.
+> - **실제 Pi 배포는 아직 하지 않았다.** 통합 시 PC와 Pi의 API를 동시에 운영 대상으로 사용하지 말고, 이전 검증 후 MFC·Flask의 API 주소를 Pi로 전환한다. 실패 시 PC 복귀 절차를 따른다.
+> - 아래 과거 날짜의 실행·미게시·브랜치 동기화 설명은 이력이다. 현재 통합 범위와 실행 기준은 이 안내를 우선한다.
+
+## 2026-10-24 추가 기준
+
+현재 촬영/전송은 vision/runtime/automatic/camera_modes·camera_frames·transfer_images와 integration/pc를 수정한다. 검사 알고리즘은 기존640×480 기준을 유지한다. MFC 최신 클라이언트는 mfc/ManufacturingHMI, 실제 서버는 server/api, 최신 수정 웹은 server/flask_app, USB 재생성/설치는 server/pi_migration이다.
+
+아래 10/23 이동 해시는 당시 파일 이동 기준이다. 이후 승인된 런타임 수정은 별도 approved_source_updates_20261024.json으로 원래 이동 기록을 보존하면서 대조한다. [이번 변경](UPDATE_20261024.md).
+
 # 현재 수정할 소스 위치
 
 2026-10-23 경로 정리 기준. main과 모든 원격 작업 브랜치를 이 통합 버전으로 맞춘 뒤, 팀원은 자기 브랜치에서 담당 기능을 수정·추가한다. 과거 원본과 커밋 이력은 보존한다.

@@ -12,8 +12,8 @@
 
 namespace
 {
-    constexpr DWORD TimeoutMs = 1000;
-    constexpr ULONGLONG RequestDeadlineMs = 5000;
+    constexpr DWORD DefaultTimeoutMs = 1000;
+    constexpr ULONGLONG DefaultDeadlineMs = 5000;
     constexpr size_t JsonLimit = 1024 * 1024;
     constexpr size_t ImageLimit = 12 * 1024 * 1024;
     struct InternetHandle
@@ -27,6 +27,7 @@ namespace
     struct Origin { CString host; INTERNET_PORT port = 0; bool secure = false; };
     struct AsyncState
     {
+        DWORD timeoutMs=DefaultTimeoutMs;ULONGLONG totalMs=DefaultDeadlineMs;
         std::mutex mutex;
         std::condition_variable ready;
         DWORD expected = 0, error = 0, read = 0;
@@ -70,7 +71,7 @@ namespace
         {
             if (cancelled && cancelled->load())
             { response.transportError = ERROR_CANCELLED; response.error = L"요청 취소"; return false; }
-            if (GetTickCount64() - started >= RequestDeadlineMs || GetTickCount64() - operationStarted >= TimeoutMs)
+            if (GetTickCount64() - started >= state->totalMs || GetTickCount64() - operationStarted >= state->timeoutMs)
             { response.transportError = ERROR_WINHTTP_TIMEOUT; response.error = L"서버 연결 / 응답 제한 시간 초과"; return false; }
             if (state->done)
             {
@@ -138,12 +139,20 @@ ApiResponse CApiClient::Post(const CString& path, const CString& body, const std
         for(int i=0;i<id.GetLength();++i)if(id[i]<L'0'||id[i]>L'9')allowed=false;
         if(_wcstoi64(id,nullptr,10)>INT_MAX)allowed=false;
     }
-    if(!allowed){ApiResponse r;r.error=L"POST는 기존 WorkOrders 시작/종료 경로만 지원합니다.";return r;}
+    const CString qualityPrefix=L"/api/v1/quality/alerts/",qualitySuffix=L"/acknowledgements";
+    if(path.Left(qualityPrefix.GetLength())==qualityPrefix&&path.Right(qualitySuffix.GetLength())==qualitySuffix){
+        const auto id=path.Mid(qualityPrefix.GetLength(),path.GetLength()-qualityPrefix.GetLength()-qualitySuffix.GetLength());
+        allowed=!id.IsEmpty()&&id.GetLength()<=10&&id[0]!=L'0';
+        for(int i=0;i<id.GetLength();++i)if(id[i]<L'0'||id[i]>L'9')allowed=false;
+        if(_wcstoi64(id,nullptr,10)>INT_MAX)allowed=false;
+    }
+    if(!allowed){ApiResponse r;r.error=L"허용된 작업 시작/종료 또는 품질 알림 확인 경로가 아닙니다.";return r;}
     return Request(path,false,cancelled,&body);
 }
 
 ApiResponse CApiClient::Request(const CString& path, bool binary, const std::atomic_bool* cancelled, const CString* jsonBody)
 {
+    const DWORD TimeoutMs=m_timeoutMs;
     ApiResponse response;
     Origin origin;
     if (!ParseOrigin(m_baseUrl, origin, response.error)) return response;
@@ -153,7 +162,7 @@ ApiResponse CApiClient::Request(const CString& path, bool binary, const std::ato
     const auto abort = [&]()
     {
         if (IsCancelled(cancelled)) { response.transportError = ERROR_CANCELLED; response.error = L"요청 취소"; return true; }
-        if (GetTickCount64() - started >= RequestDeadlineMs)
+        if (GetTickCount64() - started >= m_totalMs)
         { response.transportError = ERROR_WINHTTP_TIMEOUT; response.error = L"서버 응답 제한 시간 초과"; return true; }
         return false;
     };
@@ -183,6 +192,7 @@ ApiResponse CApiClient::Request(const CString& path, bool binary, const std::ato
     if (!WinHttpSetOption(request.value, WINHTTP_OPTION_RECEIVE_RESPONSE_TIMEOUT, &headerTimeout, sizeof(headerTimeout)))
     { failed(L"응답 헤더 제한 시간 설정"); return response; }
     const auto state = std::make_shared<AsyncState>();
+    state->timeoutMs=m_timeoutMs;state->totalMs=m_totalMs;
     auto* heldState = new std::shared_ptr<AsyncState>(state);
     DWORD_PTR context = reinterpret_cast<DWORD_PTR>(heldState);
     if (!WinHttpSetOption(request.value, WINHTTP_OPTION_CONTEXT_VALUE, &context, sizeof(context)))
@@ -264,3 +274,5 @@ ApiResponse CApiClient::Request(const CString& path, bool binary, const std::ato
     response.success = true;
     return response;
 }
+
+void CApiClient::SetTimeouts(unsigned operationMs,unsigned totalMs){m_timeoutMs=(std::max)(100u,(std::min)(30000u,operationMs));m_totalMs=(std::max)(static_cast<ULONGLONG>(m_timeoutMs),(std::min)(60000ULL,static_cast<ULONGLONG>(totalMs)));}

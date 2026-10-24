@@ -1,4 +1,4 @@
-﻿using Manufacturing.Server.Services;
+using Manufacturing.Server.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Manufacturing.Server.Controllers;
@@ -21,8 +21,10 @@ public sealed class PassageHistoryController(PassageHistoryService service) : Co
         {
             var filter = PassageHistoryFilter.Parse(Request.Query, true);
             var result = await service.ListAsync(filter, true, ct);
-            return File(PassageHistoryService.Csv(result), "text/csv; charset=utf-8",
-                $"inspection_history_{result.FromDate}_{filter.Source}.csv");
+            // 같은 날짜의 기간 형식도 from_to를 포함한다. 기존 date 형식의 파일명은 그대로 둔다.
+            string dates = filter.IsPeriodCsv ? $"{result.FromDate}_{result.ToDate}" : result.FromDate;
+            return File(PassageHistoryService.Csv(result, filter.IsPeriodCsv, ct), "text/csv; charset=utf-8",
+                $"inspection_history_{dates}_{filter.Source}.csv");
         }
         catch (HistoryException error) { return Failure(error); }
     }

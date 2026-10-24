@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "afxdialogex.h"
 #include "../Core/CDataManager.h"
 #include "../Core/CCommandManager.h"
@@ -32,11 +32,24 @@ public:
     bool selected = false;
     bool navigation = false;
     bool outlined = false;
-    void SetNotificationCount(unsigned count);
+    bool retainSelectionWhenDisabled = false;
+    void SetNotificationCount(unsigned count, bool atLimit = false);
     unsigned NotificationCount() const { return m_notificationCount; }
+    bool NotificationCountAtLimit() const { return m_notificationCountAtLimit; }
     void DrawItem(LPDRAWITEMSTRUCT item) override;
 private:
     unsigned m_notificationCount = 0;
+    bool m_notificationCountAtLimit = false;
+};
+
+// A painted field surround only; the input remains a native single-line CEdit.
+class CHmiEditFrame final : public CStatic
+{
+    void DrawCanvas(CDC&);
+    afx_msg void OnPaint();
+    afx_msg LRESULT OnPrintClient(WPARAM, LPARAM);
+    afx_msg BOOL OnEraseBkgnd(CDC*);
+    DECLARE_MESSAGE_MAP()
 };
 
 // Display-only consumer of the capture module's immutable encoded frames.
@@ -98,12 +111,19 @@ public:
     bool HasLoadedImage() const { return !m_image.IsNull(); }
     CString BoundInspectionId() const { return m_inspectionId; }
     CString DecodeError() const { return m_decodeError; }
+    bool IsLastImage() const { return !m_image.IsNull() && m_lastImage; }
+    HBITMAP LoadedBitmap() const { return m_image.IsNull() ? nullptr : static_cast<HBITMAP>(m_image); }
 private:
     CImage m_image;
-    std::shared_ptr<const std::vector<BYTE>> m_bytes;
-    CString m_inspectionId, m_status, m_imageState, m_imageUrl, m_notice, m_decodeError;
+    std::shared_ptr<const std::vector<BYTE>> m_bytes, m_attemptedBytes;
+    CString m_dataSource, m_inspectionId, m_componentType, m_role;
+    std::optional<std::int64_t> m_passageId;
+    CString m_status, m_imageState, m_imageUrl, m_inspectedAt, m_reason;
+    std::vector<int> m_missingPins;
+    std::vector<CString> m_defectCodes;
+    CString m_notice, m_decodeError, m_badge;
     std::uint64_t m_requestSequence = 0;
-    bool m_demo = false, m_stale = false, m_local = false;
+    bool m_demo = false, m_stale = false, m_lastImage = false;
     void DrawCanvas(CDC&);
     afx_msg void OnPaint();
     afx_msg LRESULT OnPrintClient(WPARAM, LPARAM);
@@ -120,14 +140,20 @@ public:
     virtual void Build() {}
     virtual void Refresh() {}
     virtual CSize LayoutSize() const { return CSize(1420, 640); }
+    virtual int MinimumContentHeight() const { return 0; }
+    CSize CanvasSize() const;
+    virtual int ScrollContentHeight() const { return static_cast<int>(CanvasSize().cy); }
+    virtual CRect MapLayoutRect(CRect rect) const;
+    int ScrollOffset() const { return m_scrollOffset; }
 protected:
+    virtual void ArrangeContent() {}
     CDataManager& m_data;
     CCommandManager& m_commands;
     CStatic& Text(UINT id, const CString&, CRect, int points = 10,
         COLORREF color = Hmi::Ink, bool bold = false);
     CHmiButton& Button(UINT id, const CString&, CRect, Hmi::Tone tone = Hmi::Tone::Neutral);
     CListCtrl& List(UINT id, CRect, const std::vector<std::pair<CString, int>>& columns);
-    CEdit& Edit(UINT id, CRect, bool multiline = false);
+    CEdit& Edit(UINT id, CRect, bool multiline = false, bool verticallyCentered = false);
     CComboBox& Combo(UINT id, CRect);
     CHmiInspectionView& Image(UINT id, CRect, const CString& view);
     CHmiLiveView& LiveImage(UINT id, CRect, const CString& channel);
@@ -146,6 +172,8 @@ protected:
     afx_msg LRESULT OnPrintClient(WPARAM, LPARAM);
     void DrawCanvas(CDC&);
     afx_msg void OnSize(UINT type, int cx, int cy);
+    afx_msg void OnVScroll(UINT, UINT, CScrollBar*);
+    afx_msg BOOL OnMouseWheel(UINT, short, CPoint);
     afx_msg BOOL OnEraseBkgnd(CDC*);
     afx_msg HBRUSH OnCtlColor(CDC*, CWnd*, UINT);
     DECLARE_MESSAGE_MAP()
@@ -162,11 +190,15 @@ private:
         bool tinted = false;
         CBrush brush;
         std::vector<int> columns;
+        // Single-line editing remains native; only its surrounding field is taller.
+        std::unique_ptr<CStatic> editFrame;
     };
     struct Decoration { CRect rect; CString title, source; Hmi::Tone tone; bool note; };
     std::vector<std::unique_ptr<Widget>> m_widgets;
     std::vector<Decoration> m_decorations;
     CBrush m_white, m_background;
+    int m_scrollOffset = 0;
+    bool m_arranging = false;
     Widget& Register(std::unique_ptr<CWnd>, CRect, int points = 10, bool bold = false);
     void Arrange();
 };

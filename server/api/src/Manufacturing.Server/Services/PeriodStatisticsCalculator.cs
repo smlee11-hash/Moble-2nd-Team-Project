@@ -1,4 +1,4 @@
-﻿// 기존 제품 판정과 품질 유효성 규칙을 재사용한다. 핀·채널 개수로 제품 수를 늘리지 않는다.
+// 기존 제품 판정과 품질 유효성 규칙을 재사용한다. 핀·채널 개수로 제품 수를 늘리지 않는다.
 using System.Globalization;
 using Manufacturing.Server.DTOs;
 
@@ -44,7 +44,8 @@ public sealed class PeriodStatisticsCalculator(InspectionResultMapper views)
 
     private static bool Valid(Row row)
     {
-        // 기존 60분 감시와 동일하게 제품 전체 HOLD/필수 채널 불완전·모순·오류는 모든 유형에서 제외.
+        // 기존 60분 감시와 동일하게 필수 채널 HOLD/불완전·모순·오류는 모든 유형에서 제외.
+        // 제품 최종 판정이 DEFECT여도 다른 채널이 HOLD면 이 엄격한 유형별 분모에는 넣지 않는다.
         // 통계는 최소100개 조건 없이 비율을 제공하고, 시험 출처는 명시 선택한 경우만 허용한다.
         if (row.Data.Source is not ("VISION_PC" or "SIMULATOR")) return false;
         var p = row.Data.Passage;

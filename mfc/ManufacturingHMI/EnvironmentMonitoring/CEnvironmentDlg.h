@@ -1,10 +1,11 @@
-﻿#pragma once
+#pragma once
 #include "../Dialogs/HmiTheme.h"
 #include "CEnvironmentGraph.h"
 class CEnvironmentDlg final : public CHmiPage {
 public:
     CEnvironmentDlg(CDataManager&, CCommandManager&, CWnd* parent=nullptr);
     CSize LayoutSize() const override {return CSize(1660,740);}
+    int MinimumContentHeight() const override { return 780; }
     void Build() override;
     void Refresh() override;
 protected:
@@ -23,6 +24,7 @@ private:
         PreviewNotice=2760 };
     CEnvironmentGraph m_temperatureGraph, m_humidityGraph;
     void PlaceGraphs();
+    void ArrangeContent() override { PlaceGraphs(); }
     void RefreshAudit();
     size_t m_auditShown=static_cast<size_t>(-1);
     CString m_auditSignature;

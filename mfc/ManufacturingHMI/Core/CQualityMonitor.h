@@ -2,39 +2,50 @@
 #include "../Models/QualityStatus.h"
 #include <array>
 #include <deque>
+#include <map>
 
-// UI-thread-owned quality summary/notice state. No networking, machine commands,
-// production counter, DB writes or implicit reset on acknowledgement.
+// UI-thread-owned snapshots. Alert creation, quality policy and acknowledgement
+// persistence belong to the server; this class never issues machine commands.
 class CQualityMonitor
 {
 public:
     CQualityMonitor();
+    void ResetSource();
+    void Begin(std::uint64_t generation);
+    void Stop(std::uint64_t generation);
+    bool ApplyAlerts(const QualityAlertList&, std::uint64_t generation,
+        std::uint64_t sequence, ULONGLONG tick);
+    bool ApplySummary(const QualitySummary&, std::uint64_t generation,
+        std::uint64_t sequence, ULONGLONG tick);
+    void FailAlerts(const CString& error, ULONGLONG tick);
+    void FailSummary(const CString& error, ULONGLONG tick);
+    bool TryPop(QualityNotice&);
     const std::array<QualityCard, 3>& Cards() const { return m_cards; }
     const std::deque<QualityNotice>& Records() const { return m_records; }
-    // Opening/closing the history and rate recovery do not confirm unread notices.
-    unsigned UnreadCount() const;
-    bool SourceConnected() const { return m_connected; }
+    unsigned UnreadCount() const { return static_cast<unsigned>(m_records.size()); }
+    bool CountAtLimit() const { return m_atLimit; }
+    bool AlertsFresh() const { return m_alertsFresh; }
     bool HasSummary() const { return m_hasSummary; }
-
-    // A separate aggregate-source connection, never inferred from API health.
-    // Every reconnection uses a greater generation; stale callbacks are ignored.
-    void SetSourceConnection(bool connected, std::uint64_t generation);
-    bool Publish(const QualitySummary&, ULONGLONG now, CString& error,
-        std::uint64_t nowUtcSeconds = 0);
-    void MarkUnavailable();
-    void Expire(ULONGLONG now, ULONGLONG maxAgeMs = 5000);
-    bool TryPop(QualityNotice& notice);
-    bool Acknowledge(std::uint64_t id);
+    bool SummaryFresh() const { return m_summaryFresh; }
+    CString StatusText() const;
+    CString SummaryStatusText() const;
+    bool BeginAcknowledge(const CString& id);
+    void CompleteAcknowledge(const CString& id, bool success, const CString& error);
+    bool AckPending(const CString& id) const;
+    CString AckError(const CString& id) const;
+    const QualityNotice* Find(const CString& id) const;
 
 private:
+    struct AckState { bool pending = false; CString error; };
     std::array<QualityCard, 3> m_cards;
-    std::array<unsigned, 3> m_episodeHighest{};
-    std::deque<QualityNotice> m_pending, m_records;
-    bool m_connected = false, m_hasSummary = false;
-    std::uint64_t m_generation = 0, m_sequence = 0, m_nextNoticeId = 1;
-    ULONGLONG m_receivedTick = 0;
-    void ClearDisplay();
-    void RemovePending(const CString& code);
-    void UpdateNotice(std::size_t index, ULONGLONG now);
+    std::deque<QualityNotice> m_records, m_pending;
+    std::map<CString, unsigned> m_seen;
+    std::deque<CString> m_seenOrder;
+    std::map<CString, AckState> m_ack;
+    std::uint64_t m_generation = 0, m_alertSequence = 0, m_summarySequence = 0;
+    ULONGLONG m_alertTick = 0, m_summaryTick = 0;
+    bool m_active = false, m_hasAlerts = false, m_alertsFresh = false;
+    bool m_hasSummary = false, m_summaryFresh = false, m_atLimit = false;
+    CString m_alertError, m_summaryError;
 };
 

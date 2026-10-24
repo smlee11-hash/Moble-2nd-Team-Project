@@ -1,9 +1,10 @@
-﻿"""격리된 신규 시험DB에서만 실행. 실제 Pi·운영 API에는 연결하지 않는다."""
+"""격리된 신규 시험DB에서만 실행. 실제 Pi·운영 API에는 연결하지 않는다."""
 import csv
 import io
 import json
 import uuid
 from urllib.parse import urlencode
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 
@@ -98,6 +99,49 @@ def run(sql, api, check, base_url):
         check(len(list(csv.reader(io.StringIO(response.read().decode('utf-8-sig'))))) == 1, '빈 날짜 CSV 헤더만')
     for query in ['', '?date=bad', '?date=2001-01-02&page=1', '?date=2001-01-02&date=2001-01-03']:
         check(api('GET', prefix + '/export.csv' + query)[0] == 400, 'CSV 입력 엄격 검증')
+    def export(**filters):
+        with urlopen(base_url + prefix + '/export.csv?' + urlencode(filters), timeout=15) as response:
+            payload = response.read()
+            check(response.status == 200 and response.headers.get_content_type() == 'text/csv'
+                  and 'no-store' in response.headers.get('Cache-Control', ''), '기간 CSV 성공 헤더')
+            return list(csv.reader(io.StringIO(payload.decode('utf-8-sig')))), response.headers
+
+    period = dict(from_date='2001-01-02', to_date='2001-01-03', snapshot_max_passage_id=bound)
+    for extra in [{}, dict(component_type='MCP3008'), dict(component_type='CAMERA_MODULE'),
+                  dict(final_judgment='DEFECT'), dict(final_judgment='HOLD'), dict(final_judgment='PASS'),
+                  dict(execution_status='PENDING'), dict(execution_status='COMPLETED'),
+                  dict(passage_id=bad), dict(passage_id=2147483647), dict(snapshot_max_passage_id=0),
+                  dict(source='all'), dict(source='SIMULATOR'),
+                  dict(component_type='MCP3008', final_judgment='DEFECT', execution_status='COMPLETED')]:
+        filters = dict(period, **extra)
+        listing = api('GET', prefix + '?' + urlencode(dict(filters, page=2, page_size=5)))[1]
+        full = api('GET', prefix + '?' + urlencode(dict(filters, page_size=100)))[1]
+        exported, headers = export(**filters)
+        check(len(exported)-1 == listing['total_count'] == full['total_count'], '필터별 CSV 행수와 목록 전체 수량 일치')
+        check([int(row[0]) for row in exported[1:]] == [row['passage_id'] for row in full['items']], '기간 CSV 회차·정렬·상한·KST 경계 일치')
+        check(all(row[6] == view['final_judgment'] or row[6] == '' and view['final_judgment'] is None
+                  for row, view in zip(exported[1:], full['items'])), '기간 CSV 표시 판정 일치')
+        check('inspection_history_2001-01-02_2001-01-03_' in headers['Content-Disposition'], '기간 파일명')
+        check(all(len(row) == 11 for row in exported), '기간 CSV 11열 유지')
+    frozen_rows, _ = export(**dict(period, to_date='2001-01-02'))
+    check(new not in [int(row[0]) for row in frozen_rows[1:]], '검색 이후 신규 회차는 기간 CSV 제외')
+    check(len(export(**dict(period, from_date='2001-01-01', to_date='2001-01-31'))[0]) > 1, '기간 CSV31일 허용')
+    for query, code in [
+        ('from_date=2001-01-01&to_date=2001-02-01&snapshot_max_passage_id=0', 'CSV_RANGE_LIMIT'),
+        ('from_date=2001-01-01&to_date=2001-01-01', 'INVALID_HISTORY_FILTER'),
+        ('date=2001-01-02&from_date=2001-01-02&to_date=2001-01-02&snapshot_max_passage_id=0', 'INVALID_HISTORY_FILTER'),
+        ('from_date=2001-01-02&to_date=2001-01-03&snapshot_max_passage_id=2147483647', 'INVALID_HISTORY_FILTER'),
+        (urlencode(period)+'&page=1', 'INVALID_HISTORY_FILTER'),
+        (urlencode(period)+'&page_size=5', 'INVALID_HISTORY_FILTER'),
+        (urlencode(period)+'&source=', 'INVALID_HISTORY_FILTER'),
+        (urlencode(period)+'&snapshot_max_passage_id=0', 'INVALID_HISTORY_FILTER')]:
+        try: urlopen(base_url + prefix + '/export.csv?' + query, timeout=15)
+        except HTTPError as error:
+            with error:
+                body = json.load(error)
+                check(error.code == 400 and error.headers.get_content_type() == 'application/json'
+                      and body['code'] == code and body['saved'] is False, '기간 오류는 JSON·파일 아님')
+        else: raise AssertionError('잘못된 기간 CSV 허용: '+query)
     after = sql('SELECT COUNT(*) FROM component_inspection.passages;')
     check(int(after) == int(counts) + 1, '조회·CSV로 DB 기록 증가 없음')
     # 상한 초과를 일부 성공/불완전CSV로 숨기지 않는다. 새 시험 날짜에만 대량 행을 만든다.
@@ -110,6 +154,11 @@ def run(sql, api, check, base_url):
     query = '?from_date=2002-01-02&to_date=2002-01-02'
     check(api('GET', prefix + query)[1]['code'] == 'HISTORY_RESULT_LIMIT', '1만 초과 후보 목록 부분 성공 금지')
     check(api('GET', prefix + '/export.csv?date=2002-01-02')[1]['code'] == 'HISTORY_RESULT_LIMIT', '1만 초과 CSV 부분 파일 금지')
+    limit_bound = int(sql('SELECT MAX(id) FROM component_inspection.passages;'))
+    limited = dict(from_date='2002-01-02', to_date='2002-01-02', snapshot_max_passage_id=limit_bound, final_judgment='DEFECT')
+    check(api('GET', prefix + '/export.csv?' + urlencode(limited))[1]['code'] == 'HISTORY_RESULT_LIMIT', '기간 CSV도 판정 필터 전 후보10,001회차 거부')
     sql("UPDATE component_inspection.passages SET created_at='2002-01-02 16:00:00' WHERE request_id='history-limit-0';")
     check(api('GET', prefix + query)[1]['total_count'] == 10000, '1만 제품 경계 정상 조회')
+    limited.pop('final_judgment')
+    check(len(export(**limited)[0])-1 == 10000, '기간 CSV 후보10,000회차 허용')
     print('검사 이력·검색·출처·실제CSV SQL/HTTP 시험 완료', flush=True)

@@ -2,7 +2,8 @@ param(
     [ValidateSet('Debug','Release')][string]$Configuration='Release',
     [string]$OpenCvRoot='C:\opencv\build',
     [string]$CMakePath='',
-    [string]$MSBuildPath=''
+    [string]$MSBuildPath='',
+    [ValidateRange(1,16)][int]$BuildJobs=4
 )
 $ErrorActionPreference='Stop'
 $repoRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
@@ -13,8 +14,8 @@ if(-not $CMakePath){
 if(-not $MSBuildPath){$MSBuildPath='C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe'}
 & $CMakePath -S $PSScriptRoot -B (Join-Path $repoRoot 'build/pc') "-DOpenCV_DIR=$OpenCvRoot" -A x64
 if($LASTEXITCODE){throw '통합 라이브러리 구성 실패'}
-& $CMakePath --build (Join-Path $repoRoot 'build/pc') --config $Configuration --parallel 4
+& $CMakePath --build (Join-Path $repoRoot 'build/pc') --config $Configuration --parallel $BuildJobs
 if($LASTEXITCODE){throw '통합 라이브러리 빌드 실패'}
-& $MSBuildPath (Join-Path $repoRoot 'mfc/ManufacturingHMI.sln') /t:Build "/p:Configuration=$Configuration" /p:Platform=x64 /p:EnablePcIntegration=true "/p:OpenCvRoot=$OpenCvRoot" /m:4 /v:minimal
+& $MSBuildPath (Join-Path $repoRoot 'mfc/ManufacturingHMI.sln') /t:Build "/p:Configuration=$Configuration" /p:Platform=x64 /p:EnablePcIntegration=true "/p:OpenCvRoot=$OpenCvRoot" "/m:$BuildJobs" /v:minimal
 if($LASTEXITCODE){throw 'MFC 통합 빌드 실패'}
 # 빌드만 수행한다. MFC 실행·COM 연결·장비 구동·배포는 하지 않는다.

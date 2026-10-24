@@ -1,4 +1,4 @@
-﻿// 제품 종류·채널·상태·불량 상세의 관계를 검사하고 제품 최종 판정을 모은다.
+// 제품 종류·채널·상태·불량 상세의 관계를 검사하고 제품 최종 판정을 모은다.
 // 영상에서 불량을 검출하는 코드가 아니다. PC가 보낸 판정의 일관성을 확인한다.
 using Manufacturing.Server.DTOs;
 using System.Globalization;
@@ -93,11 +93,12 @@ public sealed class InspectionBundleService
         var required = request.Cameras!.Where(camera => camera!.Status != "NOT_REQUIRED").ToList();
         if (GetExecutionStatus(request) != "COMPLETED")
             return null;
-        // 필수 채널이 모두 끝난 경우 HOLD → DEFECT → PASS 우선순위로 제품 판정을 정한다.
-        if (required.Any(camera => camera!.Status == "HOLD"))
-            return "HOLD";
+        // 필수 검사가 끝나면 확정 불량을 우선한다. 다른 채널의 HOLD는 원본 그대로 보존한다.
+        // DEFECT → HOLD → PASS이며, 위의 실행 미완료·오류 차단과는 별개다.
         if (required.Any(camera => camera!.Status == "DEFECT"))
             return "DEFECT";
+        if (required.Any(camera => camera!.Status == "HOLD"))
+            return "HOLD";
         return "PASS";
     }
 }

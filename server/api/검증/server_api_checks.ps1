@@ -1,4 +1,4 @@
-﻿param([string]$BaseUrl = 'http://127.0.0.1:5017')
+param([string]$BaseUrl = 'http://127.0.0.1:5017')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 $client = [Net.Http.HttpClient]::new()

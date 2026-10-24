@@ -1,4 +1,4 @@
-﻿"""신규 임시 MySQL 인스턴스에서만 실행하는 기간 통계 SQL/HTTP 계약 시험."""
+"""신규 임시 MySQL 인스턴스에서만 실행하는 기간 통계 SQL/HTTP 계약 시험."""
 import json
 import uuid
 from urllib.parse import urlencode

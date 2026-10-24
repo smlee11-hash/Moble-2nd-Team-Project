@@ -1,4 +1,4 @@
-﻿"""submission_mysql_checks.py --quality에서만 실행. 격리된 신규 MySQL 시험 DB를 사용한다."""
+"""submission_mysql_checks.py --quality에서만 실행. 격리된 신규 MySQL 시험 DB를 사용한다."""
 import concurrent.futures
 import time
 import uuid
@@ -42,6 +42,9 @@ def run(sql, start_api, api, check):
     summary = get('summary')[1]
     pin = next(x for x in summary['items'] if x['defect_type'] == 'MCP_PIN_MISSING')
     check(summary['policy_status'] == 'TEMPORARY', '임시 정책 표시')
+    check([(x['process_code'], x['process_name']) for x in summary['items']] == [
+        ('LABEL_APPLICATION', '라벨 부착 공정'), ('LEAD_PROCESSING', '리드 가공 공정'),
+        ('LENS_ASSEMBLY', '렌즈 조립 공정')], '확정3개 공정명 summary JSON')
     check(pin['valid_count'] == 100 and pin['defect_count'] == 3 and pin['excluded_count'] == 1, '시간·출처·HOLD제외·다중핀 제품 집계')
     check(pin['severity'] == 'WARNING' and pin['defect_rate_percent'] == 3, '3퍼센트 주의 API')
     check(summary['items'][2]['sample_status'] == 'COLLECTING' and summary['items'][2]['severity'] is None, '비대상 품종 최소 표본 미달')
@@ -50,6 +53,8 @@ def run(sql, start_api, api, check):
     check(evaluated['created_count'] == 1 and evaluated['saved'], '주의 알림 최초 발생')
     alerts = get('alerts')[1]['items']
     check(len(alerts) == 1 and alerts[0]['severity'] == 'WARNING', '활성 알림 조회')
+    check(alerts[0]['process_name'] == '리드 가공 공정' and '리드 가공 공정' in alerts[0]['title']
+          and '리드 가공 공정' in alerts[0]['check_guide'], '신규 알림의 공정명·제목·점검 안내 보존')
     alert_id = alerts[0]['alert_id']
     repeat = post('evaluations')[1]
     check(repeat['created_count'] == 0 and repeat['updated_count'] == 1, '같은 활성 알림 중복 발생 방지')

@@ -1,4 +1,4 @@
-﻿param([string]$BaseUrl = 'http://127.0.0.1:5019')
+param([string]$BaseUrl = 'http://127.0.0.1:5019')
 $ErrorActionPreference = 'Stop'
 $requestBody = '{"request_id":"0123456789abcdef0123456789abcdef","actor":"test","note":"test"}'
 $checks = 0

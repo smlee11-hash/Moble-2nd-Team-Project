@@ -48,7 +48,7 @@ public sealed class InspectionRepository(InspectionDatabase database)
                    p.finalization_source,p.request_id
             FROM (SELECT * FROM passages
                   WHERE BINARY finalization_source=BINARY 'VISION_PC'
-                    AND BINARY component_type IN ('MCP3008','RASPBERRY_PI_CAMERA_MODULE')
+                    AND BINARY component_type IN ('MCP3008','RASPBERRY_PI_CAMERA_MODULE','UNKNOWN')
                   ORDER BY id DESC LIMIT @limit) p
             LEFT JOIN inspection_results AS r ON r.passage_id=p.id
             LEFT JOIN defect_details AS d ON d.inspection_result_id=r.id

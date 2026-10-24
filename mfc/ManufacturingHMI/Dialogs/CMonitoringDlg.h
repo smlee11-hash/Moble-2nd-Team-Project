@@ -34,7 +34,7 @@ private:
         PreviewCamera = 2140, QualityDetails = 2141,
         ResultLabelFirst = 2160,
         PassageInput = 2690, PassageQuery = 2691, LatestQuery = 2692,
-        BrowseNotice = 2693, PassageLabel = 2694
+        BrowseNotice = 2693, PassageLabel = 2694, CurrentInspection = 2698
     };
     COperatorProcessFlow m_flow;
     CBrush m_flowHeaderBackground{RGB(248, 250, 252)};
@@ -42,6 +42,10 @@ private:
     CToolTipCtrl m_resultTips;
     CString m_requestedInspectionPath = L"/api/v1/mfc/inspections/latest";
     CString m_historyNotice;
+    // Display selection only. HTTP list connection and MCU/inspection ownership
+    // are independent; opening a DB connection never hides current evidence.
+    bool m_showCurrentInspection = true;
+    MegaRequestContext m_seenCurrentPassage; // 화면 표시용 기억값. MCU 명령/검사 소유권과 무관하다.
     void SetResultValue(UINT id, const CString& value);
     CRect MapLayoutRect(CRect rect) const override;
     afx_msg void OnOperatorAction(UINT);
@@ -60,6 +64,7 @@ private:
     afx_msg void OnQualityDetails();
     afx_msg void OnBrowsePassage();
     afx_msg void OnBrowseLatest();
+    afx_msg void OnShowCurrentInspection();
     afx_msg void OnPassageChanged();
     DECLARE_MESSAGE_MAP()
 };

@@ -10,6 +10,7 @@
 #include "Dialogs/CAdvancedMcuDlg.h"
 #include "Dialogs/CManualDlg.h"
 #include "Core/CVisionIntegration.h"
+#include "EnvironmentMonitoring/CEnvironmentDlg.h"
 #include <filesystem>
 #include <fstream>
 #include <atlimage.h>
@@ -58,6 +59,36 @@ class CHmiUiSmokeApp : public CWinApp {
         owner.ShowWindow(SW_SHOWNOACTIVATE);
         Capture(manual,L"ui-manual.png");owner.ShowWindow(SW_HIDE);
         manual.DestroyWindow();commands.SetSerialSender({});
+    }
+    void EnvironmentUi(CWnd& owner){
+        CDataManager data;data.SetSerialLink(true,1);
+        data.ApplyEnvironmentLine("ENV_READY,DHT11,MEGA_INTEGRATED,115200",GetTickCount64());
+        data.ApplyEnvironmentLine("ENV,1,1,2000,25.8,40.0,NORMAL,0,1",GetTickCount64());
+        auto& s=data.machine;s.fresh=s.preparationComplete=s.mainPwmKnown=s.auxKnown=s.auxReady=true;
+        s.reportedMcuState=s.state=L"IDLE";s.mode=L"BENCH";
+        s.mainConveyor=s.subConveyor=L"STOP";s.linkPhase=L"NONE";
+        CCommandManager commands(data);std::vector<CString> writes;
+        commands.SetSerialSender([&](const CString& line){writes.push_back(line);return true;});
+        CEnvironmentDlg environment(data,commands,&owner);
+        Check(environment.Create(IDD_ENVIRONMENT_DLG,&owner),"environment UI fixture Create");
+        environment.ShowWindow(SW_HIDE);environment.Refresh();
+        Observe(environment.GetDlgItem(2761)->IsWindowEnabled(),"fresh_stopped_ENV_enables_real_apply_button");
+        environment.SetDlgItemText(2753,L"30.0");
+        confirmManualFixture=true;environment.SendMessage(WM_COMMAND,MAKEWPARAM(2761,BN_CLICKED));confirmManualFixture=false;
+        Observe(writes.size()==1&&writes[0]==L"ENV_SET,30.0,65.0,35.0,80.0","environment_UI_queues_existing_strict_ENV_SET_command");
+        Observe(commands.IsPending()&&!data.environmentAwaitingAck,"UI_apply_queue_is_not_MCU_success");
+        commands.ObserveSerialEvent({SerialEvent::Kind::Line,1,1,"ENV_ACK,SET,30.0,65.0,35.0,80.0"});
+        Observe(commands.IsPending(),"UI_prewrite_ACK_cannot_complete_environment_apply");
+        commands.ObserveSerialEvent({SerialEvent::Kind::Written,1,2,"ENV_SET,30.0,65.0,35.0,80.0"});
+        environment.Refresh();Observe(data.environmentAwaitingAck&&!environment.GetDlgItem(2761)->IsWindowEnabled(),"UI_written_ENV_waits_for_ACK_and_blocks_duplicates");
+        commands.ObserveSerialEvent({SerialEvent::Kind::Line,1,3,"ENV_ACK,SET,31.0,65.0,35.0,80.0"});
+        Observe(commands.IsPending(),"UI_mismatched_ENV_ACK_never_confirms_apply");
+        commands.ObserveSerialEvent({SerialEvent::Kind::Line,1,4,"ENV_ACK,SET,30.0,65.0,35.0,80.0"});
+        environment.Refresh();CString notice;environment.GetDlgItemText(2760,notice);
+        Observe(!commands.IsPending()&&commands.Last().phase==L"REPORT_RECEIVED"&&notice==data.environmentApplyNotice,"UI_matching_ENV_ACK_publishes_actual_confirmation");
+        s.estopSupported=s.estopKnown=s.estopOpen=true;s.estopTick=GetTickCount64();environment.Refresh();
+        Observe(!environment.GetDlgItem(2761)->IsWindowEnabled()&&writes.size()==1,"UI_NC_OPEN_blocks_further_environment_apply_without_motion");
+        environment.DestroyWindow();commands.SetSerialSender({});
     }
     void WorkApiUi(const CString& base){
         Check(base.Left(17)==L"http://127.0.0.1:","hidden work UI requires isolated API");
@@ -119,7 +150,8 @@ public:
             Observe(!advanced.IsWindowVisible(),"advanced_modeless_hidden_fixture");
             for(unsigned id=2480;id<=2487;++id)Observe(advanced.GetDlgItem(id)&&!advanced.GetDlgItem(id)->IsWindowEnabled(),"individual_MCU_command_retained_and_gated");
             CString advancedText;advanced.GetDlgItemText(2490,advancedText);
-            Observe(advancedText.Find(L"ESTOP")>=0&&advancedText.Find(L"계약 없음")>=0,"ESTOP_unknown_is_explicit");
+            Observe(advancedText.Find(L"ESTOP")>=0&&advancedText.Find(L"입력 미수신/미지원")>=0&&
+                advancedText.Find(L"정상이라고 판정하지 않음")>=0,"ESTOP_unknown_is_explicit");
             Observe(dialog.m_pages.size()==3&&dialog.GetDlgItem(IDC_NAV_ENVIRONMENT),"ZIP_environment_menu_retained");
             auto* environment=dialog.m_pages[2].get();
             Observe(environment->GetDlgItem(2750)&&environment->GetDlgItem(2751),"ZIP_two_graphs_retained");
@@ -128,22 +160,25 @@ public:
             Observe(dialog.m_qualityDialog!=nullptr,"ZIP_quality_notice_dialog_retained");
             Capture(advanced,L"ui-advanced.png");advanced.DestroyWindow();
             ManualUi(dialog);
+            EnvironmentUi(dialog);
             auto* cfg=static_cast<CConfigDlg*>(configuration);
-            auto* query=static_cast<CComboBox*>(cfg->GetDlgItem(2412));query->SetCurSel(1);
-            cfg->SendMessage(WM_COMMAND,MAKEWPARAM(2412,CBN_SELENDOK),reinterpret_cast<LPARAM>(query->GetSafeHwnd()));
-            cfg->SetDlgItemText(2416,L"2");Observe(cfg->RequestedPassage()==2,"ZIP_specific_DB_query_maps_to_existing_reader");
-            cfg->SetDlgItemText(2416,L"0");Observe(cfg->RequestedPassage()==-1,"DB_query_rejects_nonpositive_ID");
-            query->SetCurSel(0);cfg->SendMessage(WM_COMMAND,MAKEWPARAM(2412,CBN_SELENDOK),reinterpret_cast<LPARAM>(query->GetSafeHwnd()));
-            Observe(cfg->RequestedPassage()==0,"latest_query_compatibility");
+            auto* browse=static_cast<CMonitoringDlg*>(dialog.m_pages[0].get());
+            CString browsePath,browseError;
+            Observe(browse->GetDlgItem(2690)&&browse->GetDlgItem(2691)&&browse->GetDlgItem(2692)&&browse->GetDlgItem(2698),"latest_UI_DB_query_and_current_inspection_choices_retained");
+            Observe(CMonitoringDlg::PassagePath(L"2",browsePath,browseError)&&browsePath==L"/api/v1/mfc/inspections/2","specific_DB_query_maps_to_existing_reader");
+            Observe(!CMonitoringDlg::PassagePath(L"0",browsePath,browseError),"DB_query_rejects_nonpositive_ID");
+            Observe(cfg->RequestedPassage()==0,"connection_health_does_not_select_arbitrary_history");
             for(int index=0;index<3;++index){dialog.SwitchPage(index);Capture(dialog,index==0?L"ui-operation.png":index==1?L"ui-settings.png":L"ui-environment.png");}
             dialog.SwitchPage(0);
             for(const CSize size:{CSize(1280,800),CSize(1600,900)}){
                 dialog.SetWindowPos(nullptr,0,0,size.cx,size.cy,SWP_NOMOVE|SWP_NOZORDER);
                 for(int index=0;index<3;++index){dialog.SwitchPage(index);CWnd* page=dialog.m_pages[index].get();CRect bounds;page->GetClientRect(bounds);
+                    page->SendMessage(WM_VSCROLL,SB_BOTTOM);
                     for(unsigned id:index==0?std::initializer_list<unsigned>{2180,2181,2182}:index==1?std::initializer_list<unsigned>{2491,2492,2493,2494}:std::initializer_list<unsigned>{2757,2758,2759,2761}){
                         CRect control;page->GetDlgItem(id)->GetWindowRect(control);page->ScreenToClient(control);
-                        Observe(bounds.PtInRect(control.TopLeft())&&control.bottom<=bounds.bottom&&control.right<=bounds.right,"operator_controls_fit_minimum_and_normal_window");
+                        Observe(bounds.PtInRect(control.TopLeft())&&control.bottom<=bounds.bottom&&control.right<=bounds.right,"operator_controls_reachable_with_scroll_at_minimum_and_normal_window");
                     }
+                    page->SendMessage(WM_VSCROLL,SB_TOP);
                 }
             }
             dialog.SwitchPage(0);

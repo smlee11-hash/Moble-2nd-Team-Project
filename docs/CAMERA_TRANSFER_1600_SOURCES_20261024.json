@@ -3,9 +3,8 @@
   "completion_date": "2026-10-24",
   "capture_profile": "TOP/LEFT/RIGHT:1600x1200,MJPEG,30fps requested",
   "transmission": "one4:3 PNG per required channel",
-  "server_api_changed": false,
+  "server_api_changed": true,
   "physical_camera_tested": false,
-  "git_published": true,
   "files": [
     {
       "path": "vision/runtime/automatic/camera_modes.h",
@@ -41,7 +40,7 @@
       "path": "vision/runtime/automatic/submission.cpp",
       "change": "modified",
       "original_sha256": "4AF5EE7E76A7ACF1719F40813F2C55DCC8C9A90DD04A6677A880A6546471458F",
-      "sha256": "F3EA3BA21FAF698DABC4FCF6F9530677E20777C8B203F8CA4E164B702773B7F2"
+      "sha256": "03A310ECFF934A6240BA440E501285D9857F0B58E419ECCFF2EE30E31683C6E3"
     },
     {
       "path": "vision/runtime/automatic/yolo_top_inspector.cpp",
@@ -71,7 +70,7 @@
       "path": "integration/pc/src/IntegrationPipeline.cpp",
       "change": "modified",
       "original_sha256": "447DBAEC425C620B21F1950AD4E228605E3773F0DD3729A4AF8062025D992BA5",
-      "sha256": "1471F04AE5D7EE592E5C0AAF1B6137A75FCAF12E244DA45A5875F838046CB965"
+      "sha256": "6204409099412E774F79A80B5FBB182BD43FE8C538E56E2489FD23E3685D0C0D"
     },
     {
       "path": "integration/pc/CMakeLists.txt",
@@ -95,7 +94,7 @@
       "path": "integration/pc/tests/pipeline_checks.cpp",
       "change": "modified",
       "original_sha256": "77C30E1CCF108744E35CF6AC343AE267A75FD961FE4DF98310F872CEBE3E555C",
-      "sha256": "B8CFDB767219475FFBE6FA19AF1E729F372D80F8747E3508E2FEBD529CD9C977"
+      "sha256": "424F417D654011F64E07314E243CE41346C3829F4E4AD4A18F377B3E09615B91"
     },
     {
       "path": "integration/pc/tests/run_server_handoff_checks.py",
@@ -113,7 +112,7 @@
       "path": "integration/pc/tools/camera_side_check.cpp",
       "change": "modified",
       "original_sha256": "057B40236E6C104FA52AAAC4E3B3B7BBEDF4A064D3B88162EB4B6A49ADB0F64E",
-      "sha256": "F0C199F182E6B921A75219CAC19B9D7BA2CB96DB4D20E08E1C14CB149DA6AEBF"
+      "sha256": "057B40236E6C104FA52AAAC4E3B3B7BBEDF4A064D3B88162EB4B6A49ADB0F64E"
     },
     {
       "path": "integration/pc/tests/server_handoff_checks.cpp",
@@ -136,5 +135,10 @@
   },
   "latest_evidence": "build/server-handoff/7c85d3c8d73a4fd594012a1956c12347/result.json",
   "published_branch": "feature/opencv",
-  "line_endings": "Published UTF-8 LF; hashes below describe published bytes"
+  "line_endings": "Published UTF-8 LF; hashes below describe published bytes",
+  "integration_scope": "existing feature/opencv image pipeline combined with latest main and changes 3/4",
+  "base_feature_commit": "ad11797349af51f372f5e67d8c83930572d7ef68",
+  "base_main_commit": "2610adc47daebb3d1d3cf3877c6dc1675e65d40e",
+  "server_change_reason": "UNKNOWN HOLD support; image channel count/PNG contract unchanged",
+  "original_image_implementation_published": true
 }

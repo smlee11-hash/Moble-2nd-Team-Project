@@ -1,10 +1,12 @@
-## 2026-10-24 최신 연결
+# 2026-10-24 — 기존 고해상도·핀 전송과3·4번 결합
 
-공통1600×1200 촬영/전송·기존640×480 검사 분리와 원문 보관/재전송을 반영했다. 서버 소스/검증은 저장소의 server/api, DB 구조는 server/database다. run_server_handoff_checks.py는 --workspace에 저장소 루트를 지정하면 두 공식 경로를 사용한다. 실제 COM·카메라·운영 DB에는 연결하지 않는다. [공유 범위](../../docs/UPDATE_20261024.md).
+카메라 원본1600×1200→검사용640×480→TOP/측면4:3 검출 이미지→MFC Reply PNG 및 submission의 같은 전송 PNG로 연결한다. UNKNOWN도 유효 작업에 TOP HOLD+사진으로 저장하며, DEFECT+HOLD는 기존 본인 브랜치처럼 DEFECT 우선 저장한다. MCU 명령·단일 소유·STOP·회차/작업 문맥은 유지한다. [결합 상세·검증](../../docs/COMBINED_234_RELEASE_20261024.md).
 
-## 로컬 인수 검증 — 2026-10-23
+Windows 검사 PC에서 실행한다. MFC/실제 ONNX/loopback API·임시DB·저장 사진으로 검증했고 실제 카메라·COM을 열지 않았다. 새 checkout 시험은 개인 사진 없이 합성으로 가능하며 저장 사진은 별도 선택 인수다.
 
-[현재 MFC 안내](../../../README.md)가 우선이다. 현재 프로젝트 SDK를 사용하는 mfc/빌드_MFC.ps1로 OpenCV 포함 Debug/Release 통합 빌드를 확인했다. UploadOutbox 복원 ID를 실제 metadata.bundle 계약에 맞췄고 최신 외부 서버의 새 임시 DB와 실전송·복원·조회 시험을 통과했다. 새 시험 입구는 tests/run_server_handoff_checks.py이며 --workspace와 --opencv-root를 명시한다. 내부 예전 서버를 자동으로 고르는 기존 시험과 구분한다. COM·카메라·실물 운전은 이번 시험에서 사용하지 않았다.
+## 2026-10-24 MFC 결합 후보
+
+[이번 보고](../../docs/MFC_MERGE_REPORT_20261024.md) 기준으로 저장 복원 접점만 결합했다. 기존 촬영640×480·혼합/보류 판정·알고리즘을 유지한다. 원문/작업/목적지 보호·재시도/Windows 이동 검증 완료, 운영 전송은 미실행이다.
 
 # 현재 수정 경로 — 2026-10-23
 

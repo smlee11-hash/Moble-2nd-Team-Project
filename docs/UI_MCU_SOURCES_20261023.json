@@ -1,5 +1,5 @@
 {
-  "at": "2026-10-23T10:16:16.898235+09:00",
+  "at": "2026-10-23T10:30:58.004220+09:00",
   "baseline": "UI_MCU_BASELINE_20261023.json",
   "changed_or_added": [
     {
@@ -13,7 +13,7 @@
     {
       "path": "PROJECT_STATUS.md",
       "status": "modified",
-      "sha256": "8c3dddf9b692bc84d55743c04f68d5a20cb2e3108c2cf0223d4b1b5067c26ff6",
+      "sha256": "b19eb63d94eab17b888ee9d69c174a40f0cfc3309d4f8fee8872cf2646216c3f",
       "before_sha256": "c24f704094b3145384427562028a16b27399223b06e619839f60d6bdfacc9d36",
       "zip_sha256": null,
       "source": "integrated baseline + current request"
@@ -21,7 +21,7 @@
     {
       "path": "README.md",
       "status": "modified",
-      "sha256": "9634a2b8f271b33fd4ea466760de1e53714556a42d189838508c9a61f1dfc631",
+      "sha256": "decdbd92647bec16485b47c3eaad26d3cade8f5ab9a4b03bb70db16d0800b4aa",
       "before_sha256": "6b76a4a146bbad9d9944b5265f5adf621e351b81bb0eebaf255160dd3657c8ca",
       "zip_sha256": null,
       "source": "integrated baseline + current request"
@@ -508,6 +508,14 @@
       "path": "docs/images/mfc-ui-20261023/work-recipe.png",
       "status": "added",
       "sha256": "b8f08002e479f65e06d7c51b7586f1cd2bb967eb1120dcf8ac9d09a8ef463c12",
+      "before_sha256": null,
+      "zip_sha256": null,
+      "source": "integrated baseline + current request"
+    },
+    {
+      "path": "docs/양승희_MFC_최종통합_변경전달_20261023.md",
+      "status": "added",
+      "sha256": "0283c78d1ef9e85e09765ea47df39ed422c3f5a226a8729597732ee0b4914ee5",
       "before_sha256": null,
       "zip_sha256": null,
       "source": "integrated baseline + current request"

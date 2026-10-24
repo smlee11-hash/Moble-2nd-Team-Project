@@ -12,6 +12,9 @@ public:
     explicit CCommandManager(CDataManager& data, Clock clock = {});
     void SetSerialSender(std::function<bool(const CString&)> sender) { m_sender=std::move(sender); }
     void SetRecoveryHandler(std::function<bool(std::uint64_t)> handler) {m_recovery=std::move(handler);}
+    void SetEnvironmentCancelHandler(std::function<void()> handler) {m_cancelEnvironment=std::move(handler);}
+    bool CanApplyEnvironment() const;
+    bool ApplyEnvironmentThresholds(double warnTemp,double warnHumidity,double criticalTemp,double criticalHumidity);
     bool CanSubmit(const CString&, const CString& argument = L"") const;
     void ObserveSerialEvent(const SerialEvent&);
     bool Submit(const CString& command, const CString& argument = L"");
@@ -36,6 +39,11 @@ private:
     void EndOperatorAction(const CString& notice);
     std::function<bool(const CString&)> m_sender;
     std::function<bool(std::uint64_t)> m_recovery;
+    std::function<void()> m_cancelEnvironment;
+    unsigned m_environmentEpoch=0;
+    std::uint64_t m_environmentGeneration=0;
+    bool EnvironmentPending() const;
+    void FinishEnvironment(const CString& notice,bool success,bool uncertain=false);
     Clock m_clock;
     std::uint64_t m_writtenSequence=0;
     bool m_reportEvidence=false;

@@ -43,7 +43,7 @@ bool ParseRecentInspections(const CString& json,RecentInspectionList& output,CSt
             Need(value.ValueType()==JsonValueType::Object,"Expected item");const auto row=value.GetObject();RecentInspectionItem item;
             item.passage=Integer(Field(row,L"passage_id"));Need(item.passage>0&&item.passage<previous,"Non-descending or duplicate passage");previous=item.passage;
             item.inspectionId=Text(row,L"inspection_id");CString expected;expected.Format(L"passage:%lld",static_cast<long long>(item.passage));Need(item.inspectionId==expected,"ID mismatch");
-            item.component=Text(row,L"component_type");Need(item.component==L"MCP3008"||item.component==L"CAMERA_MODULE","Unsupported product");
+            item.component=Text(row,L"component_type");Need(item.component==L"MCP3008"||item.component==L"CAMERA_MODULE"||item.component==L"UNKNOWN","Unsupported product");
             item.execution=Text(row,L"execution_status");auto judgment=Field(row,L"final_judgment");
             if(judgment.ValueType()!=JsonValueType::Null)item.judgment=Text(row,L"final_judgment");
             Need((item.execution==L"PENDING"&&judgment.ValueType()==JsonValueType::Null)||(item.execution==L"COMPLETED"&&(item.judgment==L"PASS"||item.judgment==L"DEFECT"||item.judgment==L"HOLD")),"Execution/judgment mismatch");

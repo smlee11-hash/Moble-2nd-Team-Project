@@ -52,6 +52,7 @@ public:
     // v0.3 preparation/recovery plus bounded typed v0.4 manual commands; no arbitrary config.
     bool SendLine(const CString&);
     bool SendPriorityStop();
+    void CancelEnvironmentSettings();
     bool AcknowledgeRecovered(std::uint64_t generation);
     // Typed inspection results remain separate from preparation/control commands.
     void ArmInspection(const MegaRequestContext&);

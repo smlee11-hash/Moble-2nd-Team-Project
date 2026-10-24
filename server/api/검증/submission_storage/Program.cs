@@ -80,6 +80,16 @@ try
     var parallel=Make(new string('3',32),new string('4',32));
     var results=await Task.WhenAll(Enumerable.Range(0,5).Select(_=>service.SaveAsync(parallel,default)));
     Check(results.Count(r=>r.Code=="SAVED")==1 && results.Count(r=>r.Code=="ALREADY_SAVED")==4 && db.Rows.Count==3,"동시 동일 요청");
+    // UNKNOWN은 TOP HOLD만 허용하고 사진/영속 ID 재전송 규칙을 그대로 적용한다.
+    var unknownMeta=new InspectionSubmissionRequest { ContractVersion="inspection-upload-v1",WorkOrderId=1,TopModelVersion="model-v1",
+        Bundle=new InspectionBundleRequest {SchemaVersion=2,InspectionId=new string('7',32),RequestId=new string('8',32),ComponentType="UNKNOWN",
+            Cameras=[new CameraInspectionRequest {Position="TOP",Status="HOLD",CriteriaVersion="v1",InspectedAt="2026-10-24T01:00:00Z",Reason="Product not recognized",Defects=[]},
+                new CameraInspectionRequest {Position="LEFT",Status="NOT_REQUIRED",Defects=[]},new CameraInspectionRequest {Position="RIGHT",Status="NOT_REQUIRED",Defects=[]}] } };
+    Check(validator.ValidateMetadata(unknownMeta).Count==0,"UNKNOWN TOP HOLD 검증");
+    var unknown=new ValidatedSubmission(unknownMeta,sample.Images,sample.ImageHashes,validator.Fingerprint(unknownMeta,sample.ImageHashes),"HOLD");
+    var unknownSaved=await service.SaveAsync(unknown,default);
+    Check(unknownSaved.Code=="SAVED" && unknownSaved.FinalJudgment=="HOLD","UNKNOWN 보류 저장");
+    Check((await service.SaveAsync(unknown,default)).PassageId==unknownSaved.PassageId,"UNKNOWN 재전송 같은 회차");
     config["InspectionImages:RootPath"]="";
     await ExpectError(sample,503,"IMAGE_STORAGE_NOT_CONFIGURED");
     Console.WriteLine($"결과 저장 Service 검증: {checks}건 통과 (DB 대체 세션·실제 임시 파일, 실제 MySQL 미사용)");

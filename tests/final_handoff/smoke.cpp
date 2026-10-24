@@ -21,12 +21,16 @@ int main() {
     CHECK(MainAuxSettings::TOP_AUX_START_DELAY_MS == 6000);
     CHECK(MainAuxSettings::SIDE_AUX_START_DELAY_MS == 1000);
     CHECK(A::auxAuto.runMs == 9500);
+    CHECK(A::positions[A::CENTER_SLOT] == 5000L &&
+          A::positions[A::LEFT_SLOT] == 60000L &&
+          A::positions[A::RIGHT_SLOT] == 157000L);
     CHECK(I::mapping[0] == 0 && I::mapping[1] == 2 && I::mapping[2] == 1);
     CHECK(!MainAuxSettings::DEFAULT_LABEL_DIRECT && M::labelPolicy == M::INSPECT_SIDE);
     std::cout << "PASS handoff settings and loaded auxiliary 9500ms\n";
 
     homes(); top(); command("TEST CAM_LENS_MISSING");
     waitFor([]{ return M::state == M::TRANSFER_AUX && M::motorOutput == 128; });
+    CHECK(A::guide.target == 157000L);
     CHECK(I::handoff.auxStartDelay == 6000);
     const uint32_t topMainStart = M::motorAt;
     tick(5999);

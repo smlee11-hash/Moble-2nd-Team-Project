@@ -34,6 +34,9 @@ p=Passage("RASPBERRY_PI_CAMERA_MODULE","OK");p.Results.Add(Result(5,"TOP"));mapp
 Check(mapped.ComponentType=="CAMERA_MODULE" && mapped.FinalJudgment=="PASS" && mapped.Cameras[1].Status=="NOT_REQUIRED");
 p.Results[0].Defects.Add(new(){DefectType="LENS_MISSING"});
 Check(service.FromDatabase(p).Cameras[0].DefectCodes[0]=="CAM_LENS_MISSING");
+p=Passage("UNKNOWN","UNDECIDABLE");p.Results.Add(Result(50,"TOP","UNDECIDABLE"));mapped=service.FromDatabase(p);
+Check(mapped.ComponentType=="UNKNOWN" && mapped.FinalJudgment=="HOLD" && mapped.ExecutionStatus=="COMPLETED");
+Check(mapped.Cameras[0].ImageUrl=="/api/v1/mfc/images/50" && mapped.Cameras[1].Status=="NOT_REQUIRED" && mapped.Cameras[2].Status=="NOT_REQUIRED");
 var folder=Path.Combine(Path.GetTempPath(), "mfc-images-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
 try {
  File.WriteAllBytes(Path.Combine(folder,"a.bmp"),new MfcDemoService().DemoImage("TOP"));File.WriteAllText(Path.Combine(folder,"secret.txt"),"not an image");

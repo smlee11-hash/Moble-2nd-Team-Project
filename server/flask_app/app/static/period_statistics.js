@@ -1,7 +1,7 @@
 /* GET-only statistics through the validated Flask gateway. No timers or demo data. */
 (function (global) {
   'use strict';
-  const devices={MCP3008:'MCP3008',CAMERA_MODULE:'카메라 모듈'};
+  const devices={MCP3008:'MCP3008',CAMERA_MODULE:'카메라 모듈',UNKNOWN:'보류'};
   const types={MCP_LABEL_MISSING:'라벨',MCP_PIN_MISSING:'핀',CAM_LENS_MISSING:'렌즈'};
   const pairs={MCP_LABEL_MISSING:'MCP3008',MCP_PIN_MISSING:'MCP3008',CAM_LENS_MISSING:'CAMERA_MODULE'};
   const defectNames={MCP_LABEL_MISSING:'라벨 누락',MCP_PIN_MISSING:'핀 누락',CAM_LENS_MISSING:'렌즈 누락'};
@@ -40,7 +40,7 @@
     if(typeof data.generatedAt!=='string'||!/(Z|\+00:00)$/.test(data.generatedAt)||!Number.isFinite(Date.parse(data.generatedAt)))throw new Error('집계 시각을 확인하세요.');
     for(const k of ['inspected','normal','defect','hold'])if(!count(data.totals[k]))throw new Error('집계 수량을 확인하세요.');
     if(data.totals.pending!==null&&!count(data.totals.pending))throw new Error('집계 수량을 확인하세요.');
-    const wanted=query.component==='all'?Object.keys(devices):[query.component];
+    const wanted=query.component==='all'?['MCP3008','CAMERA_MODULE',...(Array.isArray(data.devices)&&data.devices.some(d=>d.component==='UNKNOWN')?['UNKNOWN']:[])]:[query.component];
     if(!Array.isArray(data.devices)||data.devices.length!==wanted.length||new Set(data.devices.map(d=>d.component)).size!==data.devices.length)throw new Error('소자별 집계를 확인하세요.');
     for(const item of data.devices){if(!wanted.includes(item.component))throw new Error('소자별 집계를 확인하세요.');donutModel(item);}
     if(!Array.isArray(data.types)||data.types.length>3||new Set(data.types.map(t=>t.type)).size!==data.types.length)throw new Error('유형별 집계를 확인하세요.');
@@ -48,7 +48,7 @@
       if(pairs[row.type]!==row.component||!wanted.includes(row.component)||!count(row.valid)||!count(row.defect)||row.defect>row.valid)throw new Error('유형별 집계를 확인하세요.');
       if(row.valid===0?row.rate!==null:(!Number.isFinite(row.rate)||row.rate<0||row.rate>100))throw new Error('유형별 비율을 확인하세요.');
     }
-    if(!Array.isArray(data.daily)||data.daily.length>62)throw new Error('일별 집계를 확인하세요.');
+    if(!Array.isArray(data.daily)||data.daily.length>93)throw new Error('일별 집계를 확인하세요.');
     const keys=new Set();
     for(const row of data.daily){
       dateValue(row.day);const key=row.day+'/'+row.component;

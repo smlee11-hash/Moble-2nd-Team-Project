@@ -7,7 +7,7 @@
   'use strict';
   const keys=['from','to','component','judgment','id','source'];
   const sources={VISION_PC:'실제 검출 · VISION_PC',SIMULATOR:'시험 기록 · SIMULATOR',all:'전체 · 시험 기록 포함'};
-  const components={MCP3008:'MCP3008',CAMERA_MODULE:'Pi 카메라 모듈'};
+  const components={UNKNOWN:'보류',MCP3008:'MCP3008',CAMERA_MODULE:'Pi 카메라 모듈'};
   const judgments={PASS:'정상',DEFECT:'불량',HOLD:'보류',PENDING:'검사 대기',COMPLETED:'검사 완료'};
   function day(value){
     if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))throw new Error('유효한 날짜를 입력하세요.');

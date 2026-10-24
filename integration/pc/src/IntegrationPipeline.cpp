@@ -168,7 +168,7 @@ Reply Engine::inspect(const Request& r) {
             // A single-product work is a storage scope, never an inference veto.
             // MFC always provides the explicit scope; legacy standalone fixtures
             // without one retain their original work-id contract.
-            const bool eligible=recognized!="UNKNOWN"&&(r.work_product.empty()||r.work_product==recognized||
+            const bool eligible=recognized=="UNKNOWN"||(r.work_product.empty()||r.work_product==recognized||
                 (r.work_product=="MIXED"&&!r.product_recipes.empty()&&!state.applied_recipe.empty()));
             if(eligible)state.cycle.work_order_id=r.work_order_id>0?r.work_order_id:state.options.work_order_id;
             else out.storage_note="STORAGE_BLOCKED: unverified work/product association; original result retained";
@@ -201,7 +201,8 @@ Reply Engine::inspect(const Request& r) {
             out.right_pins=state.cycle.sides[1].inspection.pins.missing_pin_numbers;
         }
         out.completed=true;
-        bool final_ready=state.cycle.top->product_type==TopProductType::CameraModule||state.cycle.sides.size()==2;
+        bool final_ready=state.cycle.top->product_type==TopProductType::CameraModule||
+            (out.product=="UNKNOWN"&&out.top=="HOLD")||state.cycle.sides.size()==2;
         if(final_ready&&state.cycle.work_order_id>0){
             state.cycle.execution="Completed";state.cycle.finished_at=inspection_time_iso();
             state.cycle.request_id=new_uuid();

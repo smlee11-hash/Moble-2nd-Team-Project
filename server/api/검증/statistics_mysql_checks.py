@@ -71,7 +71,8 @@ def run(sql, start_api, api, check):
     check(result['source_filter'] == 'VISION_PC' and result['component_filter'] is None, '기본 실제 출처·전체 소자')
     check(result['refresh_mode'] == 'MANUAL' and result['maximum_days'] == 31 and result['maximum_products'] == 10000, '수동 갱신·한도 응답')
     check(result['validity_policy'] == 'WHOLE_PRODUCT_VALID_REQUIRED' and result['timezone'] == 'Asia/Seoul', '집계 정책·시간대 명시')
-    mcp, module = result['components']
+    mcp, module, unknown = result['components']
+    check(unknown['component_type']=='UNKNOWN' and unknown['counts']['total_count']==0 and unknown['defect_types']==[], '보류 그룹은 별도 수량·불량률 없음')
     label, pin = mcp['defect_types']
     lens = module['defect_types'][0]
     check(mcp['counts']['total_count'] == 8 and module['counts']['total_count'] == 2, '소자별 분리')

@@ -61,7 +61,7 @@ public sealed record PassageHistoryFilter(DateOnly From, DateOnly To, string? Co
         int? snapshot = Number("snapshot_max_passage_id", 0, int.MaxValue);
         if (periodCsv && snapshot is null)
             throw Invalid("기간 CSV에는 마지막 성공 목록의 snapshot_max_passage_id가 필요합니다.");
-        return new(from, to, Enum("component_type", ["MCP3008", "CAMERA_MODULE"]),
+        return new(from, to, Enum("component_type", ["MCP3008", "CAMERA_MODULE", "UNKNOWN"]),
             Enum("final_judgment", ["PASS", "DEFECT", "HOLD"]), Enum("execution_status", ["COMPLETED", "PENDING"]),
             Number("passage_id", 1, int.MaxValue), Enum("source", ["VISION_PC", "SIMULATOR", "all"]) ?? "VISION_PC",
             Number("page", 1, int.MaxValue) ?? 1, Number("page_size", 1, 100) ?? 10,

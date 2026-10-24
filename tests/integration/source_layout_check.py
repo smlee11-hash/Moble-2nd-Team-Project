@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     manifest = json.loads((ROOT / 'tests/fixtures/source_layout_20261023.json').read_text(encoding='utf-8'))
-    updates = json.loads((ROOT / 'tests/fixtures/approved_source_updates_20261024.json').read_text(encoding='utf-8'))
+    updates = json.loads((ROOT / "tests/fixtures/approved_source_updates_20261024.json").read_text(encoding="utf-8"))
     checked = 0
     for row in manifest['moves']:
         destination = (ROOT / row['to']).resolve()
@@ -17,8 +17,11 @@ def main():
         data = destination.read_bytes()
         actual = hashlib.sha256(data).hexdigest()
         normalized = hashlib.sha256(data.replace(b'\r\n', b'\n')).hexdigest()
-        if actual != row['sha256'] and normalized != row['normalized_sha256']:
-            # 10/23 이동 기록은 보존하고 이후 사용자 승인 수정만 별도 해시로 허용한다.
+        # Preserve the original relocation evidence while checking explicitly
+        # recorded, reviewed changes made after the relocation.
+        expected = row.get('current_sha256', row['sha256'])
+        expected_normalized = row.get('current_normalized_sha256', row['normalized_sha256'])
+        if actual != expected and normalized != expected_normalized:
             update = updates.get(row['to'])
             assert update and update['original_sha256'] == row['sha256'], row['to']
             assert update['original_normalized_sha256'] == row['normalized_sha256'], row['to']

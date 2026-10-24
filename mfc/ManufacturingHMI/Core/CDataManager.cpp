@@ -519,10 +519,20 @@ bool CDataManager::MegaOutputsOff() const
         machine.auxKnown && machine.auxPwm==0 && machine.auxPending==0 &&
         !machine.axisMoving[0]&&!machine.axisMoving[1];
 }
+CString CDataManager::EstopBlockedReason(bool allowRecoveryLatch) const {
+    const auto& s=machine;const auto now=GetTickCount64();
+    if(!s.estopSupported)return {}; // Old firmware remains compatible; UI says unverified.
+    if(!s.estopKnown||!s.estopTick||now<s.estopTick||now-s.estopTick>3000)
+        return L"비상정지 NC 입력 최신 보고 미확인 · 입력 정상/래치 해제 추정 금지";
+    if(s.estopOpen)return L"비상정지 NC 접점 OPEN · 물리 버튼 해제·배선 확인 후 복구 필요";
+    if(s.estopLatched&&!allowRecoveryLatch)return L"비상정지 래치 유지 · 비움 확인 → 복구 승인 → 회차 정리 필요";
+    return {};
+}
 CString CDataManager::ManualBlockedReason() const
 {
     const auto& s=machine;const auto now=GetTickCount64();
     if(!s.connected||!s.fresh)return L"MCU 최신 상태 확인 필요";
+    const auto estop=EstopBlockedReason();if(!estop.IsEmpty())return estop;
     if(s.stopRequested||s.auxStopLatch||s.reportedMcuState==L"STOPPED"||s.reportedMcuState==L"FAULT")return L"정지 원인 확인 후 기존 오류 복구 필요";
     if(!s.externalSessionConfirmed||s.requestedSession!=s.mcuSession)return L"외부 SESSION 접수 확인 필요";
     if(s.mode!=L"BENCH")return L"점검 모드(BENCH)로 전환 필요";
@@ -538,6 +548,9 @@ CString CDataManager::MegaPreparationBlockedReason(const CString& cmd,const CStr
     const auto& s=machine;
     if(!s.connected||!s.fresh)return L"MCU 최신 상태 확인 필요";
     if(cmd==L"PING")return s.externalSessionConfirmed&&s.mode==L"LIVE"?CString():CString(L"외부 세션과 LIVE 보고 필요");
+    if(cmd==L"HOME1"||cmd==L"HOME2"||cmd==L"START"||(cmd==L"MODE"&&arg==L"LIVE")||cmd==L"CLEAR"||cmd==L"RESUME"){
+        const auto estop=EstopBlockedReason(cmd==L"RESUME");if(!estop.IsEmpty())return estop;
+    }
     if(!s.preparationComplete)return L"STATUS 준비 정보 전체 수신 대기";
     if(!MegaOutputsOff())return L"메인·보조 출력/예약·서보 명령 정지 보고 필요";
     const bool idle=s.reportedMcuState==L"IDLE";
@@ -582,7 +595,9 @@ void CDataManager::SetSerialLink(bool connected, std::uint64_t generation)
     if (simulation) return;
     ++m_connectionEpoch; ++m_connectivityGeneration;
     ResetMegaPreparation();
+    machine.estopSupported=machine.estopKnown=machine.estopOpen=machine.estopLatched=false;machine.estopTick=0;
     environmentLastReceivedTick=0;
+    environmentProtocol=false;environmentApplyUncertain=false;
     machine.connected=connected; machine.fresh=false;
     machine.topIrKnown=machine.sideIrKnown=false;
     machine.lastTopSensorTick=machine.lastSideSensorTick=0;
@@ -611,6 +626,7 @@ void CDataManager::MarkSerialStopWritten(){machine.stopWritten=true;}
 void CDataManager::ExpireSerialStatus(ULONGLONG now)
 {
     if (simulation) return;
+    if(machine.estopKnown&&(now<machine.estopTick||now-machine.estopTick>3000))machine.estopKnown=false;
     if(machine.preparationComplete&&now>=machine.preparationTick&&now-machine.preparationTick>3000)InvalidateMegaPreparation();
     if(m_preparationReport.active && now>=m_preparationReport.values.statusBeginTick &&
         now-m_preparationReport.values.statusBeginTick>=2000)m_preparationReport={};
@@ -634,6 +650,16 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
     if (simulation || !machine.connected || generation!=machine.serialGeneration) return;
     const auto wide=[](const std::string& text){return CString(CStringA(text.c_str()));};
     Log(L"[Mega RX] "+wide(message.raw));
+    if(message.raw.rfind("ESTOP_PIN=",0)==0||message.fields.count("NC_OPEN")||message.fields.count("LATCH")){
+        machine.estopSupported=true;
+        std::uint32_t open=0,latch=0;
+        if(!message.valid||!message.UInt("NC_OPEN",open)||!message.UInt("LATCH",latch)){
+            machine.estopKnown=false;InvalidateMegaPreparation();Log(L"[ESTOP] 입력 보고 해석 실패 · 동작 요청 제한");return;
+        }
+        machine.estopKnown=true;machine.estopOpen=open!=0;machine.estopLatched=latch!=0;machine.estopTick=now;
+        if(open||latch)machine.requestContext={};
+        return; // Never refresh process STATUS, preparation, or PONG freshness.
+    }
     if (!message.valid) {InvalidateMegaPreparation();Log(L"[Mega 해석 오류] "+wide(message.error));return;}
     if(message.raw.rfind("MANUAL_STATUS ",0)==0) {
         std::uint32_t version=0,active=0,token=0,limit=0;
@@ -668,6 +694,8 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
     };
     if (message.kind==MegaMessageKind::Boot)
     {
+        machine.estopSupported=machine.estopKnown=machine.estopOpen=machine.estopLatched=false;machine.estopTick=0;
+        environmentProtocol=false;environmentLastReceivedTick=0;environmentApplyUncertain=false;
         ++m_connectionEpoch;ResetMegaPreparation();
         machine.requestContext={};machine.mcuSession.Empty();
         machine.mcuPassage=machine.mcuRequest=machine.lastInspectionRequest=0;
@@ -986,6 +1014,10 @@ void CDataManager::AddEnvironmentAudit(const CString& category, const CString& m
 }
 
 bool CDataManager::ApplyEnvironmentLine(const std::string& line,ULONGLONG now){
+    if(line=="ENV_READY,DHT11,MEGA_INTEGRATED,115200"){
+        environmentProtocol=true;environmentLastReceivedTick=0;environmentHistory.Clear();
+        return true;
+    }
     Environment::Sample sample;
     if(!Environment::TryParseLine(line,sample))return false;
     const auto& prior=environmentHistory.Samples();
@@ -995,5 +1027,19 @@ bool CDataManager::ApplyEnvironmentLine(const std::string& line,ULONGLONG now){
     if(changed){CString text;text.Format(L"환경 상태 변경 · 측정 #%lu",sample.sequence);environmentLastEvent=text;
         AddEnvironmentAudit(L"MCU 환경 상태",text,sample.valid,sample.temperature,sample.humidity);
         environmentEvents.push_front(text);if(environmentEvents.size()>40)environmentEvents.pop_back();}
-    environmentHistory.Add(sample);environmentLastReceivedTick=now;return true;
+    environmentProtocol=true;environmentHistory.Add(sample);environmentLastReceivedTick=now;return true;
+}
+
+CString CDataManager::EnvironmentSettingsBlockedReason() const {
+    const auto now=GetTickCount64();const auto& s=machine;
+    if(simulation||!s.connected||!s.fresh)return L"MCU 최신 상태 확인 필요";
+    const auto estop=EstopBlockedReason();if(!estop.IsEmpty())return estop;
+    if(!environmentProtocol||!environmentLastReceivedTick||now<environmentLastReceivedTick||now-environmentLastReceivedTick>6500)
+        return L"DHT11 ENV 실제 수신 확인 필요 · 미수신/미지원 상태";
+    if(environmentApplyUncertain)return L"이전 설정 적용 여부 미확인 · COM 재연결 후 명시적으로 다시 요청";
+    if(s.stopRequested||s.auxStopLatch||s.reportedMcuState==L"FAULT"||s.reportedMcuState==L"STOPPED")return L"정지 원인 조치와 기존 오류 복구 필요";
+    if(s.reportedMcuState!=L"IDLE"||s.mode!=L"BENCH"||s.mcuPassage||s.mcuRequest||s.inspectionBusy||s.linkPhase!=L"NONE")
+        return L"회차 정리 후 IDLE·BENCH에서만 MCU 환경 기준 설정 가능";
+    if(!MegaOutputsOff()||!s.auxReady)return L"메인·보조·예약·서보 명령 종료 보고 필요";
+    return {};
 }

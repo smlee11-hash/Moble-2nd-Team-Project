@@ -2,6 +2,7 @@
 
 COMPONENT_LABELS = {
     "MCP3008": "MCP3008",
+    "UNKNOWN": "보류",
     "RASPBERRY_PI_CAMERA_MODULE": "카메라 모듈",
 }
 DEFECT_LABELS = {

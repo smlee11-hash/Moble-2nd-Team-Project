@@ -56,6 +56,9 @@ MegaMessage ParseMegaBenchLine(const std::string& line) {
         require((m.Get("SENSOR")=="TOP" || m.Get("SENSOR")=="SIDE") && m.UInt("LOW",n) && n<=1);
     if (m.kind==MegaMessageKind::Other && m.fields.count("TOP_LOW"))
         require(m.UInt("TOP_LOW",n) && n<=1 && m.UInt("SIDE_LOW",n) && n<=1);
+    if(line.rfind("ESTOP_PIN=",0)==0||m.fields.count("NC_OPEN")||m.fields.count("LATCH"))
+        require(m.fields.size()==4&&m.UInt("ESTOP_PIN",n)&&n==26&&m.UInt("NC_OPEN",n)&&n<=1&&
+            m.UInt("LATCH",n)&&n<=1&&m.Get("RESET")=="VERIFYEMPTY_THEN_RESUME");
     if (m.kind==MegaMessageKind::Output) require(m.UInt("MAIN_PWM",n) && n<=255);
     if (m.kind==MegaMessageKind::Halt) require(!m.Get("REASON").empty());
     if (m.kind==MegaMessageKind::Inspect) {

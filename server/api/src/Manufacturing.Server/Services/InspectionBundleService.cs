@@ -22,13 +22,16 @@ public sealed class InspectionBundleService
         var positions = cameras.Select(camera => camera!.Position).ToHashSet();
         if (positions.Count != 3 || !positions.SetEquals(["TOP", "LEFT", "RIGHT"]))
             errors.Add("TOP·LEFT·RIGHT를 각각 한 번씩 보내 주세요.");
+        // 제품 미인식은 TOP HOLD + 촬영 이미지로 보존한다. 측면 검사를 실행했다고 꾸미지 않는다.
+        if(request.ComponentType == "UNKNOWN" && cameras.FirstOrDefault(c => c!.Position == "TOP")?.Status != "HOLD")
+            errors.Add("UNKNOWN 제품의 TOP 판정은 HOLD여야 합니다.");
         foreach (var item in cameras)
         {
             var camera = item!;
             var defects = camera.Defects!;
             bool required = request.ComponentType == "MCP3008" || camera.Position == "TOP";
             if (!required && camera.Status != "NOT_REQUIRED")
-                errors.Add("카메라 모듈의 측면 검사는 NOT_REQUIRED로 보내 주세요.");
+                errors.Add("카메라 모듈·미인식 제품의 측면 검사는 NOT_REQUIRED로 보내 주세요.");
             if (required && camera.Status == "NOT_REQUIRED")
                 errors.Add($"{camera.Position}은 필수 검사이므로 생략할 수 없습니다.");
             if (camera.Status is "PASS" or "DEFECT" or "HOLD" && string.IsNullOrWhiteSpace(camera.CriteriaVersion))

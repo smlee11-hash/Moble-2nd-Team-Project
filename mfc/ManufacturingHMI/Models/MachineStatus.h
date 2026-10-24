@@ -13,6 +13,9 @@ struct MachineStatus
     std::uint32_t mcuPassage = 0, mcuRequest = 0, lastInspectionRequest = 0;
     MegaRequestContext requestContext;
     bool stopRequested = false, stopWritten = false;
+    // Optional D26 NC input report; absence never means a healthy ESTOP.
+    bool estopSupported=false, estopKnown=false, estopOpen=false, estopLatched=false;
+    ULONGLONG estopTick=0;
     bool connected = false;
     bool fresh = false;
     // Each known flag is set only by an explicit sensor value in an MCU report.

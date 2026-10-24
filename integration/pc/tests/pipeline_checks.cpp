@@ -2,6 +2,7 @@
 #include "automatic/yolo_top_inspector.h"
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
 #include <chrono>
 #include <fstream>
 #include <iostream>
@@ -12,11 +13,10 @@ using namespace integration;
 namespace fs=std::filesystem;
 static int checks=0;
 static void check(bool value,const char* message){if(!value)throw std::runtime_error(message);++checks;}
-int wmain(int argc,wchar_t** argv){
+int main(int argc,char** argv){
  try{
     if(argc<2)throw std::runtime_error("Repository root required");
-    // Windows 콘솔의 ANSI 인자를 UTF-8로 오해하지 않고 한글 경로를 보존한다.
-    fs::path root=argv[1];
+    fs::path root=fs::u8path(argv[1]);
     Request a{1,"PC_FIXTURE","TOP",1,1},b{1,"PC_FIXTURE","SIDE_LEFT_RIGHT",1,2};
     RequestGate gate;
     check(gate.begin(a,10),"TOP lease rejected");
@@ -85,7 +85,6 @@ int wmain(int argc,wchar_t** argv){
     cv::imwrite(options.right_file.string(),cv::Mat(480,640,CV_8UC3,cv::Scalar(20,20,20)));
     Engine camera(options);
     auto camera_result=camera.inspect(a);
-    if(!camera_result.completed)std::cerr<<"TOP pipeline error: "<<camera_result.error<<"\n";
     check(camera_result.completed,"Actual ONNX TOP execution failed");
     check(camera_result.product=="CAMERA_MODULE","Saved camera fixture not identified as camera");
     check(camera_result.command.find("TOP_RESULT PC_FIXTURE 1 1 CAMERA_MODULE ")==0,"Wrong TOP wire format");
@@ -106,10 +105,6 @@ int wmain(int argc,wchar_t** argv){
     check(side.command=="SIDE_RESULT PC_FIXTURE 1 2 HOLD HOLD","Insufficient synthetic side evidence was not HOLD");
     check(side.upload&&!side.left_png.empty()&&!side.right_png.empty(),"Complete MCP upload/display missing");
     check(side.upload->metadata.find("\"process_context\":null")!=std::string::npos,"Existing upload schema changed");
-    for(const auto& image:std::vector<std::pair<const char*,const std::vector<unsigned char>*>>{
-        {"camera-transfer.png",&camera_result.top_png},{"mcp-transfer.png",&top.top_png}}){
-        std::ofstream file(fixture/image.first,std::ios::binary);file.write(reinterpret_cast<const char*>(image.second->data()),image.second->size());
-    }
     auto again=mcp.inspect(b);
     check(!again.completed,"Repeated SIDE execution accepted");
     mcp.reset();check(!mcp.inspect(b).completed,"SIDE without TOP accepted after cancellation");
@@ -122,13 +117,36 @@ int wmain(int argc,wchar_t** argv){
     Engine broken(broken_options);auto failure=broken.inspect(a);
     check(!failure.completed&&failure.command=="INSPECT_ERROR PC_FIXTURE 1 1"&&!failure.upload,"Capture failure mapped to quality HOLD");
 
+    // 미인식도 TOP 사진과 함께 HOLD로 저장한다. 실제 ONNX + 빈 배경, 장비 미사용.
+    auto unknown_options=options;unknown_options.top_file=options.left_file;
+    Engine unknown(unknown_options);auto unknown_result=unknown.inspect(a);
+    check(unknown_result.completed&&unknown_result.product=="UNKNOWN"&&unknown_result.top=="HOLD","Unknown background must remain quality HOLD");
+    check(unknown_result.upload&&!unknown_result.top_png.empty(),"Unknown TOP image/upload was blocked");
+    check(unknown_result.upload->images.size()==1&&unknown_result.upload->metadata.find("\"component_type\":\"UNKNOWN\"")!=std::string::npos,"Unknown submission must retain its code and TOP-only image");
+    check(unknown_result.upload->images.at("top_image")==unknown_result.top_png,"Unknown display and upload images differ");
+    auto unknown_nojob=unknown_options;unknown_nojob.work_order_id=0;
+    Engine unbound_unknown(unknown_nojob);check(!unbound_unknown.inspect(a).upload,"Unknown must still require a real work ID");
+
+    // 실제 ONNX 입력은 기존640x480을 유지하면서 고해상도 촬영/전송을 함께 검증한다.
+    auto high_options=options;high_options.top_file=fixture/"camera-high.png";
+    std::ifstream captured(root/"vision/top_yolo/dataset/images/val/camera_normal_1792387433975769.jpg",std::ios::binary);
+    const std::vector<unsigned char> encoded((std::istreambuf_iterator<char>(captured)),{});
+    cv::Mat high;cv::resize(cv::imdecode(encoded,cv::IMREAD_COLOR),high,{1600,1200},0,0,cv::INTER_NEAREST);
+    cv::imwrite(high_options.top_file.string(),high);Engine high_camera(high_options);auto high_result=high_camera.inspect(a);
+    check(high_result.completed&&high_result.product=="CAMERA_MODULE"&&high_result.upload,"High resolution capture broke original classification/upload");
+    const auto display=cv::imdecode(high_result.top_png,cv::IMREAD_COLOR);
+    check(display.cols==1600&&display.rows==1200,"Live pipeline still displays low-resolution full frame");
+    check(high_result.upload->images.at("top_image")==high_result.top_png,"MFC displayed PNG and HTTP upload PNG differ");
+    Reply mixed;mixed.top="DEFECT";mixed.left="HOLD";mixed.right="PASS";
+    check(!mixed.finalization_pending(),"Existing feature DEFECT-first upload policy regressed");
+
     // Original client -> original ASP.NET validation endpoint. No storage write.
     if(argc>2){
-      const std::wstring url=argv[2];
-      const bool store=argc>3&&std::wstring(argv[3])==L"--store-local";
-      if(store)check(url.find(L"http://127.0.0.1:")==0,"Storage fixture must only use isolated loopback API");
+      std::wstring url;for(char ch:std::string(argv[2]))url.push_back(wchar_t(ch));
+      const bool store=argc>3&&std::string(argv[3])=="--store-local";
+      if(store)check(std::string(argv[2]).find("http://127.0.0.1:")==0,"Storage fixture must only use isolated loopback API");
       std::ofstream receipts(fixture/"receipts.txt");
-      for(const auto& result:{camera_result,side}){
+      for(const auto& result:{camera_result,side,unknown_result,high_result}){
         const auto receipt=store?persist_upload(*result.upload,fixture/"outbox",url,false):send_upload(*result.upload,url,true);
         check(store?(receipt.saved&&!receipt.validated):(receipt.validated&&!receipt.saved),"Actual C++ multipart/API validation/storage failed");
         if(store){

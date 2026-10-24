@@ -359,12 +359,12 @@ void auxLoadTestedConfiguration() {
   if (auxApi.phase != API_IDLE || auxAuto.phase != AUTO_IDLE || !beltIdle()) return;
   positions[CENTER_SLOT] = 5000L;      // 5 deg: END / HOLD
   positions[LEFT_SLOT]   = 60000L;     // 60 deg
-  positions[RIGHT_SLOT]  = 160000L;    // 160 deg
+  positions[RIGHT_SLOT]  = 157000L;    // 157 deg: operator-adjusted RIGHT route
   auxAuto.defectDirection = -1;
   auxAuto.holdDirection = 1;
   auxAuto.pwm = 192;
   auxAuto.runMs = 9500UL;
-  LOG("AUX_CONFIG_LOADED C=5 L=60 R=160 DEFECT=-192 HOLD=+192 RUN_MS=9500; NO MOVEMENT");
+  LOG("AUX_CONFIG_LOADED C=5 L=60 R=157 DEFECT=-192 HOLD=+192 RUN_MS=9500; NO MOVEMENT");
 }
 
 bool auxPrepare(AuxRoute route) {

@@ -84,6 +84,7 @@ void cancelAux(bool release = false) {
 void manualStatus();
 void haltAll(bool fault, const char *reason, bool release = false);
 #include "ManualControl.inc"
+#include "EnvironmentMonitor.inc"
 void haltAll(bool fault, const char *reason, bool release) {
   const bool wasManual = manual.active;
   manual.active = false; if (wasManual) manual.result = "CANCELLED";
@@ -92,6 +93,7 @@ void haltAll(bool fault, const char *reason, bool release) {
   cancelAux(release);
   if (wasManual) manualStatus();
 }
+#include "EstopInput.inc"
 void afterCore(MainCore::State before) {
   if ((MainCore::state == MainCore::FAULT || MainCore::state == MainCore::STOPPED) &&
       MainCore::state != before) cancelAux();
@@ -111,6 +113,7 @@ const char *auxFailure(AuxCore::AuxApiPhase previous) {
   return "AUX_CANCELLED_OR_STATE_MISMATCH";
 }
 void service() {
+  pollEstop(); // Before every actuator/FSM service; closing NC alone never resumes.
   rememberOrigin();
   const MainCore::State before = MainCore::state;
   MainCore::serviceControl();
@@ -243,6 +246,7 @@ bool settingsAllowed() {
   return allOutputsOff() && (stopped || (MainCore::state == MainCore::WAIT_AUX_READY && handoff.phase == NEED_SETTINGS));
 }
 void status() {
+  printEstop();
   LINK_LOG("LINK_STATUS PHASE=%s ORIGIN=%s PASSAGE=%lu INPUT_ALLOWED=%u",
            phaseName(), originName(lastOrigin), handoff.passage, MainCore::state == MainCore::SEEK_TOP);
   LINK_LOG("S1_BEAM_GUARD_SENSOR=%s SCOPE=CAMERA_S1_EJECT_ONLY",
@@ -278,6 +282,7 @@ void help() {
   LINK_LOG("NO automatic physical exit/empty/DB proof; AUX starts AFTER actual MAIN PWM-on for measured arrival window");
 }
 void dispatch(char *line) {
+  pollEstop(); // Recheck the real input immediately before every complete command.
   for (char *p = line; *p; ++p) if (*p >= 'a' && *p <= 'z') *p -= 'a' - 'A';
   char copy[MainCore::LINE_SIZE]; strcpy(copy, line);
   char *tokens[8], *ctx = NULL; uint8_t n = 0;
@@ -287,6 +292,11 @@ void dispatch(char *line) {
   if (n == 1 && (!strcmp(cmd, "STOP") || !strcmp(cmd, "DETACH") || !strcmp(cmd, "BENCH"))) {
     if (!strcmp(cmd, "BENCH")) MainCore::liveMode = false;
     haltAll(false, !strcmp(cmd, "BENCH") ? "BENCH_MANUAL_TAKEOVER" : "USER_STOP", !strcmp(cmd, "DETACH")); return;
+  }
+  // Same Serial owner and line queue; environment commands never consume STOP.
+  if (Environment::handleCommand(line)) return;
+  if (!estopCommandAllowed(cmd, n)) {
+    LINK_LOG("REJECT ESTOP_LATCHED: release button, VERIFYEMPTY, then RESUME"); return;
   }
   if (n == 1 && !strcmp(cmd, "STATUS")) { status(); MainCore::printStatus(); manualStatus(); return; }
   if (n == 1 && !strcmp(cmd, "LINK_STATUS")) { status(); manualStatus(); return; }
@@ -321,15 +331,34 @@ void dispatch(char *line) {
       LINK_LOG("REJECT VERIFYEMPTY: finish/stop motion then inspect actual belt/chute"); return;
     }
     handoff.phase = EMPTY_CONFIRMED;
+    if (estopLatched) estopEmptyVerified = true;
     LINK_LOG("OPERATOR_AUX_EMPTY_ACK PHYSICAL_SENSOR_PROOF=0 NO_AUTOMATIC_RESTART"); return;
   }
   if (n == 1 && !strcmp(cmd, "RESUME")) {
+    if (estopLatched && digitalRead(MainAuxSettings::ESTOP_INPUT_PIN) != LOW) {
+      LINK_LOG("REJECT RESUME: NC ESTOP input still OPEN"); return;
+    }
+    if (estopLatched && (!estopEmptyVerified || handoff.phase != EMPTY_CONFIRMED)) {
+      LINK_LOG("REJECT RESUME: NC ESTOP requires confirmed VERIFYEMPTY after stop"); return;
+    }
     if (!allOutputsOff() || AuxCore::auxApi.phase != AuxCore::API_IDLE || AuxCore::auxAuto.needsEmptyConfirmation ||
         MainCore::liveMode || (MainCore::state != MainCore::STOPPED && MainCore::state != MainCore::FAULT)) {
       LINK_LOG("REJECT RESUME: stopped BENCH + VERIFYEMPTY after cancellation required"); return;
     }
     char resume[] = "resume"; AuxCore::handleLine(resume); // Reuse original explicit resume, no motion.
     MainCore::handleLine(line);
+    if (estopLatched) {
+      const bool confirmed = !AuxCore::stopLatched && AuxCore::auxApi.phase == AuxCore::API_IDLE &&
+          !AuxCore::auxAuto.needsEmptyConfirmation && !MainCore::liveMode && allOutputsOff() &&
+          !strcmp(MainCore::lastReason, "BENCH_RETRY_ACK") &&
+          (MainCore::state == MainCore::IDLE || MainCore::state == MainCore::STOPPED) &&
+          digitalRead(MainAuxSettings::ESTOP_INPUT_PIN) == LOW;
+      if (!confirmed) {
+        LINK_LOG("REJECT ESTOP_RECOVERY_NOT_CONFIRMED: latch retained, no automatic restart"); return;
+      }
+      estopLatched = false; estopEmptyVerified = false;
+      LINK_LOG("ESTOP_LATCH_CLEARED: hardware safety reset is separate; no motion automatically restarted");
+    }
     if (MainCore::state == MainCore::IDLE && !MainCore::cycle.id) {
       handoff = Handoff{}; lastOrigin = UNKNOWN_ORIGIN;
     }
@@ -374,7 +403,9 @@ void begin() {
   // Suppress obsolete standalone help only. No queued motion/servo is created.
   MainCore::logHead = MainCore::logTail = 0; MainCore::droppedLogs = 0;
   AuxCore::logHead = AuxCore::logTail = 0; AuxCore::droppedLogs = 0;
+  beginEstop(); // Fail open at boot; no commands or motion are generated.
   help();
+  Environment::begin();
 }
 void inputFailure(const char *reason) {
   if (active() || manual.active) haltAll(true, reason);
@@ -384,6 +415,7 @@ void inputFailure(const char *reason) {
   }
 }
 void update() {
+  pollEstop();
   service();
   if (MainCore::inputLength && MainCore::elapsedMs(millis(), MainCore::lastInputAt) >= 1000) {
     MainCore::inputLength = 0; MainCore::discardLine = true;
@@ -405,7 +437,7 @@ void update() {
     }
     service();
   }
-  service(); pumpLogs();
+  service(); Environment::update(); pumpLogs();
 }
 }
 #undef LINK_LOG

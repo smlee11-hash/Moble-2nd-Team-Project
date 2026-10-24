@@ -60,7 +60,7 @@ def history_query(values, export=False):
             if (end - start).days + 1 > CSV_MAX_DAYS:
                 raise ApiError("시작일과 종료일을 포함해 최대 31일까지 내보낼 수 있습니다.", 400, "CSV_RANGE_LIMIT")
     for key, options in {
-        "component_type": ("MCP3008", "CAMERA_MODULE"),
+        "component_type": ("MCP3008", "CAMERA_MODULE", "UNKNOWN"),
         "final_judgment": ("PASS", "DEFECT", "HOLD"),
         "execution_status": ("COMPLETED", "PENDING"),
     }.items():
@@ -114,7 +114,7 @@ def validate_history(value, query):
                 bad_contract()
             if query["source"] != "all" and item["source"] != query["source"]:
                 bad_contract()
-            if item["component_type"] not in ("MCP3008", "CAMERA_MODULE") or item["execution_status"] not in ("COMPLETED", "PENDING", "FAULT"):
+            if item["component_type"] not in ("MCP3008", "CAMERA_MODULE", "UNKNOWN") or item["execution_status"] not in ("COMPLETED", "PENDING", "FAULT"):
                 bad_contract()
             if item["final_judgment"] not in (None, "PASS", "DEFECT", "HOLD") or item["raw_final_judgment"] not in (None, "OK", "NG", "UNDECIDABLE"):
                 bad_contract()

@@ -47,7 +47,6 @@ bool IsInspectionPath(const CString& path)
 }
 
 BEGIN_MESSAGE_MAP(CManufacturingHMIDlg, CDialogEx)
-    ON_MESSAGE(WM_APP+46,&CManufacturingHMIDlg::OnOperatorAction)
     ON_WM_PAINT()
     ON_MESSAGE(WM_PRINTCLIENT, &CManufacturingHMIDlg::OnPrintClient)
     ON_WM_ERASEBKGND()
@@ -64,6 +63,7 @@ BEGIN_MESSAGE_MAP(CManufacturingHMIDlg, CDialogEx)
     ON_MESSAGE(WM_APP + 43, &CManufacturingHMIDlg::OnApiReadStopped)
     ON_MESSAGE(WM_APP + 44, &CManufacturingHMIDlg::OnCameraPreviewRequested)
     ON_MESSAGE(WM_APP + 45, &CManufacturingHMIDlg::OnQualityDetailsRequested)
+    ON_MESSAGE(WM_APP + 46, &CManufacturingHMIDlg::OnOperatorAction)
     ON_MESSAGE(WM_APP + 47, &CManufacturingHMIDlg::OnInspectionBrowseRequested)
     ON_MESSAGE(WM_APP + 49,&CManufacturingHMIDlg::OnRecentRefreshRequested)
 END_MESSAGE_MAP()
@@ -554,7 +554,10 @@ void CManufacturingHMIDlg::ApplyRecentEvent(const RecentInspectionEvent& e){
     const auto& first=e.list->items.front();
     const bool statusChanged=previous&&!previous->items.empty()&&previous->items.front().passage==first.passage&&
         (previous->items.front().execution!=first.execution||previous->items.front().judgment!=first.judgment);
-    if(m_data.recentSelectedPassage==first.passage&&m_data.apiInspection&&!statusChanged)return;
+    bool detailUsable=m_data.apiInspection&&!m_data.apiInspectionStale&&m_data.apiResultState==L"RECEIVED";
+    if(m_data.apiInspection)for(const auto& camera:m_data.apiInspection->cameras)
+        if(camera.imageState==L"ERROR"||camera.imageState==L"MISSING")detailUsable=false;
+    if(m_data.recentSelectedPassage==first.passage&&detailUsable&&!statusChanged)return;
     m_data.recentSelectedPassage=first.passage;CString path;path.Format(L"/api/v1/mfc/inspections/%lld",static_cast<long long>(first.passage));
     StartInspectionLookup(m_data.serverBaseUrl,path,true);
 }

@@ -7,7 +7,7 @@ from .api_client import bad_contract
 from .validation import ApiError
 
 KINDS = {"MCP3008": ("MCP_LABEL_MISSING", "MCP_PIN_MISSING"),
-         "CAMERA_MODULE": ("CAM_LENS_MISSING",)}
+         "CAMERA_MODULE": ("CAM_LENS_MISSING",), "UNKNOWN": ()}
 COUNTS = {"inspected": "total_count", "normal": "pass_count", "defect": "defect_count",
           "hold": "hold_count", "pending": "pending_count"}
 
@@ -122,7 +122,10 @@ def validate_statistics(value, query):
         if parsed.utcoffset() != timedelta(0):
             bad_contract()
         snapshot = integer(value["snapshot_max_passage_id"], maximum=2147483647)
-        wanted = [query["component_type"]] if "component_type" in query else list(KINDS)
+        # 기존 2품종 응답과 보류가 추가된 3그룹 응답 모두 허용한다. 수량 합계 검증은 유지한다.
+        wanted = [query["component_type"]] if "component_type" in query else ["MCP3008", "CAMERA_MODULE"]
+        if "component_type" not in query and any(item.get("component_type") == "UNKNOWN" for item in value["components"]):
+            wanted.append("UNKNOWN")
         total = counts(value["counts"])
         summary = components(value["components"], wanted)
         sum_counts([item["counts"] for item in summary.values()], total)

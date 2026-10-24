@@ -116,7 +116,7 @@ namespace
         if (camera.status == L"PASS" || camera.status == L"PENDING" || camera.status == L"NOT_REQUIRED")
             Require(camera.missingPins.empty() && camera.defectCodes.empty(), role + L" 검사 상태와 불량 정보가 모순됩니다.");
 
-        const bool unusedSide = result.componentType == L"CAMERA_MODULE" && index != 0;
+        const bool unusedSide = (result.componentType == L"CAMERA_MODULE" || result.componentType == L"UNKNOWN") && index != 0;
         Require(unusedSide ? camera.status == L"NOT_REQUIRED" : camera.status != L"NOT_REQUIRED",
             role + L" 검사 구성과 NOT_REQUIRED 상태가 일치하지 않습니다.");
 
@@ -157,7 +157,7 @@ bool ParseInspectionJson(const CString& json, ApiInspectionSnapshot& output, CSt
             result.passageId = static_cast<std::int64_t>(number);
         }
         result.componentType = StringField(object, L"component_type");
-        Require(In(result.componentType, { L"MCP3008", L"CAMERA_MODULE" }), L"알 수 없는 제품 종류");
+        Require(In(result.componentType, { L"MCP3008", L"CAMERA_MODULE", L"UNKNOWN" }), L"알 수 없는 제품 종류");
         result.executionStatus = StringField(object, L"execution_status");
         Require(In(result.executionStatus, { L"COMPLETED", L"PENDING", L"FAULT" }), L"알 수 없는 검사 실행 상태");
         const auto finalValue = Field(object, L"final_judgment");

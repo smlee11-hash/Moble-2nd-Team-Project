@@ -53,6 +53,7 @@ int main() {
     run("boot defaults with no automatic actuation",[]{
       // Exercise real initialized defaults before fixture reset replaces them.
       std::fill(std::begin(hostInputs),std::end(hostInputs),HIGH);
+      hostInputs[26]=LOW; // Released NC contact connected, same physical baseline as current firmware.
       I::begin(); tick(110);
       CHECK(M::state==M::IDLE && M::labelPolicy==M::INSPECT_SIDE);
       CHECK(I::transferMs[0]==8000 && I::transferMs[1]==4500);

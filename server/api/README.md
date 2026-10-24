@@ -1,3 +1,15 @@
+# 2026-10-24 — 결합본 API / PC·Pi 공통 C# 소스
+
+UNKNOWN + TOP HOLD PNG + 측면 NOT_REQUIRED를 저장·조회한다. DB 원시 제품 UNKNOWN/판정 UNDECIDABLE과 API HOLD를 대응하고 새 DDL은 없다. 확대/핀 검출 PNG는 검사 PC가 생성하며 서버는 수신·저장·조회한다. [2·3·4 결합·검증](../../docs/COMBINED_234_RELEASE_20261024.md).
+
+**미사용 참고:** Services/MfcInspectionService.cs는 DI/실행에 사용하지 않는다. 실제 조회는 InspectionQueryService→Repository→InspectionResultMapper다. **최종 판정 DEFECT→HOLD→PASS**, 개별 채널 HOLD 보존. **담당자 요청 추가 기능:** Flask 기간·조건 CSV, MFC DB 최근50건 목록은 유지한다.
+
+PC 실행 방식은 유지한다. Pi에서는 Linux ARM64로 별도 빌드하고 실제 DB/경로 설정을 사용한다. Git 게시만으로 Pi API가 교체되지는 않는다.
+
+## 2026-10-24 — UNKNOWN TOP 보류 저장·조회
+
+기존 저장 API가 UNKNOWN + TOP HOLD + 실제 PNG + LEFT/RIGHT NOT_REQUIRED를 추가로 허용한다. 기존 DB에는 제품 UNKNOWN/판정 UNDECIDABLE, API에는 HOLD로 대응한다. 새 테이블/컬럼은 없다. 최신/최근/상세/이력/통계와 같은 ID 재전송을 검증했다. [전체 변경](../../docs/CURRENT_UNKNOWN_FIX_20261024.md). 실제 Pi 배포는 아직이다. 기존 C#·ASP.NET Core 구조와 DEFECT 우선 규칙은 유지한다.
+
 > **실행 대상 / 통합 담당자 확인**
 > 이 폴더는 PC·Pi 공통 API 소스다. 기존 PC용 VS/Windows 실행 방식은 유지한다. Pi 전용 설정을 PC 설정에 덮어쓰지 않는다.
 > Pi에서는 이 소스를 Linux ARM64로 별도 빌드한 USB 묶음을 사용한다. 설치·이미지 경로·DB 접속·수동 실행·선택적 systemd 설정은 `../pi_migration/README.md`를 따른다. 실제 Pi 배포는 아직이다.

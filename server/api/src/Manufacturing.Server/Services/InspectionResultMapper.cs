@@ -11,6 +11,7 @@ public sealed class InspectionResultMapper
     public MfcInspectionResponse FromDatabase(PassageResponse passage)
     {
         bool module = passage.ComponentType == "RASPBERRY_PI_CAMERA_MODULE";
+        bool topOnly = module || passage.ComponentType == "UNKNOWN";
         var cameras = new[]
         {
             "TOP",
@@ -20,7 +21,7 @@ public sealed class InspectionResultMapper
         {
             var results = passage.Results.Where(r => r.Position == role).ToArray();
             if (results.Length == 0)
-                return new MfcCameraResponse(role, module && role != "TOP" ? "NOT_REQUIRED" : "PENDING", [], [], null, null, null);
+                return new MfcCameraResponse(role, topOnly && role != "TOP" ? "NOT_REQUIRED" : "PENDING", [], [], null, null, null);
             // 중복 항목은 임의 선택하지 않는다. 현재 계약은 카메라별 결과 1건이다.
             if (results.Length != 1)
                 return new MfcCameraResponse(role, "HOLD", [], [], null, null, "같은 카메라의 결과가 여러 건입니다. 항목 통합 규칙을 확인해 주세요.");

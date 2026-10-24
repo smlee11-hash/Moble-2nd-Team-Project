@@ -383,8 +383,13 @@ void CHmiApiImage::SetInspection(const ApiInspectionSnapshot* snapshot, const Ap
     const CString status = valid ? camera->status : CString();
     const CString imageState = valid ? camera->imageState : CString();
     const CString url = valid ? camera->imageUrl : CString();
+    // A live inspection owns its encoded bytes before it has a DB URL. STOP or
+    // an invalidated request must hide these pixels; DB history can retain its
+    // explicitly labelled last successful image for the same exact binding.
+    const bool local = valid && snapshot->dataSource == L"LOCAL_INSPECTION";
     const bool permitted = valid && (status == L"PASS" || status == L"DEFECT" || status == L"HOLD")
-        && !url.IsEmpty() && imageState != L"NONE" && imageState != L"NOT_REQUIRED";
+        && (local || !url.IsEmpty()) && (!local || !stale)
+        && imageState != L"NONE" && imageState != L"NOT_REQUIRED";
     const bool demo = valid && snapshot->dataSource == L"DEMO";
     const auto bytes = permitted ? camera->imageBytes : nullptr;
     bool changed = !sameBinding || m_imageState != imageState || m_demo != demo || m_stale != stale;
@@ -432,11 +437,12 @@ void CHmiApiImage::SetInspection(const ApiInspectionSnapshot* snapshot, const Ap
 
     CString notice, badge;
     if (!valid) notice = L"이미지 대기";
+    else if (local && stale) notice = L"현재 검사 무효화 · 이전 이미지 숨김";
     else if (status == L"NOT_REQUIRED" || status == L"NOT_APPLICABLE") notice = L"해당 없음 (N/A)";
     else if (status == L"PENDING") notice = L"검사 대기";
     else if (status == L"ERROR") notice = L"검사 오류";
     else if (!m_decodeError.IsEmpty()) notice = m_decodeError;
-    else if (url.IsEmpty() || imageState == L"NONE" || imageState == L"MISSING") notice = L"이미지 없음";
+    else if ((!local && url.IsEmpty()) || imageState == L"NONE" || imageState == L"MISSING") notice = L"이미지 없음";
     else if (imageState == L"ERROR") notice = L"이미지 수신 실패";
     else if (m_image.IsNull()) notice = stale ? L"이미지 확인 불가" : L"이미지 수신 중";
     if (m_lastImage)

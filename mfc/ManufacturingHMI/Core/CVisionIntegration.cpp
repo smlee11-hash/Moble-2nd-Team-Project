@@ -125,7 +125,7 @@ void CVisionIntegration::Publish(const integration::Reply& result){
         if(!result.finalization_pending()){
             snapshot->executionStatus=L"COMPLETED";
             snapshot->finalJudgment=defect?L"DEFECT":hold?L"HOLD":L"PASS";
-        } // Server bundle-defect-first-v1; raw channels and MCU routing stay unchanged.
+        } // 사용자 확정 DEFECT → HOLD → PASS. 채널별 HOLD와 MCU 분류 원문은 보존한다.
     }
     const std::string states[]={result.top,result.left,result.right};
     const std::vector<unsigned char>* images[]={&result.top_png,&result.left_png,&result.right_png};
@@ -133,7 +133,7 @@ void CVisionIntegration::Publish(const integration::Reply& result){
         if(!result.completed&&result.context.view=="SIDE_LEFT_RIGHT"&&i==0)continue;
         auto& c=snapshot->cameras[i];c=ApiCameraResult();c.role=i==0?L"TOP":i==1?L"LEFT":L"RIGHT";
         c.status=states[i].empty()?L"PENDING":Wide(states[i]);
-        if(result.completed&&result.product=="CAMERA_MODULE"&&i)c.status=L"NOT_REQUIRED";
+        if(result.completed&&(result.product=="CAMERA_MODULE"||result.product=="UNKNOWN")&&i)c.status=L"NOT_REQUIRED";
         if(!result.completed)c.status=L"ERROR";
         if(!images[i]->empty()){
             c.imageBytes=std::make_shared<const std::vector<BYTE>>(*images[i]);c.imageState=L"READY";
@@ -152,7 +152,7 @@ void CVisionIntegration::Publish(const integration::Reply& result){
     m_data.liveStorageText=!result.completed?L"검사 실행 오류 · DB 저장 미시도":
         result.storage_note.empty()?L"전송 준비 · 저장 응답 전":Wide(result.storage_note);
     if(result.storage_note.find("Required MCP SIDE")==0)m_data.liveStorageText=L"MCP 측면 검사 대기 · DB 저장 미시도";
-    if(result.product=="UNKNOWN")m_data.liveStorageText=L"품종 미확정 · DB 저장 미시도";
+    if(result.product=="UNKNOWN"&&result.upload)m_data.liveStorageText=L"보류 검사 · 이미지 저장 응답 대기";
     if(result.storage_note.find("work_order_id")==0)m_data.liveStorageText=L"작업 번호 미설정 · DB 저장 미시도";
     if(result.upload&&!m_api)m_data.liveStorageText=L"API 전송 비활성 · DB 저장 미시도";
     if(result.storage_note.find("STORAGE_BLOCKED:")==0){

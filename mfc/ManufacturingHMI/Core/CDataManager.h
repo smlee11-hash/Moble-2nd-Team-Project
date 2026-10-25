@@ -32,13 +32,15 @@ public:
 
     bool ApplyEnvironmentLine(const std::string&, ULONGLONG now);
     CString EnvironmentSettingsBlockedReason() const;
+    CString EnvironmentAppliedThresholdsText() const;
+    void InvalidateEnvironmentThresholds(const CString& reason);
     CString EstopBlockedReason(bool allowRecoveryLatch=false) const;
     bool environmentProtocol=false, environmentApplyUncertain=false;
     Environment::History environmentHistory{300};
     ULONGLONG environmentLastReceivedTick=0;
     CString environmentLastEvent;
     std::deque<CString> environmentEvents;
-    // HMI preview settings only. The Arduino owns the live alarm thresholds.
+    // Last explicitly submitted editor values, separate from ACK-confirmed MCU values.
     double environmentPreviewWarnTemp=28.0, environmentPreviewWarnHumidity=65.0;
     double environmentPreviewCriticalTemp=35.0, environmentPreviewCriticalHumidity=80.0;
     struct EnvironmentAuditEntry {
@@ -56,6 +58,10 @@ public:
     bool environmentAwaitingAck=false;
     ULONGLONG environmentSentTick=0;
     double environmentRequested[4]={28.0,65.0,35.0,80.0};
+    double environmentConfirmed[4]={0.0,0.0,0.0,0.0};
+    bool environmentThresholdsConfirmed=false;
+    unsigned environmentConfirmedEpoch=0;
+    std::uint64_t environmentConfirmedGeneration=0;
     CQualityMonitor quality;
     CString productionScope;
     bool apiEverConnected=false;
@@ -149,6 +155,8 @@ public:
     bool MegaOutputsOff() const;
     CString ManualBlockedReason() const;
     void ReleaseAfterMegaClear();
+    bool ContinuousRunFresh(ULONGLONG now) const;
+    void InvalidateContinuousRun(bool resetSupport=false);
     bool CanRequestStop() const { return machine.connected; }
     void SetApiConnected(bool);
     // UI requests spanning either connection can cancel on a link bounce.

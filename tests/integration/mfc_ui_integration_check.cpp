@@ -15,11 +15,32 @@
 #include <fstream>
 #include <atlimage.h>
 namespace fs=std::filesystem;
+namespace {
+// Destroy HWNDs while the dialog's members are still alive, including on exceptions.
+class FixtureWindowLifetime {
+    CWnd& window;
+public:
+    explicit FixtureWindowLifetime(CWnd& value):window(value){}
+    ~FixtureWindowLifetime(){if(window.GetSafeHwnd())window.DestroyWindow();}
+};
+}
 class CHmiUiSmokeApp : public CWinApp {
     bool confirmManualFixture=false;
     int failures=0,total=0; std::ofstream log;
     void Observe(bool value,const char* name) {++total;if(!value)++failures;log<<(value?"PASS ":"FAIL ")<<name<<std::endl;}
     void Text(const char* key,const CString& value) {CW2A utf8(value,CP_UTF8);log<<key<<": "<<static_cast<const char*>(utf8)<<std::endl;}
+    void FailAt(const wchar_t* phase){
+        wchar_t requested[64]{};
+        if(GetEnvironmentVariableW(L"MOBLE_UI_TEST_FAIL_AT",requested,64)&&CString(requested)==phase)
+            throw std::runtime_error("INJECTED_UI_FAILURE");
+    }
+    template<class Predicate>void WaitForInspection(Predicate ready,const char* name){
+        // Saved-image inference may take longer under parallel diagnostic load.
+        // This changes only the harness wait; the adapter's 25s deadline remains active.
+        const auto until=GetTickCount64()+30000;
+        do{if(ready())return;std::this_thread::sleep_for(std::chrono::milliseconds(2));}while(GetTickCount64()<until);
+        throw std::runtime_error(name);
+    }
     void Capture(CWnd& window,const wchar_t* name){
         CRect rect;window.GetClientRect(rect);CImage image;image.Create(rect.Width(),rect.Height(),32);
         HDC dc=image.GetDC();window.ShowWindow(SW_SHOWNOACTIVATE);window.UpdateWindow();
@@ -72,23 +93,62 @@ class CHmiUiSmokeApp : public CWinApp {
         CEnvironmentDlg environment(data,commands,&owner);
         Check(environment.Create(IDD_ENVIRONMENT_DLG,&owner),"environment UI fixture Create");
         environment.ShowWindow(SW_HIDE);environment.Refresh();
-        Observe(environment.GetDlgItem(2761)->IsWindowEnabled(),"fresh_stopped_ENV_enables_real_apply_button");
+        Observe(environment.GetDlgItem(2757)->IsWindowEnabled()&&!environment.GetDlgItem(2761),"one_environment_save_button_replaces_preview_and_apply_split");
+        s.mode=L"LIVE";s.reportedMcuState=s.state=L"WAIT_SIDE_RESULT";s.mcuPassage=9;s.inspectionBusy=true;environment.Refresh();
+        Observe(environment.GetDlgItem(2757)->IsWindowEnabled(),"environment_save_enabled_during_live_inspection");
         environment.SetDlgItemText(2753,L"30.0");
-        confirmManualFixture=true;environment.SendMessage(WM_COMMAND,MAKEWPARAM(2761,BN_CLICKED));confirmManualFixture=false;
+        environment.SendMessage(WM_COMMAND,MAKEWPARAM(2757,BN_CLICKED));
         Observe(writes.size()==1&&writes[0]==L"ENV_SET,30.0,65.0,35.0,80.0","environment_UI_queues_existing_strict_ENV_SET_command");
         Observe(commands.IsPending()&&!data.environmentAwaitingAck,"UI_apply_queue_is_not_MCU_success");
         commands.ObserveSerialEvent({SerialEvent::Kind::Line,1,1,"ENV_ACK,SET,30.0,65.0,35.0,80.0"});
         Observe(commands.IsPending(),"UI_prewrite_ACK_cannot_complete_environment_apply");
         commands.ObserveSerialEvent({SerialEvent::Kind::Written,1,2,"ENV_SET,30.0,65.0,35.0,80.0"});
-        environment.Refresh();Observe(data.environmentAwaitingAck&&!environment.GetDlgItem(2761)->IsWindowEnabled(),"UI_written_ENV_waits_for_ACK_and_blocks_duplicates");
+        environment.Refresh();Observe(data.environmentAwaitingAck&&!environment.GetDlgItem(2757)->IsWindowEnabled(),"UI_written_ENV_waits_for_ACK_and_blocks_duplicates");
         commands.ObserveSerialEvent({SerialEvent::Kind::Line,1,3,"ENV_ACK,SET,31.0,65.0,35.0,80.0"});
         Observe(commands.IsPending(),"UI_mismatched_ENV_ACK_never_confirms_apply");
         commands.ObserveSerialEvent({SerialEvent::Kind::Line,1,4,"ENV_ACK,SET,30.0,65.0,35.0,80.0"});
         environment.Refresh();CString notice;environment.GetDlgItemText(2760,notice);
         Observe(!commands.IsPending()&&commands.Last().phase==L"REPORT_RECEIVED"&&notice==data.environmentApplyNotice,"UI_matching_ENV_ACK_publishes_actual_confirmation");
+        CString applied;environment.GetDlgItemText(2707,applied);
+        Observe(data.environmentThresholdsConfirmed&&applied.Find(L"30.0")>=0&&applied.Find(L"65.0")>=0,"UI_displays_exact_confirmed_values_separately_from_editors");
         s.estopSupported=s.estopKnown=s.estopOpen=true;s.estopTick=GetTickCount64();environment.Refresh();
-        Observe(!environment.GetDlgItem(2761)->IsWindowEnabled()&&writes.size()==1,"UI_NC_OPEN_blocks_further_environment_apply_without_motion");
+        Observe(environment.GetDlgItem(2757)->IsWindowEnabled()&&writes.size()==1,"UI_environment_setting_is_independent_from_NC_motion_interlock");
+        data.ApplyEnvironmentLine("ENV_READY,DHT11,MEGA_INTEGRATED,115200",GetTickCount64());environment.Refresh();
+        environment.GetDlgItemText(2707,applied);environment.GetDlgItemText(2760,notice);
+        Observe(!data.environmentThresholdsConfirmed&&applied.Find(L"미확인")>=0&&!environment.GetDlgItem(2757)->IsWindowEnabled()&&writes.size()==1,
+            "UI_reboot_invalidates_applied_values_waits_for_ENV_and_never_auto_resends");
         environment.DestroyWindow();commands.SetSerialSender({});
+    }
+    void ContinuousUi(CManufacturingHMIDlg& dialog){
+        auto& data=dialog.m_data;auto& s=data.machine;std::vector<CString> writes;
+        dialog.m_commands.SetSerialSender([&](const CString& line){writes.push_back(line);return true;});
+        data.SetSerialLink(true,7);BindFixtureSession(data,"CONT_UI",GetTickCount64());
+        Apply(data,"STATUS STATE=WAIT_PRODUCT MODE=LIVE SESSION=CONT_UI PASSAGE=0 REQUEST=0",GetTickCount64());
+        Apply(data,"MAIN_PWM=128 PWM_SETTING=128 INPUT_ALLOWED=1 REASON=RUN LOG_DROPPED=0",GetTickCount64());
+        Apply(data,"RUN_STATUS V=1 ENABLED=1 INPUT_ALLOWED=1 PHASE=WAIT_PRODUCT SESSION=CONT_UI PASSAGE=0",GetTickCount64());
+        auto* config=static_cast<CConfigDlg*>(dialog.m_pages[1].get());
+        auto* page=static_cast<CMonitoringDlg*>(dialog.m_pages[0].get());
+        config->Refresh();page->Refresh();CString state;page->GetDlgItemText(CMonitoringDlg::ReadinessReason,state);
+        Observe(data.ContinuousRunFresh(GetTickCount64())&&state.Find(L"투입 가능")>=0,"continuous_wait_displays_actual_MCU_input_permission");
+        Observe(!(config->GetDlgItem(2492)->GetStyle()&WS_VISIBLE)&&!(page->GetDlgItem(2181)->GetStyle()&WS_VISIBLE),"continuous_firmware_removes_per_cycle_next_click_from_general_UI");
+        Observe(!(config->GetDlgItem(2493)->GetStyle()&WS_VISIBLE)&&!(page->GetDlgItem(2182)->GetStyle()&WS_VISIBLE),"continuous_general_UI_uses_prepare_for_recovery");
+        Observe(!config->GetDlgItem(2491)->IsWindowEnabled()&&!dialog.m_commands.CanSubmit(L"AUTO_START"),"running_UI_disallows_duplicate_prepare_and_START");
+        Apply(data,"STATE=RUN_AUX_FINISH_WAIT SESSION=CONT_UI PASSAGE=1 MOTOR_PWM=128",GetTickCount64());
+        Apply(data,"RUN_STATUS V=1 ENABLED=1 INPUT_ALLOWED=0 PHASE=AUX_FINISH_WAIT SESSION=CONT_UI PASSAGE=1",GetTickCount64());
+        config->Refresh();page->Refresh();page->GetDlgItemText(CMonitoringDlg::ReadinessReason,state);
+        Observe(state.Find(L"보조 배출 중")>=0&&state.Find(L"메인 운전 유지")>=0&&state.Find(L"투입 대기")>=0,"auxiliary_completion_wait_keeps_main_running_with_no_next_product_prompt");
+        Observe(page->m_flow.ActiveStep()==4,"continuous_auxiliary_wait_remains_in_sorting_stage");
+        dialog.SwitchPage(0);Capture(dialog,L"ui-continuous.png");
+        Apply(data,"STATE=RUN_SENSOR_CLEAR_WAIT SESSION=CONT_UI PASSAGE=1 MOTOR_PWM=128",GetTickCount64());
+        Apply(data,"RUN_STATUS V=1 ENABLED=1 INPUT_ALLOWED=0 PHASE=SENSOR_CLEAR_WAIT SESSION=CONT_UI PASSAGE=1",GetTickCount64());
+        page->Refresh();page->GetDlgItemText(CMonitoringDlg::ReadinessReason,state);
+        Observe(state.Find(L"자동 허용")>=0&&state.Find(L"회차 마무리")>=0,"sensor_settle_wait_is_not_a_false_input_permission");
+        data.MarkSerialStopRequested();Apply(data,"STATE=STOPPED SESSION=CONT_UI PASSAGE=1 MOTOR_PWM=0",GetTickCount64());
+        Apply(data,"RUN_STATUS V=1 ENABLED=0 INPUT_ALLOWED=0 PHASE=IDLE SESSION=CONT_UI PASSAGE=1",GetTickCount64());
+        page->Refresh();page->GetDlgItemText(CMonitoringDlg::ReadinessReason,state);
+        Observe(!s.continuousEnabled&&state.Find(L"투입 가능")<0,"STOP_immediately_removes_continuous_input_prompt");
+        Observe(writes.empty(),"continuous_state_refresh_never_issues_next_START_CLEAR_or_VERIFYEMPTY");
+        dialog.m_commands.SetSerialSender({});data.SetSerialLink(false,7);s.stopRequested=false;s.state=L"UNKNOWN";
     }
     void WorkApiUi(const CString& base){
         Check(base.Left(17)==L"http://127.0.0.1:","hidden work UI requires isolated API");
@@ -140,6 +200,7 @@ public:
             Observe(Int01OriginalChecks()==0,"original_94_memory_serial_regressions");
             CManufacturingHMIDlg dialog(nullptr,true);m_pMainWnd=&dialog;
             Check(dialog.Create(CManufacturingHMIDlg::IDD),"hidden MFC Create");dialog.ShowWindow(SW_HIDE);
+            FixtureWindowLifetime dialogWindow(dialog);
             Observe(!dialog.IsWindowVisible(),"hidden_UI_only");
             auto* configuration=dialog.m_pages[1].get();
             Observe(configuration->GetDlgItem(2491)&&configuration->GetDlgItem(2493),"grouped_operator_actions_in_config");
@@ -156,11 +217,12 @@ public:
             auto* environment=dialog.m_pages[2].get();
             Observe(environment->GetDlgItem(2750)&&environment->GetDlgItem(2751),"ZIP_two_graphs_retained");
             Observe(environment->GetDlgItem(2758)&&environment->GetDlgItem(2759),"ZIP_CSV_exports_retained");
-            Observe(environment->GetDlgItem(2761)&&!environment->GetDlgItem(2761)->IsWindowEnabled(),"v03_ENV_SET_unlinked_never_sent");
+            Observe(environment->GetDlgItem(2757)&&!environment->GetDlgItem(2757)->IsWindowEnabled()&&!environment->GetDlgItem(2761),"ENV_save_unlinked_disabled_and_old_apply_button_removed");
             Observe(dialog.m_qualityDialog!=nullptr,"ZIP_quality_notice_dialog_retained");
             Capture(advanced,L"ui-advanced.png");advanced.DestroyWindow();
             ManualUi(dialog);
             EnvironmentUi(dialog);
+            ContinuousUi(dialog);
             auto* cfg=static_cast<CConfigDlg*>(configuration);
             auto* browse=static_cast<CMonitoringDlg*>(dialog.m_pages[0].get());
             CString browsePath,browseError;
@@ -174,7 +236,7 @@ public:
                 dialog.SetWindowPos(nullptr,0,0,size.cx,size.cy,SWP_NOMOVE|SWP_NOZORDER);
                 for(int index=0;index<3;++index){dialog.SwitchPage(index);CWnd* page=dialog.m_pages[index].get();CRect bounds;page->GetClientRect(bounds);
                     page->SendMessage(WM_VSCROLL,SB_BOTTOM);
-                    for(unsigned id:index==0?std::initializer_list<unsigned>{2180,2181,2182}:index==1?std::initializer_list<unsigned>{2491,2492,2493,2494}:std::initializer_list<unsigned>{2757,2758,2759,2761}){
+                    for(unsigned id:index==0?std::initializer_list<unsigned>{2180,2181,2182}:index==1?std::initializer_list<unsigned>{2491,2492,2493,2494}:std::initializer_list<unsigned>{2757,2758,2759}){
                         CRect control;page->GetDlgItem(id)->GetWindowRect(control);page->ScreenToClient(control);
                         Observe(bounds.PtInRect(control.TopLeft())&&control.bottom<=bounds.bottom&&control.right<=bounds.right,"operator_controls_reachable_with_scroll_at_minimum_and_normal_window");
                     }
@@ -199,7 +261,7 @@ public:
             dialog.PumpInspection();
             auto pipeline=std::make_unique<CVisionIntegration>(data,serial);
             BindMockWork(data,root,L"CAMERA_MODULE");
-            Wait([&]{data.work.receivedTick=GetTickCount64();pipeline->Pump();return data.liveVision&&data.liveVision->executionStatus==L"COMPLETED";},"actual saved TOP result");
+            WaitForInspection([&]{data.work.receivedTick=GetTickCount64();pipeline->Pump();return data.liveVision&&data.liveVision->executionStatus==L"COMPLETED";},"actual saved TOP result");
             Wait([&]{return memory->Last()=="TOP_RESULT PC_FIXTURE 1 1 CAMERA_MODULE PASS\n";},"TOP memory send");
             Observe(data.liveVision->finalJudgment==L"PASS","integrated_actual_TOP_PASS");
             Observe(data.pcInspectionOwner,"integrated_owner_active");
@@ -258,21 +320,27 @@ public:
             // Separate fresh app fixture: reconnect alone must never clear STOP.
             CManufacturingHMIDlg mcpDialog(nullptr,true);m_pMainWnd=&mcpDialog;
             Check(mcpDialog.Create(CManufacturingHMIDlg::IDD),"fresh hidden MCP dialog");mcpDialog.ShowWindow(SW_HIDE);
+            FixtureWindowLifetime mcpWindow(mcpDialog);
             SetEnvironmentVariableW(L"MOBLE_PIPELINE_CONFIG",ini.c_str());auto& mcpData=mcpDialog.m_data;
             auto freshChannel=std::make_unique<MemoryChannel>();auto* freshMemory=freshChannel.get();
             CSerialManager freshSerial(std::move(freshChannel));
             Check(freshSerial.Connect(L"MEMORY",115200),"fresh MCP memory fixture");mcpData.SetSerialLink(true,freshSerial.Generation());BindFixtureSession(mcpData,"MCP_FIXTURE",GetTickCount64());
             Apply(mcpData,"STATUS STATE=WAIT_TOP_RESULT MODE=BENCH SESSION=MCP_FIXTURE PASSAGE=2 REQUEST=3",GetTickCount64());
             Apply(mcpData,"INSPECT SESSION=MCP_FIXTURE PASSAGE=2 REQUEST=3 VIEW=TOP PRODUCT=UNKNOWN",GetTickCount64());
-            pipeline=std::make_unique<CVisionIntegration>(mcpData,freshSerial);
+            // This adapter must be destroyed before freshSerial and mcpDialog,
+            // including when inference/decoding assertions throw. Reusing the
+            // earlier fixture's unique_ptr violated that order on exception unwind.
+            auto mcpPipeline=std::make_unique<CVisionIntegration>(mcpData,freshSerial);
             BindMockWork(mcpData,root,L"MCP3008");
-            Wait([&]{mcpData.work.receivedTick=GetTickCount64();pipeline->Pump();mcpDialog.PumpInspection();return mcpData.currentInspection.phase==L"COMPLETED";},"MCP TOP completion");
+            mcpPipeline->Pump();FailAt(L"MCP_TOP_PENDING");
+            WaitForInspection([&]{mcpData.work.receivedTick=GetTickCount64();mcpPipeline->Pump();mcpDialog.PumpInspection();return mcpData.currentInspection.phase==L"COMPLETED";},"MCP TOP completion");
             Observe(mcpData.currentInspection.inspection->componentType==L"MCP3008","new_passage_product_replaced");
             Observe(mcpData.currentInspection.inspection->executionStatus==L"PENDING"&&mcpData.currentInspection.inspection->finalJudgment.IsEmpty(),"MCP_TOP_not_final_PASS");
             Observe(mcpData.currentInspection.inspection->cameras[1].status==L"PENDING","MCP_side_wait_not_camera_NOT_REQUIRED");
             Apply(mcpData,"STATUS STATE=WAIT_SIDE_RESULT MODE=BENCH SESSION=MCP_FIXTURE PASSAGE=2 REQUEST=4",GetTickCount64());
             Apply(mcpData,"INSPECT SESSION=MCP_FIXTURE PASSAGE=2 REQUEST=4 VIEW=SIDE_LEFT_RIGHT PRODUCT=MCP3008",GetTickCount64());
-            Wait([&]{mcpData.work.receivedTick=GetTickCount64();pipeline->Pump();mcpDialog.PumpInspection();return mcpData.currentInspection.context.request==4&&mcpData.currentInspection.phase==L"COMPLETED";},"MCP SIDE completion");
+            mcpPipeline->Pump();FailAt(L"MCP_SIDE_PENDING");
+            WaitForInspection([&]{mcpData.work.receivedTick=GetTickCount64();mcpPipeline->Pump();mcpDialog.PumpInspection();return mcpData.currentInspection.context.request==4&&mcpData.currentInspection.phase==L"COMPLETED";},"MCP SIDE completion");
             auto* mcpPage=static_cast<CMonitoringDlg*>(mcpDialog.m_pages[0].get());mcpPage->Refresh();mcpPage->GetDlgItemText(CMonitoringDlg::InspectionTitle,title);
             Observe(title.Find(mcpData.currentInspection.inspection->inspectionId)>=0,"MCP_SIDE_UI_same_inspection_identity");
             Observe(mcpData.currentInspection.inspection->cameras[0].status==L"PASS","MCP_SIDE_retains_TOP_PASS");
@@ -280,17 +348,19 @@ public:
             for(UINT id:{CMonitoringDlg::TopImage,CMonitoringDlg::LeftImage,CMonitoringDlg::RightImage}){
                 auto* shown=static_cast<CHmiApiImage*>(mcpPage->GetDlgItem(id));Observe(shown&&shown->HasLoadedImage(),"MCP_channel_image_decoded");}
             Observe(!mcpData.apiInspection,"MCP_pipeline_does_not_overwrite_DB_query");
-            pipeline->Cancel();pipeline.reset();
+            FailAt(L"MCP_SIDE_COMPLETE");
+            mcpPipeline->Cancel();mcpPipeline.reset();
             Apply(mcpData,"STATUS STATE=WAIT_TOP_RESULT MODE=BENCH SESSION=MCP_FIXTURE PASSAGE=3 REQUEST=5",GetTickCount64());
             Apply(mcpData,"INSPECT SESSION=MCP_FIXTURE PASSAGE=3 REQUEST=5 VIEW=TOP PRODUCT=UNKNOWN",GetTickCount64());
             ULONGLONG clock=100;
-            pipeline=std::make_unique<CVisionIntegration>(mcpData,freshSerial,[&]{return clock;});
-            pipeline->Pump();clock+=25000;mcpData.work.receivedTick=GetTickCount64();pipeline->Pump();mcpDialog.PumpInspection();
+            mcpPipeline=std::make_unique<CVisionIntegration>(mcpData,freshSerial,[&]{return clock;});
+            mcpPipeline->Pump();FailAt(L"MCP_TIMEOUT_PENDING");
+            clock+=25000;mcpData.work.receivedTick=GetTickCount64();mcpPipeline->Pump();mcpDialog.PumpInspection();
             Wait([&]{return freshMemory->Last()=="INSPECT_ERROR MCP_FIXTURE 3 5\n";},"bounded PC inspection timeout");
             Observe(mcpData.currentInspection.phase==L"ERROR"&&mcpData.currentInspection.inspection->executionStatus==L"FAULT","deadline_is_execution_error_not_quality_HOLD");
-            const auto afterTimeout=freshMemory->Writes();for(int i=0;i<10;++i)pipeline->Pump();
+            const auto afterTimeout=freshMemory->Writes();for(int i=0;i<10;++i)mcpPipeline->Pump();
             Observe(freshMemory->Writes()==afterTimeout,"expired_inspection_no_automatic_retry");
-            pipeline->Cancel();freshSerial.Disconnect();pipeline.reset();
+            mcpPipeline->Cancel();freshSerial.Disconnect();mcpPipeline.reset();
             mcpDialog.DestroyWindow();m_pMainWnd=nullptr;SetEnvironmentVariableW(L"MOBLE_PIPELINE_CONFIG",nullptr);
         }catch(const std::exception& e){++failures;log<<"HARNESS_ERROR "<<e.what()<<std::endl;}
         log<<"SUMMARY checks="<<total<<" compatibility_failures="<<failures<<"; memory Serial / saved image / MFC UI fixture only"<<std::endl;

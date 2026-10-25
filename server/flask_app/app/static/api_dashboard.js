@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const labels = {OK:"정상 · OK", NG:"불량 · NG", UNDECIDABLE:"판정불가", PASS:"정상", DEFECT:"불량", HOLD:"보류", PENDING:"검사 대기", COMPLETED:"검사 완료", NOT_REQUIRED:"검사 대상 아님", ERROR:"실행 오류", FAULT:"설비·실행 오류"};
   const roles = {TOP:"상부 · TOP", LEFT:"좌측 · LEFT", RIGHT:"우측 · RIGHT"};
-  const components = {MCP3008:"MCP3008", CAMERA_MODULE:"Pi 카메라 모듈", RASPBERRY_PI_CAMERA_MODULE:"Pi 카메라 모듈"};
+  const components = {UNKNOWN:"보류", MCP3008:"MCP3008", CAMERA_MODULE:"Pi 카메라 모듈", RASPBERRY_PI_CAMERA_MODULE:"Pi 카메라 모듈"};
   const sourceText=data=>preview?'가상 UI 예시 · DB 미저장':data.inspection_source_available?({VISION_PC:'실제 검출 · VISION_PC',SIMULATOR:'시험 기록 · SIMULATOR',DEMO:'시험 기록 · DEMO'}[data.passage.source]||'출처: '+data.passage.source):'출처 미제공';
   const defectLabels = {MCP_PIN_MISSING:"핀 누락", MCP_LABEL_MISSING:"라벨 누락", CAM_LENS_MISSING:"렌즈 누락"};
   const preview = document.body.dataset.mode === 'preview';

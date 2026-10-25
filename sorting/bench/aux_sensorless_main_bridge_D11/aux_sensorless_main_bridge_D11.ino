@@ -523,6 +523,20 @@ bool mainAuxMotorFinished() {
   return auxIsDone(); // PWM OFF after 8 s, NOT verified product arrival/exit
 }
 
+// Continuous integrated LIVE mode has a different completion contract from
+// auxConfirmEmpty(): release a normally finished command sequence, without
+// claiming an operator observation or measured physical exit. Cancellation
+// always retains the existing explicit operator recovery requirement.
+bool mainAuxReleaseCompletedSequence() {
+  if (auxApi.phase != API_DONE || stopLatched || !beltIdle() || guide.moving ||
+      auxAuto.phase != AUTO_IDLE || auxAuto.armed || !guide.known ||
+      guide.output != auxApi.target) return false;
+  auxApi.phase = API_IDLE;
+  auxAuto.needsEmptyConfirmation = false;
+  LOG("AUX_SEQUENCE_RELEASED PHYSICAL_EXIT=UNVERIFIED OPERATOR_CONFIRMED=0");
+  return true;
+}
+
 bool mainAuxOperatorConfirmedEmpty() {
   // Never call automatically on a timer. Operator visually confirms empty.
   return auxConfirmEmpty();

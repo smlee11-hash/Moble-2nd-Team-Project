@@ -66,11 +66,11 @@ static void GuardsAndPriority(){
     EstopFixture f;f.Bind();f.ManualAndEnvironment();f.Estop(false,false);
     Check(f.commands.CanSubmit(L"HOME1")&&f.commands.CanSubmit(L"MANUAL",L"SERVO 3 60")&&f.commands.CanApplyEnvironment(),"closed input preserves existing functions");
     f.Estop(true,true);
-    Check(!f.commands.CanSubmit(L"HOME1")&&!f.commands.CanSubmit(L"HOME2")&&!f.commands.CanSubmit(L"MANUAL",L"SERVO 3 60")&&!f.commands.CanApplyEnvironment(),"open NC blocks HOME MANUAL ENV");
+    Check(!f.commands.CanSubmit(L"HOME1")&&!f.commands.CanSubmit(L"HOME2")&&!f.commands.CanSubmit(L"MANUAL",L"SERVO 3 60")&&f.commands.CanApplyEnvironment(),"open NC blocks motion while environment thresholds remain editable");
     Check(f.data.MegaPreparationBlockedReason(L"START").Find(L"OPEN")>=0,"START explains physical open input");
     Check(!f.commands.CanBeginOperatorAction(CCommandManager::OperatorAction::Prepare),"prepare workflow disabled while open");
     Check(f.commands.CanSubmit(L"STATUS")&&f.commands.CanSubmit(L"AUTO_STOP"),"query STOP stay available");
-    f.Estop(false,true);Check(!f.commands.CanSubmit(L"HOME1")&&!f.commands.CanApplyEnvironment(),"physical release alone does not clear latch");
+    f.Estop(false,true);Check(!f.commands.CanSubmit(L"HOME1")&&f.commands.CanApplyEnvironment(),"physical release preserves motion latch without blocking environment thresholds");
     Check(!f.Wrote("START")&&!f.Wrote("HOME1")&&!f.Wrote("RESUME"),"input release sends no recovery or motion");
     EstopFixture home;home.Bind();home.Estop(false,false);Check(home.commands.Submit(L"HOME1"),"pending HOME fixture");home.WriteEstop();
     home.Estop(true,true);home.UntilEstop([&]{return home.Wrote("!");},"OPEN priority STOP during HOME");
@@ -80,8 +80,10 @@ static void GuardsAndPriority(){
     Check(!home.Wrote("HOME2")&&!home.Wrote("START"),"late HOME report never chains commands");
     EstopFixture env;env.Bind();env.ManualAndEnvironment();env.Estop(false,false);Check(env.commands.ApplyEnvironmentThresholds(30,65,35,80),"ENV pending input fixture");
     env.UntilEstop([&]{return env.data.environmentAwaitingAck;},"ENV actual written");env.Estop(true,true);
-    env.UntilEstop([&]{return env.Wrote("!");},"OPEN cancels ENV with priority STOP");
-    Check(!env.data.environmentAwaitingAck&&env.data.environmentApplyUncertain,"ENV apply outcome stays unknown after ESTOP");
+    Check(env.commands.IsPending()&&!env.Wrote("!"),"environment-only request does not initiate motion or a redundant STOP for NC input");
+    env.Feed("ENV_ACK,SET,30.0,65.0,35.0,80.0");env.DoneEstop();
+    Check(env.data.machine.estopOpen&&env.data.machine.estopLatched&&!env.commands.CanSubmit(L"HOME1"),"environment ACK never clears NC input or its motion latch");
+    Check(!env.Wrote("RESUME")&&!env.Wrote("CLEAR")&&!env.Wrote("START"),"environment save issues no recovery or restart");
     EstopFixture manual;manual.Bind();manual.ManualAndEnvironment();manual.Estop(false,false);
     Check(manual.commands.Submit(L"MANUAL",L"SERVO 3 60"),"manual pending ESTOP fixture");manual.WriteEstop();manual.Estop(true,true);
     manual.UntilEstop([&]{return manual.Wrote("!");},"OPEN cancels manual request with priority STOP");

@@ -31,6 +31,7 @@ public:
 
 private:
     bool m_operatorActive=false, m_operatorIssuing=false, m_operatorAwaiting=false;
+    bool m_operatorPrepareAfterRecovery=false;
     OperatorAction m_operatorAction=OperatorAction::Prepare;
     unsigned m_operatorEpoch=0, m_operatorStep=0;
     ULONGLONG m_operatorSince=0;

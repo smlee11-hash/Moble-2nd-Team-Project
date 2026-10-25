@@ -1,3 +1,9 @@
+# 2026-10-24 — Pi 이전 도구와 결합 코드 구분
+
+이 폴더는 공통 server/api·server/flask_app에서 Pi용 실행본을 생성·설치하는 도구다. 별도의 두 번째 API 소스가 아니다. PC 서버는 보존하며 MFC·카메라·YOLO/OpenCV는 Windows 검사 PC에 남는다. [현재2·3·4 결합 내용](../../docs/COMBINED_234_RELEASE_20261024.md).
+
+이미 이전한 Pi에는 install/configure를 반복하지 않는다. UNKNOWN 기능은 새 API·Flask를 교체해야 적용된다. 기존 appsettings.Local.json·web/.env·.venv·storage/inspection-images·DB는 유지한다. [설치된 Pi 갱신 절차](../../docs/PI_UPDATE_UNKNOWN_20261024.md). 이 환경에서 확인한 DB 앱 계정은 inspection_api이며 SSH 계정 moble과 다르다. 실행본·실제 PNG·개인 설정은 Git 게시 대상이 아니다. 실제 Pi 교체/실물 시험은 아직이다.
+
 > **Pi 전용 이전 자료 / PC 백업 유지**
 > 이 문서는 `server/api/`·`server/flask_app/` 공통 소스에서 Pi용 배포 묶음을 생성·설치하는 절차다. 기존 PC 서버를 삭제하거나 Pi 설정으로 덮어쓰지 않는다. MFC/카메라는 Windows 검사 PC에 남는다.
 > Git에는 소스·도구·문서만 포함한다. 실행본·의존성·실제 PNG는 PC에서 만든 USB 묶음으로 별도 이동한다. **실제 Pi 설치·운영 전환은 아직 미실행**이며 수동 확인 후 전환한다.

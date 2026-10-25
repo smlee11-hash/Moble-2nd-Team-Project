@@ -19,8 +19,9 @@ bool SamePassage(const MegaRequestContext& a,const integration::Request& b){
 }
 constexpr ULONGLONG ResultTimeoutMs=25000;
 }
-CVisionIntegration::CVisionIntegration(CDataManager& data,CSerialManager& serial,Clock clock)
-    :m_data(data),m_serial(serial),m_clock(std::move(clock)){
+CVisionIntegration::CVisionIntegration(CDataManager& data,CSerialManager& serial,Clock clock,UploadSender uploader)
+    :m_data(data),m_serial(serial),m_clock(std::move(clock)),
+     m_uploader(uploader?std::move(uploader):integration::persist_upload){
     wchar_t file[2048]{};
     if(!GetEnvironmentVariableW(L"MOBLE_PIPELINE_CONFIG",file,2048))return;
     std::filesystem::path config=std::filesystem::absolute(file);
@@ -60,16 +61,35 @@ CVisionIntegration::~CVisionIntegration(){
     m_data.uploadRetryAvailable=false;
     if(m_worker){Cancel();m_data.pcInspectionOwner=false;}
 }
-void CVisionIntegration::Cancel(){
+void CVisionIntegration::RetireCycleLease(){
     m_gate.cancel();m_activeContext={};m_deadlineTick=0;
     m_cycleWork={};m_cycleContext={};m_cycleRecipes.clear();m_appliedRecipe.Empty();
     m_serial.ArmInspection({});if(m_worker)m_worker->cancel();
+}
+void CVisionIntegration::Cancel(){
+    RetireCycleLease();
     if(m_data.liveVision)m_data.liveVisionStale=true;
     if(m_data.pcInspectionOwner){
         m_data.currentInspection={};m_data.currentInspection.stale=true;
         m_data.currentInspection.phase=L"CANCELLED";
         m_data.currentInspection.stateText=L"검사 요청 취소 · 정지/연결/회차 확인 필요";
     }
+}
+void CVisionIntegration::StopForStorageBacklog(){
+    // Preserve every accepted immutable upload; STOP cancels only equipment and
+    // inspection leases. PumpUploads continues draining before the STOP check.
+    m_data.liveStorageText=L"저장 전송 적체 · 원래 요청 보존 · 운전 정지 요청";
+    m_data.storagePending=m_upload.valid()||!m_uploadQueue.empty();
+    m_serial.SendPriorityStop();m_data.MarkSerialStopRequested();Cancel();m_cancelled=true;
+    m_data.Log(L"[저장 적체 정지] 원래 검사/요청/작업/목적지를 보존 · 저장은 배경 처리 · 자동 재개 없음");
+}
+bool CVisionIntegration::QueueCompletedUpload(std::shared_ptr<const integration::Upload> upload,
+    const std::wstring& url,std::uint64_t revision){
+    // Only one inspection can finish at a time. Keep that already-completed
+    // third waiting request, then inhibit further inspections instead of dropping it.
+    m_uploadQueue.push_back({std::move(upload),url,revision});m_data.storagePending=true;
+    if(m_uploadQueue.size()>2){StopForStorageBacklog();return false;}
+    return true;
 }
 integration::Request CVisionIntegration::BoundRequest(const MegaRequestContext& c) const {
     auto r=Request(c);r.work_order_id=m_cycleWork.id;r.work_product=std::string(CStringA(m_cycleWork.product));
@@ -124,8 +144,8 @@ void CVisionIntegration::Publish(const integration::Reply& result){
         const bool defect=result.top=="DEFECT"||result.left=="DEFECT"||result.right=="DEFECT";
         if(!result.finalization_pending()){
             snapshot->executionStatus=L"COMPLETED";
-            snapshot->finalJudgment=hold?L"HOLD":defect?L"DEFECT":L"PASS";
-        } // Keep the current mixed DEFECT/HOLD decision pending until its policy is selected.
+            snapshot->finalJudgment=defect?L"DEFECT":hold?L"HOLD":L"PASS";
+        } // 사용자 확정 DEFECT → HOLD → PASS. 채널별 HOLD와 MCU 분류 원문은 보존한다.
     }
     const std::string states[]={result.top,result.left,result.right};
     const std::vector<unsigned char>* images[]={&result.top_png,&result.left_png,&result.right_png};
@@ -133,7 +153,7 @@ void CVisionIntegration::Publish(const integration::Reply& result){
         if(!result.completed&&result.context.view=="SIDE_LEFT_RIGHT"&&i==0)continue;
         auto& c=snapshot->cameras[i];c=ApiCameraResult();c.role=i==0?L"TOP":i==1?L"LEFT":L"RIGHT";
         c.status=states[i].empty()?L"PENDING":Wide(states[i]);
-        if(result.completed&&result.product=="CAMERA_MODULE"&&i)c.status=L"NOT_REQUIRED";
+        if(result.completed&&(result.product=="CAMERA_MODULE"||result.product=="UNKNOWN")&&i)c.status=L"NOT_REQUIRED";
         if(!result.completed)c.status=L"ERROR";
         if(!images[i]->empty()){
             c.imageBytes=std::make_shared<const std::vector<BYTE>>(*images[i]);c.imageState=L"READY";
@@ -152,7 +172,7 @@ void CVisionIntegration::Publish(const integration::Reply& result){
     m_data.liveStorageText=!result.completed?L"검사 실행 오류 · DB 저장 미시도":
         result.storage_note.empty()?L"전송 준비 · 저장 응답 전":Wide(result.storage_note);
     if(result.storage_note.find("Required MCP SIDE")==0)m_data.liveStorageText=L"MCP 측면 검사 대기 · DB 저장 미시도";
-    if(result.product=="UNKNOWN")m_data.liveStorageText=L"품종 미확정 · DB 저장 미시도";
+    if(result.product=="UNKNOWN"&&result.upload)m_data.liveStorageText=L"보류 검사 · 이미지 저장 응답 대기";
     if(result.storage_note.find("work_order_id")==0)m_data.liveStorageText=L"작업 번호 미설정 · DB 저장 미시도";
     if(result.upload&&!m_api)m_data.liveStorageText=L"API 전송 비활성 · DB 저장 미시도";
     if(result.storage_note.find("STORAGE_BLOCKED:")==0){
@@ -199,7 +219,27 @@ void CVisionIntegration::Pump(){
     }
     if(m_data.currentInspection.hasContext&&
         (m_data.currentInspection.context.session!=std::string(CStringA(machine.mcuSession))||
-         m_data.currentInspection.context.passage!=machine.mcuPassage))Cancel();
+         m_data.currentInspection.context.passage!=machine.mcuPassage)){
+        const auto& current=m_data.currentInspection;
+        // STATE may arrive one UI pump before its matching RUN_STATUS. Keep only
+        // the completed display during that bounded transition; this is never
+        // input permission or a substitute for ContinuousRunFresh().
+        const bool awaitingRunBoundary=!machine.continuousKnown&&machine.continuousSupported&&machine.continuousEnabled&&
+            machine.continuousTick&&now>=machine.continuousTick&&now-machine.continuousTick<=3000&&
+            machine.continuousGeneration==machine.serialGeneration&&machine.continuousSession==machine.mcuSession&&
+            machine.continuousPassage==current.context.passage&&machine.mode==L"LIVE"&&machine.externalSessionConfirmed;
+        const bool completedWait=!context.valid&&!m_gate.pending()&&!current.stale&&current.inspection&&
+            current.inspection->executionStatus==L"COMPLETED"&&
+            current.context.connection==machine.serialGeneration&&
+            current.context.session==std::string(CStringA(machine.mcuSession))&&machine.mcuPassage==0&&
+            machine.reportedMcuState==L"WAIT_PRODUCT"&&
+            ((m_data.ContinuousRunFresh(now)&&machine.continuousEnabled&&machine.inputAllowed&&machine.continuousPhase==L"WAIT_PRODUCT")||awaitingRunBoundary);
+        if(completedWait){
+            // The latest completed pictures/judgment remain visible between
+            // products. A real next TOP captures a new work/recipe lease.
+            if(m_cycleContext.valid)RetireCycleLease();
+        }else Cancel();
+    }
     if(m_gate.pending()&&(!context.valid||!(Request(m_activeContext)==Request(context))))Cancel();
     if(m_gate.pending()&&m_deadlineTick&&now>=m_deadlineTick){
         m_gate.cancel();m_worker->cancel();m_deadlineTick=0;
@@ -219,11 +259,11 @@ void CVisionIntegration::Pump(){
         if(result.upload&&m_api&&result.upload->work_order_id==m_cycleWork.id&&m_cycleWork.id>0){
             std::wstring url=m_cycleWork.baseUrl.GetString();
             url+=m_validateOnly?L"/api/v1/inspection-submissions/validate":L"/api/v1/inspection-submissions";
-            if(m_uploadQueue.size()<2)m_uploadQueue.push_back({result.upload,url,m_cycleWork.revision});
-            else m_data.liveStorageText=L"전송 대기열 초과 · 저장 미확인";
+            if(!QueueCompletedUpload(result.upload,url,m_cycleWork.revision))return;
         }
     }
     if(context.valid&&context.view=="TOP"&&!SamePassage(m_cycleContext,context)){
+        if(m_uploadQueue.size()>=2){StopForStorageBacklog();return;}
         const auto binding=m_data.CaptureInspectionWork();
         if(binding.id<=0||!m_data.AutomaticRecipesBlockedReason().IsEmpty()){
             m_serial.SendPriorityStop();m_data.MarkSerialStopRequested();m_data.Log(L"[검사 차단] 실제 유효 작업/제품별 검사 기준 없음");return;
@@ -263,11 +303,15 @@ void CVisionIntegration::PumpUploads(){
         m_data.Log(L"[통합 저장] "+Wide(m_uploadInspectionId)+L" · "+text);
     }
     if(!m_upload.valid()&&!m_recovery.valid()&&!m_uploadQueue.empty()){
-        const auto task=m_uploadQueue.front();m_uploadQueue.pop_front();const auto upload=task.upload;
+        const auto task=m_uploadQueue.front();const auto upload=task.upload;
+        const auto path=m_outbox;const auto url=task.url;const bool validate=m_validateOnly;
+        const auto uploader=m_uploader;
+        // Leave the queue intact if worker creation itself fails.
+        try{m_upload=std::async(std::launch::async,[upload,path,url,validate,uploader]{return uploader(*upload,path,url,validate);});}
+        catch(const std::exception& e){m_data.Log(L"[저장 작업 시작 실패] 원래 요청 보존 · "+Wide(e.what()));StopForStorageBacklog();return;}
+        m_uploadQueue.pop_front();
         m_activeUpload=upload;
         m_uploadInspectionId=upload->inspection_id;
-        const auto path=m_outbox;const auto url=task.url;const bool validate=m_validateOnly;
-        m_upload=std::async(std::launch::async,[upload,path,url,validate]{return integration::persist_upload(*upload,path,url,validate);});
     }
     if(m_recovery.valid()&&m_recovery.wait_for(std::chrono::milliseconds(0))==std::future_status::ready){
         try{

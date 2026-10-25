@@ -120,6 +120,7 @@ void CSerialManager::Disconnect() {
     m_queries.clear();m_events.clear();m_stopQueued=false;
     m_clearWritten=m_clearEcho=m_clearRecoveryReady=false; // Disconnect never releases a STOP latch.
     m_sessionCandidate.clear();m_sessionWritten=m_sessionEcho=m_sessionConfirmed=false;
+    m_continuousEnabled=m_stateContextKnown=false;m_stateSession.clear();m_statePassage=0;
     m_resultContext={};m_resultLine.clear();
 }
 bool CSerialManager::IsConnected() const{return m_connected;}
@@ -150,10 +151,15 @@ bool CSerialManager::SendLine(const CString& input) {
     if(!queryOnly&&!recovery&&!single&&!pair&&!manual&&!environment){m_lastError=L"허용된 MCU 준비/운전/복구/수동 명령 필요";return false;}
     if(manual&&(!m_sessionConfirmed||manualRequest.session!=m_sessionCandidate)){m_lastError=L"수동 명령 외부 SESSION 불일치";return false;}
     if((single||cmd=="MODE"||cmd=="PING")&&(!m_sessionConfirmed||(cmd=="PING"&&arg!=m_sessionCandidate))){m_lastError=L"외부 SESSION 접수/STATUS 일치 전 운전 명령 차단";return false;}
-    if(m_resultStopLatched&&!queryOnly&&!recovery&&cmd!="SESSION"){m_lastError=L"STOP 잠금: MCU 복구 확인과 명시 CLEAR 필요";return false;}
+    if(text=="START"&&m_continuousEnabled){m_lastError=L"연속 자동 운전 유지 중 · START 중복 요청 차단";return false;}
+    // Threshold changes do not actuate equipment or release the STOP latch.
+    // A newly queued STOP still has priority over any environment request.
+    if(environment&&m_stopQueued){m_lastError=L"STOP 우선 송신 대기 중 · 정지 송신 후 환경 기준 저장 가능";return false;}
+    if(m_resultStopLatched&&!queryOnly&&!recovery&&!environment&&cmd!="SESSION"){m_lastError=L"STOP 잠금: MCU 복구 확인과 명시 CLEAR 필요";return false;}
     const std::string query=text+"\n";
-    if(cmd=="SESSION"){m_sessionCandidate=arg;m_sessionWritten=m_sessionEcho=m_sessionConfirmed=false;}
+    if(cmd=="SESSION"){m_sessionCandidate=arg;m_sessionWritten=m_sessionEcho=m_sessionConfirmed=false;m_continuousEnabled=m_stateContextKnown=false;}
     if(text=="BENCH"){
+        m_continuousEnabled=false;
         m_queries.clear();m_resultStopLatched=true;m_resultContext={};m_resultLine.clear();
         m_clearWritten=m_clearEcho=m_clearRecoveryReady=false;
     }
@@ -166,6 +172,7 @@ bool CSerialManager::SendPriorityStop() {
     std::lock_guard<std::mutex> lock(m_mutex);
     if(!m_connected){m_lastError=L"COM 미연결: 정지 송신 불가";return false;}
     m_queries.clear();m_stopQueued=true;m_resultStopLatched=true;
+    m_continuousEnabled=false;
     m_clearWritten=m_clearEcho=m_clearRecoveryReady=false;
     m_resultContext={};m_resultLine.clear();return true;
 }
@@ -268,6 +275,7 @@ void CSerialManager::Run(std::uint64_t generation) {
                 const auto message=ParseMegaBenchLine(line);
                 {std::lock_guard<std::mutex> lock(m_mutex);
                     if(message.kind==MegaMessageKind::Boot||message.kind==MegaMessageKind::Halt){
+                        m_continuousEnabled=m_stateContextKnown=false;
                         m_queries.clear();m_clearWritten=m_clearEcho=m_clearRecoveryReady=false;
                         if(message.kind==MegaMessageKind::Halt)m_resultStopLatched=true;
                         if(message.kind==MegaMessageKind::Boot){m_sessionCandidate.clear();m_sessionWritten=m_sessionEcho=m_sessionConfirmed=false;}
@@ -279,6 +287,15 @@ void CSerialManager::Run(std::uint64_t generation) {
                             m_sessionConfirmed=false;
                         }
                         else if(m_sessionWritten&&m_sessionEcho)m_sessionConfirmed=true;
+                    }
+                    if(message.valid&&(message.kind==MegaMessageKind::Status||message.kind==MegaMessageKind::State)){
+                        m_stateSession=message.Get("SESSION");message.UInt("PASSAGE",m_statePassage);m_stateContextKnown=true;
+                        if(message.Get("STATE")=="STOPPED"||message.Get("STATE")=="FAULT"||message.Get("MODE")=="BENCH")m_continuousEnabled=false;
+                    }
+                    if(message.kind==MegaMessageKind::RunStatus&&message.valid&&m_stateContextKnown){
+                        std::uint32_t enabled=0,passage=0;message.UInt("ENABLED",enabled);message.UInt("PASSAGE",passage);
+                        if(message.Get("SESSION")==m_stateSession&&passage==m_statePassage&&
+                            (!enabled||(m_sessionConfirmed&&m_stateSession==m_sessionCandidate&&!m_resultStopLatched)))m_continuousEnabled=enabled!=0;
                     }
                     if(m_clearWritten&&line.rfind("OPERATOR_EMPTY_ACK ",0)==0)m_clearEcho=true;
                     if(m_clearWritten&&m_clearEcho&&message.kind==MegaMessageKind::State&&

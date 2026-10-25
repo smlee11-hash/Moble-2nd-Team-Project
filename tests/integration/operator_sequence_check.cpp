@@ -198,6 +198,65 @@ static void LostEmptyAck(){
     Check(f.commands.Last().command==L"RESUME","RESUME only after new empty acknowledgement");
     f.commands.Submit(L"AUTO_STOP");
 }
-int wmain(){try{Prepare();Next(false);Next(true);Recovery(false);Recovery(true);AbortCases();EstopAndHeartbeat();EnvironmentChecks();QualityChecks();LostEmptyAck();
+static void PrepareAfterStop(){
+    ControlFixture f;f.Bind(false,false);f.data.MarkSerialStopRequested();
+    f.Report("STOPPED","LIVE",false,false,7,false,true,"CANCELLED",1);f.Prepared();
+    Check(f.commands.CanBeginOperatorAction(Action::Prepare),"one Prepare action is available for stopped recovery");
+    Check(!f.commands.BeginOperatorAction(Action::Prepare,false,L"UNUSED"),"Prepare recovery requires explicit empty-path and HOME confirmation");
+    Check(f.commands.BeginOperatorAction(Action::Prepare,true,L"UNUSED"),"explicit Prepare may recover and prepare");
+    Ack(f,"","STOPPED","LIVE",false,false,7,false,true,"CANCELLED",1);
+    Check(f.commands.Last().command==L"BENCH","Prepare recovery retains original BENCH first");
+    Ack(f,"HALT REASON=BENCH_MANUAL_TAKEOVER REQUEST_INVALIDATED=0 PHYSICAL_STOP=UNMEASURED","STOPPED","BENCH",false,false,7,false,true,"CANCELLED",1);
+    Check(f.commands.Last().command==L"VERIFYEMPTY","Prepare does not skip confirmed empty-path recovery");
+    Ack(f,"OPERATOR_AUX_EMPTY_ACK PHYSICAL_SENSOR_PROOF=0 NO_AUTOMATIC_RESTART","STOPPED","BENCH",false,false,0,false,true,"EMPTY_CONFIRMED",1);
+    Check(f.commands.Last().command==L"RESUME","Prepare RESUME follows explicit VERIFYEMPTY ACK");
+    Ack(f,"BENCH_RETRY_READY: operator checked product/device; no automatic motion; old AUTO stays aborted","STOPPED","BENCH",false,false,0,true,false,"EMPTY_CONFIRMED",1);
+    Check(f.commands.Last().command==L"CLEAR","Prepare CLEAR follows actual RESUME report");
+    Ack(f,"OPERATOR_EMPTY_ACK PREVIOUS_PASSAGE=1; not an automatic exit sensor","IDLE","BENCH",false,false);
+    Check(f.commands.OperatorActionActive()&&!f.data.machine.stopRequested,"Prepare waits for IDLE recovery before continuing");
+    f.commands.Tick(GetTickCount64());
+    Check(f.commands.Last().command==L"HOME1","only missing HOME1 begins after recovery");
+    Ack(f,"S1 TARGET_CMD=180 SPEED_CMD_DPS=220 FIRST_TARGET=0","IDLE","BENCH",true,false);
+    Check(f.commands.Last().command==L"HOME2","missing HOME2 follows its own actual report");
+    Ack(f,"S2 TARGET_CMD=0 SPEED_CMD_DPS=220 FIRST_TARGET=0");
+    Check(f.commands.Last().command==L"MODE LIVE","Prepare returns to LIVE after recovery and both homes");
+    Ack(f,"MODE=LIVE","IDLE","LIVE");
+    f.Feed("PONG SESSION=F02_CASE");f.Until([&]{return f.data.machine.lastPongTick!=0;},"Prepare recovery LIVE PONG");
+    f.commands.Tick(GetTickCount64());
+    Check(!f.commands.OperatorActionActive()&&f.data.machine.homeReady[0]&&f.data.machine.homeReady[1],"one Prepare completes ordered recovery and readiness");
+    Check(f.Count("HOME1")==1&&f.Count("HOME2")==1&&!f.Wrote("START"),"Prepare never duplicates HOME or starts continuous run");
+
+    ControlFixture rejected;rejected.Bind();rejected.data.MarkSerialStopRequested();
+    rejected.Report("FAULT","BENCH",true,true,7,false,true,"CANCELLED",1);rejected.Prepared();
+    Check(rejected.commands.BeginOperatorAction(Action::Prepare,true,L"UNUSED"),"Prepare recovery rejection fixture");
+    StartedStatus(rejected,"FAULT","BENCH",7,false,true,"CANCELLED",1);
+    rejected.Written();rejected.Feed("REJECT VERIFYEMPTY: actual path not clear");
+    rejected.Until([&]{return !rejected.commands.IsPending()||rejected.commands.Last().phase==L"REJECTED";},"recovery rejected before HOME");
+    rejected.commands.Tick(GetTickCount64());
+    Check(!rejected.commands.OperatorActionActive()&&!rejected.Wrote("RESUME")&&!rejected.Wrote("CLEAR")&&
+        !rejected.Wrote("HOME1")&&!rejected.Wrote("MODE LIVE")&&!rejected.Wrote("START"),"rejected Prepare recovery issues no later recovery or motion commands");
+    auto& s=rejected.data.machine;s.estopSupported=s.estopKnown=s.estopOpen=s.estopLatched=true;s.estopTick=GetTickCount64();
+    Check(!rejected.commands.CanBeginOperatorAction(Action::Prepare),"open NC cannot be bypassed by merged Prepare button");
+
+    ControlFixture retained;retained.Bind();
+    Check(retained.commands.Submit(L"AUTO_STOP"),"retained STOP latch fixture");retained.Written();
+    retained.Feed("HALT REASON=USER_STOP REQUEST_INVALIDATED=0 PHYSICAL_STOP=UNMEASURED");
+    retained.Until([&]{return !retained.commands.IsPending();},"retained STOP actual HALT report");
+    Check(retained.commands.Last().phase==L"HALT_REPORTED","priority STOP completion remains distinct from ordinary command completion");
+    retained.Report();retained.Prepared();
+    Check(retained.data.machine.stopRequested&&!retained.serial.SendLine(L"START"),"fresh MCU IDLE cannot release retained PC or transport STOP latch");
+    Check(retained.commands.BeginOperatorAction(Action::Prepare,true,L"UNUSED"),"Prepare remains available with retained STOP latch and fresh IDLE");
+    StartedStatus(retained,"IDLE","BENCH");
+    Check(retained.commands.Last().command==L"BENCH","retained latch Prepare reestablishes MCU cancellation before recovery");
+    Ack(retained,"HALT REASON=BENCH_MANUAL_TAKEOVER REQUEST_INVALIDATED=0 PHYSICAL_STOP=UNMEASURED","STOPPED","BENCH",true,true,7,false,true,"CANCELLED",1);
+    Ack(retained,"OPERATOR_AUX_EMPTY_ACK PHYSICAL_SENSOR_PROOF=0 NO_AUTOMATIC_RESTART","STOPPED","BENCH",true,true,0,false,true,"EMPTY_CONFIRMED",1);
+    Ack(retained,"BENCH_RETRY_READY: operator checked product/device; no automatic motion; old AUTO stays aborted","STOPPED","BENCH",true,true,0,true,false,"EMPTY_CONFIRMED",1);
+    Ack(retained,"OPERATOR_EMPTY_ACK PREVIOUS_PASSAGE=1; not an automatic exit sensor");
+    retained.commands.Tick(GetTickCount64());
+    Check(!retained.data.machine.stopRequested&&retained.commands.Last().command==L"MODE LIVE", "retained latch clears only after successful explicit ordered recovery");
+    Check(!retained.Wrote("START")&&!retained.Wrote("HOME1")&&!retained.Wrote("HOME2"),"retained latch readiness never starts or repeats already prepared HOME");
+    retained.commands.Submit(L"AUTO_STOP");
+}
+int wmain(){try{Prepare();Next(false);Next(true);Recovery(false);Recovery(true);AbortCases();EstopAndHeartbeat();EnvironmentChecks();QualityChecks();LostEmptyAck();PrepareAfterStop();
     std::cout<<"PASS "<<checks<<" operator sequence assertions; MemoryChannel only; no actual devices\n";return 0;
 }catch(const std::exception& e){std::cerr<<"FAIL after "<<checks<<": "<<e.what()<<"\n";return 1;}}

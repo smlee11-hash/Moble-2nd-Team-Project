@@ -64,6 +64,9 @@ enum State : uint8_t {
   SERVO2_SETTLE, EJECT_OUT, EJECT_HOLD, EJECT_HOME, EJECT_SETTLE,
   WAIT_LABEL_POLICY, WAIT_ROUTE_CHOICE, WAIT_AUX_READY, TRANSFER_AUX,
   WAIT_CLEAR, STOPPED, FAULT, CAL_RESTART_WAIT, CAL_SEEK_SENSOR, CAL_STOP_DELAY, CAL_TIMED_MOVE
+#if defined(MAIN_AUX_CONTINUOUS_RUN)
+  , RUN_AUX_FINISH_WAIT, RUN_SENSOR_CLEAR_WAIT
+#endif
 };
 enum Product : uint8_t { UNKNOWN_PRODUCT, CAMERA_MODULE, MCP3008 };
 enum Verdict : uint8_t { NOT_RUN, PASS, DEFECT, HOLD, NOT_REQUIRED, SKIPPED };
@@ -184,6 +187,10 @@ const char *stateName() {
     case CAL_SEEK_SENSOR: return "CAL_SEEK_SENSOR";
     case CAL_STOP_DELAY: return "CAL_STOP_DELAY";
     case CAL_TIMED_MOVE: return "CAL_TIMED_MOVE";
+#if defined(MAIN_AUX_CONTINUOUS_RUN)
+    case RUN_AUX_FINISH_WAIT: return "RUN_AUX_FINISH_WAIT";
+    case RUN_SENSOR_CLEAR_WAIT: return "RUN_SENSOR_CLEAR_WAIT";
+#endif
     default: return "INVALID";
   }
 }
@@ -260,6 +267,9 @@ void freezeAxes(bool release) {
   }
 }
 void halt(bool fault, const char *reason, bool release = false) {
+#if defined(MAIN_AUX_CONTINUOUS_RUN)
+  MainAux::continuousCancel();
+#endif
   stopMotor(); freezeAxes(release); lastReason = reason;
   if (calibrationActive()) {
     calibration.finished = true; calibration.reason = reason; calibration.outputOffAt = millis();
@@ -411,6 +421,9 @@ void requestMove(Move move) {
   else beginMove();
 }
 void finishMain() {
+#if defined(MAIN_AUX_CONTINUOUS_RUN)
+  if (MainAux::continuousFinishMain()) return;
+#endif
   stopMotor(); cycle.request = 0; enter(WAIT_CLEAR);
   LOG("MAIN_SEQUENCE_DONE PASSAGE=%lu ROUTE=%s DEFECT_BITS=%u SIMULATED=%u", cycle.id, routeName(), cycle.defects, cycle.simulated);
   LOG("PHYSICAL_EXIT=UNVERIFIED DB_SAVED=NOT_CONNECTED INPUT_ALLOWED=0; inspect empty path then CLEAR");
@@ -502,7 +515,14 @@ void serviceControl() {
 #if defined(MAIN_AUX_S1_BEAM_GUARD)
       logS1IgnoredBeam(0);
 #endif
-    } else { halt(true, "UNEXPECTED_TOP_REENTRY"); return; }
+    } else {
+#if defined(MAIN_AUX_CONTINUOUS_RUN)
+      halt(true, state == RUN_AUX_FINISH_WAIT ? "UNEXPECTED_TOP_REENTRY_DURING_AUX" : "UNEXPECTED_TOP_REENTRY");
+#else
+      halt(true, "UNEXPECTED_TOP_REENTRY");
+#endif
+      return;
+    }
   }
   const bool sideTooEarly = state == SEEK_TOP || state == TOP_DELAY || state == TOP_SETTLE ||
                             state == WAIT_TOP_RESULT ||
@@ -514,18 +534,35 @@ void serviceControl() {
 #endif
     } else { halt(true, "UNEXPECTED_SIDE_BEFORE_SIDE_MOVE"); return; }
   }
+#if defined(MAIN_AUX_CONTINUOUS_RUN)
+  if (motorOutput && !MainAux::continuousEmptyMotion() && MainAux::continuousMotionAge(now) >= MAX_RUN_MS) {
+    halt(true, "MOTOR_10000MS_LIMIT"); return;
+  }
+#else
   if (motorOutput && elapsedMs(now, motorAt) >= MAX_RUN_MS) { halt(true, "MOTOR_10000MS_LIMIT"); return; }
+#endif
   const bool expectsMotor = state == SEEK_TOP || state == TOP_DELAY || state == SEEK_SIDE ||
-                            state == SIDE_DELAY || state == MOVE_SERVO2 || state == TRANSFER_AUX;
+                            state == SIDE_DELAY || state == MOVE_SERVO2 || state == TRANSFER_AUX
+#if defined(MAIN_AUX_CONTINUOUS_RUN)
+                            || MainAux::continuousKeepsMainOn()
+#endif
+                            ;
   if ((motorOutput != 0) != expectsMotor) { halt(true, "MOTOR_STATE_MISMATCH"); return; }
   if (state == IDLE || state == STOPPED || state == FAULT || state == WAIT_CLEAR) return;
   serviceAxes();
+#if defined(MAIN_AUX_CONTINUOUS_RUN)
+  if (state == RUN_AUX_FINISH_WAIT || state == RUN_SENSOR_CLEAR_WAIT) return;
+#endif
   if (state == RESTART_WAIT) {
     if (elapsedMs(now, motorOffAt) >= RESTART_GAP_MS) beginMove();
     return;
   }
   if (state == SEEK_TOP || state == SEEK_SIDE) {
-    if (elapsedMs(now, motorAt) >= sensorTimeoutMs) { halt(true, "SENSOR_TIMEOUT"); return; }
+    if (
+#if defined(MAIN_AUX_CONTINUOUS_RUN)
+        !MainAux::continuousWaitingForInput() &&
+#endif
+        elapsedMs(now, motorAt) >= sensorTimeoutMs) { halt(true, "SENSOR_TIMEOUT"); return; }
     const bool top = state == SEEK_TOP; const Sensor &s = sensors[top ? 0 : 1];
     if (s.sequence != (top ? topConsumed : sideBaseline)) {
       edgeBase = s.edgeAt;
@@ -555,6 +592,9 @@ void serviceControl() {
   } else if (state == MOVE_SERVO2 || state == TRANSFER_AUX) {
     if (elapsedMs(now, motorAt) >= timings[state == MOVE_SERVO2 ? T_MOVE2 : T_TRANSFER]) {
       const bool toServo = state == MOVE_SERVO2;
+#if defined(MAIN_AUX_CONTINUOUS_RUN)
+      if (!toServo && MainAux::continuousFinishMain()) return;
+#endif
       stopMotor(); LOG("TIMED_MOVE_OUTPUT_OFF AT_MS=%lu RUN_MS=%lu POSITION=TIME_ESTIMATE", millis(), elapsedMs(millis(), motorAt));
       if (toServo) enter(SERVO2_SETTLE); else finishMain();
     }

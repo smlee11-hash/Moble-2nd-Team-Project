@@ -1,5 +1,23 @@
 # 현재 Mega 통합 펌웨어 — 메인·보조·수동·환경·D26 NC
 
+## LIVE 연속 운전 변경 — 2026-10-24 로컬 구현
+
+MFC에서 최초 COM·작업·검사 설정과 운전 준비 후 `START`를 한 번 요청하면 MCU가 연속 운전을 유지한다. 빈 메인 벨트는 새 TOP 감지를 기다리며 계속 회전한다. TOP/SIDE 촬영과 정상 S1/S2 배출에서는 기존처럼 정지하며, 정상 시퀀스·HOME·두 센서 CLEAR·보조 준비가 확인되면 MCU가 다음 한 제품의 투입을 자동 허용한다. **BENCH의 START/TEST는 기존 단일 회차와 운영자 비움 확인 절차를 유지한다.**
+
+불량/HOLD는 기존 설정대로 보조에 전달하고, 메인 전달시간이 끝나도 메인 PWM을 유지한다. 보조 출력·예약·가이드 명령 종료를 확인한 뒤 별도 `mainAuxReleaseCompletedSequence()`로 정상 시퀀스만 정리한다. 운영자 `VERIFYEMPTY`/`CLEAR`를 자동 호출하거나 사람의 비움 확인을 기록하지 않는다. `PHYSICAL_EXIT=UNVERIFIED`를 유지하며 실제 상자 배출·벨트/슈트 비움을 센서로 확인했다는 의미가 아니다. 보조 처리 중에는 다음 제품 투입을 허용하지 않는다.
+
+`STOP`/`!`/`BENCH`/`DETACH`, FAULT, D26 NC 열림, LIVE heartbeat 만료와 부팅에서는 연속 운전을 해제한다. 원인 조치와 명시적인 운전 준비 후 새 START가 필요하며, 버튼 해제·재연결·복구만으로 재출발하지 않는다. LIVE heartbeat의 기존 5000ms, SIDE 검출·검사·이송 제한은 유지한다. 무제품 대기와 보조 종료 대기 중의 빈 메인 회전만 제품 이송 10초 제한에서 분리했고, 다음 준비에서 센서/HOME 등이 5000ms 안에 확인되지 않으면 FAULT로 정지한다. 회차·검사 요청 번호는 자동 회차 정리 때 초기화하지 않는다.
+
+MCU 상태 조회와 운전 상태 변경 때 다음 추가 보고를 보낸다. MFC는 이를 표시하며 자동 START를 반복 전송하지 않는다.
+
+```text
+RUN_STATUS V=1 ENABLED=0|1 INPUT_ALLOWED=0|1 PHASE=IDLE|WAIT_PRODUCT|PROCESSING|AUX_FINISH_WAIT|SENSOR_CLEAR_WAIT SESSION=<session> PASSAGE=<number>
+```
+
+`INPUT_ALLOWED=1`은 연속 운전의 새 한 제품 투입 대기만 뜻한다. ENABLED=0이면 이 보고의 PHASE=IDLE·INPUT_ALLOWED=0이고, BENCH 상태는 기존 STATE 보고를 따른다. 추가 내부 STATE는 `RUN_AUX_FINISH_WAIT`·`RUN_SENSOR_CLEAR_WAIT`다.
+
+장비 없는 신규 검증은 `tests/continuous_run_mega/run_checks.cmd`의 29그룹이다. 기존 메인96·smoke·S1 guard6·sensor guard3·라벨23·수동22도 통과했다. Mega 컴파일은 Flash 66,686bytes·SRAM 6,889/8,192bytes(84%, 잔여1,303·메모리 경고)이며 실제 compiler dependency에서 이번 소스를 확인했다. **이번 변경은 로컬 구현·호스트 검증·컴파일까지이며 새 COM 연결·업로드·실물 구동을 하지 않았다.** 실제 반복/장시간·기구·배출 확인은 별도다.
+
 이 폴더가 현재 MFC와 연결하는 공식 Mega 실행 소스다. 메인·보조를 각각 업로드하지 않고, 이 폴더의 `main_aux_sorting.ino`를 전체 저장소 구조 안에서 컴파일한다. 경로 정리는 기존 실행 소스를 그대로 옮긴 것이며 공정·핀·시간·각도·프로토콜을 변경하지 않는다.
 
 ## 담당별 수정 위치

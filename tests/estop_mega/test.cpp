@@ -41,7 +41,38 @@ int main() {
     run("open input sampled before complete serial movement command", [] { manualFresh(); hostInputs[26] = HIGH; command("MANUAL ESTOP_CASE 1 MAIN 128 300"); CHECK(I::estopLatched && !I::manual.active); allOff(); for (const auto &write : hostWrites) if (write.first == 2 || write.first == 3 || write.first == 5 || write.first == 6) CHECK(write.second == 0); });
     run("open during partial receive invalidates pending START", [] { fresh(); homes(); Serial.input += "STA"; while (Serial.available()) I::update(); hostInputs[26] = HIGH; Serial.input += "RT\n"; while (Serial.available()) I::update(); CHECK(I::estopLatched && M::state == M::STOPPED); allOff(); });
     run("environment measurement and query continue during latch", [] { fresh(); E::lastSampleAt = hostNow - MainAuxSettings::ENV_SAMPLE_MS; I::update(); CHECK(E::samplePhase == E::START_LOW); openContact(); tick(20); CHECK(E::samplePhase == E::RECEIVING); command("ENVSTATUS"); command("MUTE"); command("UNMUTE"); tick(8); flush(); CHECK(I::estopLatched && E::samplePhase == E::SAMPLE_IDLE); CHECK(Serial.output.find("ENV,1,") != std::string::npos && Serial.output.find("ENV_ACK,MUTE\n") != std::string::npos && Serial.output.find("ENV_ACK,UNMUTE\n") != std::string::npos); allOff(); });
-    run("ENV_SET rejected BUSY not applied during physical latch", [] { fresh(); openContact(); closeContact(); command("ENV_SET,30.0,65.0,35.0,80.0"); flush(); CHECK(Serial.output.find("ENV_ERR,BUSY\n") != std::string::npos && E::warningTemperature == 280 && I::estopLatched); });
+    run("ENV_SET applies with OPEN or released NC while preserving stopped passage and latch", [] {
+      for (bool released : {false, true}) {
+        fresh(); homes(); top(); side(); openContact();
+        if (released) { closeContact(); command("VERIFYEMPTY"); CHECK(I::estopEmptyVerified); }
+        const auto passage = M::cycle.id, token = I::manual.token;
+        const auto route = M::cycle.route; const auto defects = M::cycle.defects;
+        const auto topResult = M::cycle.top; const auto servoEvents = hostServoEvents.size();
+        const bool verified = I::estopEmptyVerified; const std::string reason = M::lastReason;
+        command("ENV_SET,30.0,65.0,35.0,80.0"); flush();
+        CHECK(Serial.output.find("ENV_ACK,SET,30.0,65.0,35.0,80.0\n") != std::string::npos);
+        CHECK(E::warningTemperature == 300 && E::criticalHumidity == 800);
+        CHECK(I::estopLatched && A::stopLatched && I::estopEmptyVerified == verified && !I::manual.active && I::manual.token == token);
+        CHECK(M::state == M::STOPPED && M::cycle.id == passage && !M::cycle.request && M::cycle.route == route && M::cycle.defects == defects && M::cycle.top == topResult);
+        CHECK(reason == M::lastReason && hostServoEvents.size() == servoEvents); allOff();
+        tick(10000); CHECK(I::estopLatched && A::stopLatched && M::state == M::STOPPED && M::cycle.id == passage); allOff();
+      }
+    });
+    run("NC opening during partial ENV_SET stops motion before applying alarm settings", [] {
+      fresh(); homes(); top(); command("TEST MCP_PASS"); state(M::SEEK_SIDE);
+      CHECK(M::motorOutput == 128); const auto passage = M::cycle.id;
+      Serial.input += "ENV_SET,30.0,65.0,"; while (Serial.available()) I::update();
+      hostInputs[26] = HIGH; Serial.input += "35.0,80.0\n";
+      while (Serial.available()) I::update(); flush();
+      CHECK(E::warningTemperature == 300 && Serial.output.find("ENV_ACK,SET,30.0,65.0,35.0,80.0\n") != std::string::npos);
+      CHECK(I::estopLatched && A::stopLatched && M::state == M::STOPPED && M::cycle.id == passage && !M::cycle.request);
+      CHECK(!strcmp(M::lastReason, "ESTOP_INPUT_OPEN")); allOff();
+    });
+    run("invalid environment thresholds remain rejected with NC latch", [] {
+      fresh(); openContact(); command("ENV_SET,35.0,65.0,35.0,80.0"); flush();
+      CHECK(Serial.output.find("ENV_ERR,BAD_THRESHOLDS\n") != std::string::npos && E::warningTemperature == 280);
+      CHECK(I::estopLatched && A::stopLatched && M::state == M::STOPPED); allOff();
+    });
     run("PING STATUS HELP and DETACH remain available", [] { manualFresh(); command("HOME1"); tick(310); openContact(); command("PING ESTOP_CASE"); command("STATUS"); command("HELP"); command("DETACH"); flush(); CHECK(Serial.output.find("PONG SESSION=ESTOP_CASE\n") != std::string::npos && Serial.output.find("ESTOP_PIN=26 NC_OPEN=1 LATCH=1 RESET=VERIFYEMPTY_THEN_RESUME\n") != std::string::npos); CHECK(!M::axes[0].servo.attached() && I::estopLatched); allOff(); });
     run("prior FAULT remains FAULT when NC opens", [] { fresh(); M::state = M::FAULT; M::lastReason = "TEST_PRIOR_FAULT"; openContact(); CHECK(M::state == M::FAULT && I::estopLatched); command("STOP"); CHECK(M::state == M::FAULT); closeContact(); recover(); CHECK(M::state == M::IDLE); allOff(); });
     run("blocked UART does not delay NC stopping", [] { manualFresh(); request(1, "AUX 128 300"); Serial.txBlocked = true; for (unsigned i = 0; i < 30; ++i) command("STATUS"); openContact(); CHECK(I::estopLatched && !I::manual.active); allOff(); tick(6000); allOff(); Serial.txBlocked = false; });

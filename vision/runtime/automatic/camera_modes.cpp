@@ -93,9 +93,17 @@ CaptureMode highest_four_three(const std::vector<CaptureMode>& modes){
 }
 std::vector<CaptureDevice> camera_capabilities(){return enumerate(-1);}
 CaptureMode common_capture_mode(const std::vector<CaptureMode>& modes){
-    for(const auto& m:modes)if(m.width==COMMON_CAPTURE_WIDTH&&m.height==COMMON_CAPTURE_HEIGHT&&m.fourcc==COMMON_CAPTURE_FOURCC)
-        return {COMMON_CAPTURE_WIDTH,COMMON_CAPTURE_HEIGHT,COMMON_CAPTURE_FOURCC,COMMON_CAPTURE_FPS};
-    throw std::runtime_error("Required common camera mode 1600x1200 MJPEG not advertised; capture blocked");
+    return capture_mode_for_role(modes,0);
+}
+CaptureMode capture_mode_for_role(const std::vector<CaptureMode>& modes,int role){
+    if(role<0||role>2)throw std::runtime_error("Invalid camera role for capture profile");
+    const int width=role==1?LEFT_CAPTURE_WIDTH:COMMON_CAPTURE_WIDTH;
+    const int height=role==1?LEFT_CAPTURE_HEIGHT:COMMON_CAPTURE_HEIGHT;
+    for(const auto& m:modes)if(m.width==width&&m.height==height&&m.fourcc==COMMON_CAPTURE_FOURCC)
+        return {width,height,COMMON_CAPTURE_FOURCC,COMMON_CAPTURE_FPS};
+    const char* names[]={"TOP","LEFT","RIGHT"};
+    throw std::runtime_error(std::string("Required ")+names[role]+" camera mode "+std::to_string(width)+"x"+
+        std::to_string(height)+" MJPEG not advertised; capture blocked");
 }
 CaptureDevice camera_capabilities(int index){
     if(index<0)throw std::runtime_error("Invalid camera index");auto devices=enumerate(index);

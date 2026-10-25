@@ -10,8 +10,7 @@ public:
     void Refresh() override;
 protected:
     afx_msg void OnSize(UINT type,int cx,int cy);
-    afx_msg void OnApplyPreview();
-    afx_msg void OnApplyMcu();
+    afx_msg void OnSaveEnvironment();
     afx_msg void OnExportSamples();
     afx_msg void OnExportAudit();
     DECLARE_MESSAGE_MAP()
@@ -21,8 +20,8 @@ private:
         TempGraph=2750, HumidityGraph=2751,
         AuditList=2752, WarnTempEdit=2753, WarnHumEdit=2754,
         CriticalTempEdit=2755, CriticalHumEdit=2756,
-        ApplyPreview=2757, ExportSamples=2758, ExportAudit=2759,
-        PreviewNotice=2760, ApplyMcu=2761 };
+        SaveEnvironment=2757, ExportSamples=2758, ExportAudit=2759,
+        PreviewNotice=2760 };
     CEnvironmentGraph m_temperatureGraph, m_humidityGraph;
     void PlaceGraphs();
     void ArrangeContent() override { PlaceGraphs(); }

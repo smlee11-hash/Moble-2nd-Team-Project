@@ -13,6 +13,12 @@ struct MachineStatus
     std::uint32_t mcuPassage = 0, mcuRequest = 0, lastInspectionRequest = 0;
     MegaRequestContext requestContext;
     bool stopRequested = false, stopWritten = false;
+    // Optional versioned MCU run report. These are observations, never PC sequencing.
+    bool continuousSupported=false, continuousKnown=false, continuousEnabled=false, inputAllowed=false;
+    ULONGLONG continuousTick=0;
+    std::uint64_t continuousGeneration=0;
+    std::uint32_t continuousPassage=0;
+    CString continuousSession, continuousPhase;
     // Optional D26 NC input report; absence never means a healthy ESTOP.
     bool estopSupported=false, estopKnown=false, estopOpen=false, estopLatched=false;
     ULONGLONG estopTick=0;

@@ -8,6 +8,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     manifest = json.loads((ROOT / 'tests/fixtures/source_layout_20261023.json').read_text(encoding='utf-8'))
+    updates = json.loads((ROOT / "tests/fixtures/approved_source_updates_20261024.json").read_text(encoding="utf-8"))
+    # Keep the original relocation and upstream publication records intact.
+    # Only the explicitly reviewed continuous/environment combination is newer.
+    updates.update(json.loads((ROOT / "tests/fixtures/approved_local_combination_20261025.json").read_text(encoding="utf-8")))
     checked = 0
     for row in manifest['moves']:
         destination = (ROOT / row['to']).resolve()
@@ -20,7 +24,11 @@ def main():
         # recorded, reviewed changes made after the relocation.
         expected = row.get('current_sha256', row['sha256'])
         expected_normalized = row.get('current_normalized_sha256', row['normalized_sha256'])
-        assert actual == expected or normalized == expected_normalized, row['to']
+        if actual != expected and normalized != expected_normalized:
+            update = updates.get(row['to'])
+            assert update and update['original_sha256'] == row['sha256'], row['to']
+            assert update['original_normalized_sha256'] == row['normalized_sha256'], row['to']
+            assert actual == update['sha256'] or normalized == update['sha256'], row['to']
         checked += 1
     cmake = (ROOT / 'integration/pc/CMakeLists.txt').read_text(encoding='utf-8')
     assert 'set(VISION "${ROOT}/vision/runtime")' in cmake

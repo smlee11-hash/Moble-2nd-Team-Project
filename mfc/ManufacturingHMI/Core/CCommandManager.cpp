@@ -35,6 +35,8 @@ bool CCommandManager::ApplyEnvironmentThresholds(double wt,double wh,double ct,d
     if(!SubmitReal(wire,L""))return false;
     m_data.environmentRequested[0]=roundedWt;m_data.environmentRequested[1]=roundedWh;
     m_data.environmentRequested[2]=roundedCt;m_data.environmentRequested[3]=roundedCh;
+    m_data.environmentPreviewWarnTemp=roundedWt;m_data.environmentPreviewWarnHumidity=roundedWh;
+    m_data.environmentPreviewCriticalTemp=roundedCt;m_data.environmentPreviewCriticalHumidity=roundedCh;
     m_data.environmentPendingCommand=wire;m_data.environmentAwaitingAck=false;m_data.environmentSentTick=0;
     m_environmentEpoch=m_data.m_connectionEpoch;m_environmentGeneration=m_data.machine.serialGeneration;
     m_data.environmentApplyNotice=L"MCU 환경 기준 송신 대기 · 적용 확인 전";
@@ -44,6 +46,11 @@ void CCommandManager::FinishEnvironment(const CString& notice,bool success,bool 
     if(m_cancelEnvironment)m_cancelEnvironment();
     m_data.environmentPendingCommand.Empty();m_data.environmentAwaitingAck=false;
     m_data.environmentApplyUncertain=uncertain;
+    if(success){
+        for(unsigned i=0;i<4;++i)m_data.environmentConfirmed[i]=m_data.environmentRequested[i];
+        m_data.environmentThresholdsConfirmed=true;m_data.environmentConfirmedEpoch=m_environmentEpoch;
+        m_data.environmentConfirmedGeneration=m_environmentGeneration;
+    }else if(uncertain)m_data.InvalidateEnvironmentThresholds(notice);
     m_data.environmentApplyNotice=notice;m_data.AddEnvironmentAudit(success?L"MCU 설정 적용 성공":L"MCU 설정 미확인/거부",notice);
     m_pending=false;m_data.m_commandPending=false;m_last.phase=success?L"REPORT_RECEIVED":L"OUTCOME_UNKNOWN";
     m_last.reason=success?CString():notice;m_last.statusText=notice;
@@ -174,21 +181,21 @@ void CCommandManager::Unknown(const CString& reason)
 void CCommandManager::Tick(ULONGLONG now)
 {
     if (!m_data.simulation) {
-        const bool guardedPending=m_pending&&(m_last.command==L"HOME1"||m_last.command==L"HOME2"||m_last.command==L"START"||m_last.command.Left(7)==L"MANUAL "||EnvironmentPending());
+        const bool guardedPending=m_pending&&(m_last.command==L"HOME1"||m_last.command==L"HOME2"||m_last.command==L"START"||m_last.command.Left(7)==L"MANUAL ");
         if(!m_data.machine.stopRequested&&!m_data.EstopBlockedReason().IsEmpty()&&
             (guardedPending||(m_operatorActive&&m_operatorAction==OperatorAction::Prepare))){
-            m_data.Log(L"[ESTOP 입력 제한] 준비·동작·환경 설정 중단 · STOP 우선");Submit(L"AUTO_STOP");return;
+            m_data.Log(L"[ESTOP 입력 제한] 준비·동작 중단 · STOP 우선");Submit(L"AUTO_STOP");return;
         }
         if(EnvironmentPending()){
             if(!m_data.machine.connected||m_environmentEpoch!=m_data.m_connectionEpoch||m_environmentGeneration!=m_data.machine.serialGeneration||
                 !m_data.EnvironmentSettingsBlockedReason().IsEmpty()){
-                FinishEnvironment(L"STOP·통신/MCU 상태 변경으로 환경 설정 취소 · 적용 여부 미확인",false,true);
+                FinishEnvironment(L"통신/환경 수신 변경으로 환경 설정 취소 · 적용 여부 미확인",false,true);
             }else{
                 const auto since=m_written?m_data.environmentSentTick:m_submittedAt;
                 if(now>=since&&now-since>=4500)FinishEnvironment(m_written?
                     L"MCU ENV_ACK 4.5초 시간초과 · 적용 여부 미확인 · 자동 재시도 없음":
                     L"MCU 환경 설정 OS 송신 시간초과 · 자동 재시도 없음",false,m_written);
-                return;
+                // Environment ACK waiting must not pause LIVE PING or the manual watchdog.
             }
         }
         AdvanceOperatorAction(now);
@@ -197,13 +204,13 @@ void CCommandManager::Tick(ULONGLONG now)
         }
         if(m_pending && (!m_data.machine.connected || m_connectionEpoch!=m_data.m_connectionEpoch))
             Unknown(L"Serial 연결 세대 변경 · 자동 재전송 없음");
-        if(m_pending&&!m_data.machine.fresh&&!m_realStop) {
+        if(m_pending&&!m_data.machine.fresh&&!m_realStop&&!EnvironmentPending()) {
             if(m_last.command==L"HOME1"||m_last.command==L"HOME2"||m_last.command==L"START"||m_last.command.Left(7)==L"MANUAL ")Submit(L"AUTO_STOP");
             else Unknown(L"최신 MCU 상태 소실 · 준비 요청 결과 확인 불가");
         }
         const bool home=m_last.command==L"HOME1"||m_last.command==L"HOME2";
         const bool manualPending=m_pending&&m_last.command.Left(7)==L"MANUAL ";
-        if(m_pending && now>=m_submittedAt && now-m_submittedAt>=(home?185000:manualPending?18000:3500)) {
+        if(m_pending && !EnvironmentPending() && now>=m_submittedAt && now-m_submittedAt>=(home?185000:manualPending?18000:3500)) {
             if(manualPending){Submit(L"AUTO_STOP");return;}else Unknown(L"Serial 송신/MCU 보고 기한 초과 · 물리 결과 미확인");
         }
         auto& s=m_data.machine;
@@ -374,7 +381,7 @@ void CCommandManager::ObserveReal(const SerialEvent& event)
     auto& s=m_data.machine;
     if(event.generation!=s.serialGeneration)return;
     const auto incoming=event.kind==SerialEvent::Kind::Line?ParseMegaBenchLine(event.text):MegaMessage{};
-    const bool guardedPending=m_pending&&(m_last.command==L"HOME1"||m_last.command==L"HOME2"||m_last.command==L"START"||m_last.command.Left(7)==L"MANUAL "||EnvironmentPending());
+    const bool guardedPending=m_pending&&(m_last.command==L"HOME1"||m_last.command==L"HOME2"||m_last.command==L"START"||m_last.command.Left(7)==L"MANUAL ");
     if(event.kind==SerialEvent::Kind::Line&&(event.text.rfind("ESTOP_PIN=",0)==0||incoming.fields.count("NC_OPEN")||incoming.fields.count("LATCH"))&&!s.stopRequested&&
         !m_data.EstopBlockedReason().IsEmpty()&&
         (guardedPending||(m_operatorActive&&m_operatorAction==OperatorAction::Prepare))){
@@ -456,8 +463,12 @@ void CCommandManager::ObserveReal(const SerialEvent& event)
         const unsigned i=cmd==L"HOME1"?0:1;std::uint32_t target=0;
         if(message.raw.rfind(i?"S2 TARGET_CMD=":"S1 TARGET_CMD=",0)==0&&message.UInt("TARGET_CMD",target)&&static_cast<int>(target)==s.homeAngle[i])m_reportEvidence=true;
         complete=m_reportEvidence&&s.preparationComplete&&s.homeReady[i];
-    }else if(cmd==L"START")complete=message.kind==MegaMessageKind::State&&CString(CStringA(message.Get("SESSION").c_str()))==s.requestedSession&&
-        (message.Get("STATE")=="RESTART_WAIT"||message.Get("STATE")=="WAIT_PRODUCT");
+    }else if(cmd==L"START"){
+        if(message.kind==MegaMessageKind::State&&CString(CStringA(message.Get("SESSION").c_str()))==s.requestedSession&&
+            (message.Get("STATE")=="RESTART_WAIT"||message.Get("STATE")=="WAIT_PRODUCT"))m_reportEvidence=true;
+        complete=m_reportEvidence&&(!s.continuousSupported||
+            (m_data.ContinuousRunFresh(m_clock?m_clock():GetTickCount64())&&s.continuousEnabled));
+    }
     else if(cmd==L"BENCH"){
         if(message.kind==MegaMessageKind::Halt&&message.Get("REASON")=="BENCH_MANUAL_TAKEOVER")m_reportEvidence=true;
         complete=m_reportEvidence&&s.preparationComplete&&s.mode==L"BENCH"&&m_data.MegaOutputsOff();

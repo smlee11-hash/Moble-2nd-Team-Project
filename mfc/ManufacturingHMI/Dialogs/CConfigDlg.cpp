@@ -192,7 +192,18 @@ void CConfigDlg::Refresh()
     Enable(2491,m_commands.CanBeginOperatorAction(CCommandManager::OperatorAction::Prepare));
     Enable(2492,m_commands.CanBeginOperatorAction(CCommandManager::OperatorAction::NextInspection));
     Enable(2493,m_commands.CanBeginOperatorAction(CCommandManager::OperatorAction::Recover));
-    SetText(2495,m_commands.OperatorNotice());
+    // Legacy single-cycle helpers remain for older firmware; LIVE continuous
+    // runs advance within the Mega and do not require these operator clicks.
+    Control(2492)->ShowWindow(machine.continuousSupported?SW_HIDE:SW_SHOW);
+    Control(2493)->ShowWindow(machine.continuousSupported?SW_HIDE:SW_SHOW);
+    const bool runFresh=m_data.ContinuousRunFresh(GetTickCount64());
+    CString runNotice;
+    if(machine.continuousEnabled)runNotice=!runFresh?L"연속 운전 상태 확인 중 · 새 제품 투입 대기":
+        machine.inputAllowed?L"연속 운전 · 투입 가능 · 제품을 한 개씩 넣어 주세요":
+        machine.continuousPhase==L"AUX_FINISH_WAIT"?L"보조 처리 중 · 메인 운전 유지 · 다음 투입 대기":
+        machine.continuousPhase==L"SENSOR_CLEAR_WAIT"?L"회차 마무리 중 · 센서 미감지 확인 후 다음 투입 자동 허용":
+        L"제품 검사·배출 중 · 다음 투입 대기";
+    SetText(2495,runNotice.IsEmpty()?m_commands.OperatorNotice():runNotice);
     if(m_advanced&&m_advanced->GetSafeHwnd())m_advanced->Refresh();
     RefreshCameras();
     if (m_manual && m_manual->GetSafeHwnd()) {m_manual->SetCompactConfirmation(m_advanced && m_advanced->ManualConfirmed());m_manual->Refresh();}
@@ -421,7 +432,11 @@ void CConfigDlg::OnOperatorAction(UINT id){
     if(id==2494){if(!m_advanced)m_advanced=std::make_unique<CAdvancedMcuDlg>(m_data,m_commands,this);m_advanced->Open();return;}
     const auto action=id==2491?CCommandManager::OperatorAction::Prepare:id==2492?CCommandManager::OperatorAction::NextInspection:CCommandManager::OperatorAction::Recover;
     if(!m_commands.CanBeginOperatorAction(action))return;
-    CString prompt=id==2491?L"운전 준비를 요청합니다. 필요한 HOME1/2는 실제 서보를 움직입니다. 기구 간섭과 전원 차단 수단을 확인했습니까? START는 실행하지 않습니다.":
+    const bool prepareRecovery=id==2491&&(m_data.machine.reportedMcuState==L"STOPPED"||m_data.machine.reportedMcuState==L"FAULT"||
+        m_data.machine.stopRequested||m_data.machine.auxStopLatch||m_data.machine.estopLatched);
+    CString prompt=id==2491?(prepareRecovery?
+        L"원인 조치와 비상정지 버튼 해제 후, 제품·메인/보조 벨트·슈트가 비어 있고 장비가 실제 정지했는지 확인했습니까? 기존 복구 절차를 확인한 뒤 필요한 HOME1/2와 LIVE 준비를 진행합니다. HOME은 서보를 움직입니다. 운전 시작은 별도로 눌러야 합니다.\nMCU 원인: "+m_data.machine.faultMessage:
+        CString(L"운전 준비를 요청합니다. 필요한 HOME1/2는 실제 서보를 움직입니다. 기구 간섭과 전원 차단 수단을 확인했습니까? 운전 시작은 별도로 눌러야 합니다.")):
         id==2492?L"제품 수거와 메인·보조 벨트·슈트의 비움을 직접 확인했습니까? 확인 후 현재 회차만 정리합니다. 자동 START하지 않습니다.":
         L"오류 원인을 조치하고 제품·벨트·슈트·분류 장치가 비었으며 실제로 정지했는지 확인했습니까? ESTOP 등 MCU 거부 시 중단합니다. 복구 후 HOME/LIVE/START는 실행하지 않습니다.\nMCU 원인: "+m_data.machine.faultMessage;
     if(AfxMessageBox(prompt,MB_YESNO|MB_ICONQUESTION)!=IDYES)return;

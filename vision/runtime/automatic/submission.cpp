@@ -38,14 +38,15 @@ FrozenSubmission build_submission(const CycleResult& r) {
     const auto& t=*r.top;
     require(t.execution_status==TopExecutionStatus::Completed && t.judgment.has_value(),"TOP incomplete");
     require(t.inspection_id==r.inspection_id,"TOP ID mismatch");
-    require(t.product_type==TopProductType::MCP3008 || t.product_type==TopProductType::CameraModule,"Unknown product cannot be submitted");
+    require(t.product_type==TopProductType::MCP3008 || t.product_type==TopProductType::CameraModule ||
+        (t.product_type==TopProductType::Unknown && *t.judgment==TopJudgment::Hold),"Unknown product must be HOLD");
     require(!t.model_version.empty(),"Model version required");
     FrozenSubmission out; out.inspection_id=r.inspection_id;out.request_id=r.request_id;
     std::ostringstream j;
     j << "{\"contract_version\":\"inspection-upload-v1\",\"work_order_id\":" << work
       << ",\"top_model_version\":" << quote(t.model_version) << ",\"bundle\":{\"schema_version\":2,\"inspection_id\":"
       << quote(r.inspection_id) << ",\"request_id\":" << quote(r.request_id)
-      << ",\"component_type\":" << quote(t.product_type==TopProductType::MCP3008?"MCP3008":"CAMERA_MODULE")
+      << ",\"component_type\":" << quote(t.product_type==TopProductType::Unknown?"UNKNOWN":t.product_type==TopProductType::MCP3008?"MCP3008":"CAMERA_MODULE")
       << ",\"process_context\":null,\"cameras\":[";
     auto channel=[&](const std::string& position,const std::string& field,const std::string& status,
         const std::string& criteria,const std::string& time,const std::string& reason,
@@ -81,13 +82,13 @@ FrozenSubmission build_submission(const CycleResult& r) {
         defects.emplace_back(d==TopDefectCode::McpLabelMissing?"MCP_LABEL_MISSING":"CAM_LENS_MISSING",0);
     }
     channel("TOP","top_image",*t.judgment==TopJudgment::Pass?"PASS":*t.judgment==TopJudgment::Defect?"DEFECT":"HOLD",
-        t.criteria_version,t.inspected_at,t.reason,defects,t.annotated_image);
-    if(t.product_type==TopProductType::CameraModule)require(r.sides.empty(),"Camera module must not contain side inspections");
+        t.criteria_version,t.inspected_at,t.reason,defects,t.transfer_image.empty()?t.annotated_image:t.transfer_image);
+    if(t.product_type!=TopProductType::MCP3008)require(r.sides.empty(),"TOP-only product must not contain side inspections");
     else require(r.sides.size()==2,"Both MCP sides must be complete");
     for(int role:{LEFT_CAMERA_ROLE,RIGHT_CAMERA_ROLE}) {
         j << ',';
         std::string position=role==1?"LEFT":"RIGHT", field=role==1?"left_image":"right_image";
-        if(t.product_type==TopProductType::CameraModule){channel(position,field,"NOT_REQUIRED","","","",{},{});continue;}
+        if(t.product_type!=TopProductType::MCP3008){channel(position,field,"NOT_REQUIRED","","","",{},{});continue;}
         const SideResult* s=nullptr;
         for(const auto& candidate:r.sides)if(candidate.role==role){require(!s,"Duplicate side role");s=&candidate;}
         require(s&&s->execution=="Completed","Required side incomplete");defects.clear();std::set<int> seen;
@@ -98,7 +99,8 @@ FrozenSubmission build_submission(const CycleResult& r) {
         require(s->judgment!="PASS" || s->inspection.pins.missing_pin_numbers.empty(),"PASS side has missing pins");
         const auto& image=s->inspection.marked_image;
         require(!s->inspection.original.empty() && image.size()==s->inspection.original.size(),"Side annotation must preserve original size");
-        channel(position,field,s->judgment,INSPECTION_VERSION,s->inspected_at,s->reason,defects,image);
+        channel(position,field,s->judgment,INSPECTION_VERSION,s->inspected_at,s->reason,defects,
+            s->inspection.transfer_image.empty()?image:s->inspection.transfer_image);
     }
     j << "]}}";out.metadata=j.str();require(out.metadata.size()<=32*1024,"metadata exceeds 32KiB");
     // 전용 multipart builder가 boundary와 헤더/본문을 함께 만든다.

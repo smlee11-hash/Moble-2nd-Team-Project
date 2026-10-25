@@ -22,6 +22,8 @@ constexpr uint32_t MAX_TRANSFER_MS = 9000; // User-requested TOP transfer 8000 m
 constexpr uint32_t TOP_AUX_START_DELAY_MS = 6000;
 constexpr uint32_t SIDE_AUX_START_DELAY_MS = 1000;
 constexpr uint32_t MIN_AUX_BEFORE_ARRIVAL_MS = 500;
+// New LIVE-only readiness wait; no existing transport/inspection preset changes.
+constexpr uint32_t CONTINUOUS_READY_TIMEOUT_MS = 5000;
 // S1 arm crosses a fixed optical beam during CAMERA_OK ejection.
 // 0=TOP (default near S1), 1=SIDE, 2=OFF. Confirm REASON on hardware before changing.
 // Only that sensor's unexpected-edge fault is suppressed during S1 EJECT_OUT/HOLD/HOME/SETTLE.

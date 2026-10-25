@@ -27,7 +27,7 @@ public sealed class PassageHistoryRepository(InspectionDatabase database)
                    d.id,d.defect_type,d.location,d.pin_number,r.source
             FROM (SELECT * FROM passages WHERE id<=@bound AND created_at>=@start AND created_at<@end
                   AND (@component IS NULL OR component_type=@component)
-                  AND (@supportedOnly=0 OR component_type IN ('MCP3008','RASPBERRY_PI_CAMERA_MODULE'))
+                  AND (@supportedOnly=0 OR component_type IN ('MCP3008','RASPBERRY_PI_CAMERA_MODULE','UNKNOWN'))
                   AND (@source='all' OR BINARY finalization_source=BINARY @source)
                   AND (@id IS NULL OR id=@id) ORDER BY id DESC LIMIT 10001) p
             LEFT JOIN inspection_results r ON r.passage_id=p.id

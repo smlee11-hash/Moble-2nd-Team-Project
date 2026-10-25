@@ -1,10 +1,52 @@
-## 2026-10-24 22:11 KST — 현재 통합본 main 반영 승인·게시 준비
+### 2026-10-25 15:59 KST — 게시용 checkout 최종 검증
 
-사용자가 현재 버전의 main 게시를 명시 승인했다. 최신 `feature/opencv ad11797`의 API/Flask/DB/Pi 도구를 보존하고, 검증한 최신 MFC 결합·환경 D18/NC D26·S3우157°/보조9500ms·현재640×480/기존 YOLO를 결합했다. 새 YOLO는 출처/설정/ONNX/PT 전체를 비활성 비교 후보로만 포함한다. 개인INI/검사사진/outbox/DB/비밀/실행산출물은 제외한다.
+이번 게시용 checkout에서 MFC Debug/Release x64·API Release(경고0/오류0)·Mega 컴파일을 실제 재실행해 성공했다. Mega는 flash66686·SRAM6889/8192(84%)이며 기존 메모리 여유 경고는 유지된다. 업로드·COM·실물 구동은 실행하지 않았다.
 
-게시 폴더에서 MFC/API Release·PC43/MFC111·API24/26/19·Mega64058B/실제참조·환경/AVR/NC/라벨/수동·경로66·Flask구문/브라우저스크립트 검증을 수행했다. Flask Python 기능 시험 재실행은 패키지 부재로 미실행이며 새 설치 없음. 기존 후보 Debug/Release 및 제어/품질/최근50/재전송 검증과 이번 결과를 구분한다. DEFECT+HOLD·하드웨어 미해결 사항을 유지한다.
+PC Debug/Release 각52, MFC 통신/비전111, 네이티브 UI122, 확대/역할별 해상도·PNG61, 연속 MCU29그룹·MFC120·비전145, 환경177·준비복구230·NC125·수동136·STATUS401, API 저장22/변환26, Flask 브라우저40, 경로/출처66을 통과했다. 최초 확대 시험 호출은 출력 폴더 인수 누락으로 실행 전 거부됐고, 올바른 인수로 재실행해61건을 통과했다. 검증 프로그램 오류정리의 기존 일반/ASan 결과는 앞선 기록이며 이번 UI122와 구분한다.
 
-이 게시의 기준은 [main 반영 구성/실행/미검증](MAIN_RELEASE_20261024.md)이다. 다른 원격 브랜치는 이번에 갱신하지 않는다. 기존 모든 작업물/미커밋/사용 중 MFC는 보존하며 장비/운영 데이터/서버 배포를 조작하지 않는다. 아래 Git 금지/구 후보 server 설명은 각 작성 당시 이력이다.
+실제 MySQL 신규 저장·Flask Python HTTP 백엔드·운영 Pi·카메라·장비는 이번 게시 과정에서 재시험하지 않았다. 격리 DB/API26건은 동일 소스 후보의 앞선 검증 결과다. 현재 실행본911개 승인 소스와 다른 작업 폴더의 미커밋 상태 보존을 확인했다. Git 게시 대상은 소스·문서·시험101경로(신규18, 삭제0)이며 실행 파일·개인 설정·검사/outbox·DB·펌웨어 백업은 제외했다. Git 게시와 Pi 배포·Mega 업로드는 별개다.
+
+## 2026-10-25 — 현재 통합본 main 게시 구성
+
+이전 main2610adc + upstream ad16f98 + 현재 로컬 후보의 명시적 변경을 결합한다. MFC·PC·API·Flask 전체 일관된 소스, LIVE 연속 운전·ENV 단일 저장, LEFT1280×960/나머지1600×1200, UNKNOWN 사진 저장·새 회차 표시, UI 검증 예외 수명 수정을 포함한다. 제품 코드/모델/설정의 출처·검증·미검증은 아래 기록을 보존하며, Git 게시는 Pi 배포·Mega 업로드·실물 검증 성공과 구분한다. 최초 UI 힙 오류는 검증 프로그램의 예외 정리 경로로 재현/수정됐으며 정상 실행본의 버그로 변경하지 않는다. 개인 설정/실제 사진/outbox/DB/비밀번호/실행 산출물은 제외한다.
+
+## 2026-10-25 15:36 KST — UI 검증 실패 경로의 객체 수명 보완
+
+수정 파일: tests/integration/mfc_ui_integration_check.cpp(InitInstance의 별도 mcpPipeline 수명, FixtureWindowLifetime, 시험 전용 WaitForInspection/FailAt), 신규 tests/integration/run_ui_memory_checks.py(격리 사진/메모리 통신 fixture·실패4지점·병렬/ASan 검증). 실제 MFC/비전/MCU 제품 소스/설정/실행 파일은145개 해시 동일하다. 오류 복구 버튼 관련 중지·LEFT1280/4:3·운전/판정/서버 기능을 유지한다.
+
+수정 전 ASan이 CVisionIntegration::~CVisionIntegration→Cancel에서 이미 파괴된 CDataManager.currentInspection 접근을 확인했다. 수정 후 동일 강제 실패1회, 일반 병렬8건 및 전체 ASan6건 기대 결과 통과. 의도한 예외 종료2와 실제 힙 손상 종료를 구분한다. 최초 재현·전체 스택·수정 전 소스·시나리오별 로그/해시는 build/verification/memory-fix-20261025에 보존한다. 실물 시험은 사용자 수행이며 Git 게시/운영 데이터 변경 없음.
+
+## 2026-10-25 15:14 KST — 승인된 LEFT1280×960 예외
+
+camera_modes.h/.cpp: TOP/RIGHT1600×1200을 유지하는 logical role별 선택 추가. camera_frames.cpp: 장치 index와 별개인 TOP0/LEFT1/RIGHT2로 선택기를 호출. side_inspection/app.h는 독립 도구 설정과 통합 실제 크기의 주석만 정정. IntegrationPipeline.cpp는 로컬 capture_profile 기록만 정정. transfer_image_checks.cpp에 LEFT1280 모드·16:9/잘못된 역할/비MJPEG 거부·기존640 검사·핀 표시·mixed-size PNG 동일 전송을 추가했다. integration/pc/README와 승인된 후속 소스 해시는 실제 변경에 맞췄고 원래 upstream 해시 기록은 보존했다.
+
+Debug/Release 빌드와61/52/52/111/145/66 검증 통과. 실제 LEFT 영상은 아직 확인하지 않았다. 실제 장비/서버/DB/Git 조작 없음. 이전 오류 복구 버튼 중지는 유지한다. 변경 전 파일/해시·검증 로그는 build/verification/left-1280-20261025에 보존한다.
+
+## 2026-10-25 14:54 KST — 승인된 2·3·4 로컬 결합·장비 없는 검증
+
+우지훈 ad16f98의 촬영/검사용 축소/4:3 검출 이미지/표시·저장, 새 회차 자동 표시, UNKNOWN TOP-only HOLD 저장·조회와 API/Flask를 별도 후보에 결합했다. 기존 연속 운전/온습도 변경의48경로를 대조·보존했으며 제품 소스 충돌은 CVisionIntegration.cpp/CMonitoringDlg.cpp의 의미 보존 3방향 결합으로 해소했다. 기존 실행 영역은 변경하지 않았다. 추가 작성은 테스트 출처용 approved_local_combination_20261025.json과 source_layout_check.py의 명시적 후속 해시 읽기다. 원래 소스 이동 및 upstream 해시 문서는 그대로 유지한다.
+
+사용자 승인에 따라 DEFECT > HOLD > PASS를 채택해 확정 불량과 다른 채널 HOLD를 함께 보존·저장한다. MCU 라벨 경로/명령/FSM·알고리즘/모델 변경은 없다. 검증 통과 및 미실행 범위·초기 UI 힙 오류/단독 재실행·ASan 결과와 카메라 고정1600 모드의 QHD 기록 불일치는 PROJECT_STATUS 최상단을 따른다. 상세 경로별 출처/해시는 검증 evidence의 source-combination.json 및 candidate-change-manifest.json이다. 이 기록은 실물·운영 Pi 적용 완료를 뜻하지 않는다.
+
+## 2026-10-24 23:17 KST — LIVE 연속 운전 로컬 구현·장비 없는 검증 완료
+
+사용자 '연속운전 부분도 수정' 승인으로 START1회 유지·보조 처리/다음 투입대기의 메인 회전·정상 시퀀스 종료 후 다음 투입 자동 허용을 기존 MCU/MFC에 반영했다. LIVE에만 적용하고 BENCH 단일 회차를 유지한다. 기존 TOP/SIDE 촬영·정상서보 배출 정지, 기구값·라벨 SIDE 필수·혼합 인식·UUID/회차·STOP/NC·환경 단일 저장을 보존했다. 새 RUN_STATUS V1에서 실제 세션/회차/세대/기한이 맞는 투입 허용만 화면에 표시한다. PC의 자동 START/CLEAR/VERIFYEMPTY 송신은 없다.
+
+일반 새 펌웨어 화면은 회차별 다음 준비/별도 복구 버튼을 숨기고 '운전 준비'로 정리했다. 사용자의 원인 조치·정지·비움과 필요한 HOME 움직임 확인 후 기존 BENCH/VERIFYEMPTY/RESUME/CLEAR 실제 성공·IDLE을 확인하고 필요한 SESSION/HOME/LIVE만 이어간다. 개별 복구/상세8명령은 보존하고 START는 별도다. 완료사진은 다음 실제 TOP 요청까지 유지하며 저장 대기열 초과 자료는 불변요청으로 보존 후 STOP하고 배경처리한다.
+
+실행 검증: MFC Debug/Release 최종 빌드·Mega66,686B/SRAM6,889B(84%, 잔여1,303B/메모리 경고), 신규 MCU29·MFC120·비전/저장145·준비/복구230·UI122(실패0) 통과. 기존 메인96·S1 6·sensor3·라벨23·수동22·smoke, 환경177·NC125·수동136·STATUS401·FINAL02 113·PC Debug/Release 각43·MFC111도 통과했다. 저장4건은 주입 모의 sender이며 운영 DB 성공이 아니다. STATE/RUN 분할 수신과 유지된 PC STOP 잠금 경계도 반영했다. 로그/기준해시는 build/verification/continuous-run-20261024에 보존한다.
+
+실제 COM/카메라/업로드/구동·운영 API/DB/Pi·Git 변경 없음. 새 MFC는 기존 실행 경로에 빌드했으나 **새 Mega 펌웨어는 미업로드**다. 구 펌웨어는 기존 단일 회차로 동작한다. 개인INI·기존 환경/NC/수동 모듈·활성 모델/설정·기존 다른 폴더·게시 checkout main2610adc를 보존했다. 시퀀스 종료와 실제 배출/비움 확인은 분리하며 실물 반복성·부저 무음·S2/S3·메모리 여유는 별도 검증이다. [변경·모의검증·실제 적용 경계](CONTINUOUS_RUN_20261024.md).
+
+## 2026-10-24 22:49 KST — 온습도 기준 단일 저장·운전 독립 설정 구현 완료
+
+사용자 최신 지시로 환경 모니터링의 PC 참고 저장/MCU 적용을 '환경 기준 저장' 하나로 바꿨다. LIVE/BENCH·이송/검사·수동·STOP/FAULT·NC 상태와 무관하게 임계값만 변경하며, 실제 USB·최신 ENV·단일 요청·일치 ACK·기한 확인을 유지한다. 환경 응답 대기 중 LIVE PING/수동 감시/검사 결과 전송 유지, STOP 우선·복구/결과 송신 잠금 유지, 재연결/부팅/ENV_READY 후 과거 적용 확인 무효화를 구현했다. 사용자 MFC 종료 확인 후 기존 실행 경로에 Debug/Release를 빌드했다.
+
+이번 실행 검증: MFC 환경177·NC125·FINAL02 113·운전복구189·수동136·혼합87, PC Debug/Release 각43·MFC111·UI112(실패0), MCU 환경39·IRQ7·NC29·라벨23·수동22·smoke4 통과. Mega 컴파일·포함 소스트리 대조 성공: Flash63,962B/SRAM6,702B(81%, 기존 경고). UI 첫 시도에서 삭제된 버튼을 참조하던 시험을 정정한 뒤 최종 통과했다. 코드/시험12파일을 수정했고 기존 공정·기구값·YOLO 모델/설정·개인INI는 보존했다. 기존 부저 무음이 해결됐다는 뜻은 아니다.
+
+실제 COM/카메라/구동·펌웨어 업로드·운영 API/DB/Pi·Git 변경 없음. **새 MCU 제한 변경은 실물 미적용**이다. 환경 기준은 기존 RAM 계약으로 재부팅 시 기본값 복귀다. [전체 변경/검증/적용 경계](ENVIRONMENT_SAVE_20261024.md).
+
+연속 운전은 수동1개 투입·검사/정상배출 정지 유지, 보조 처리/빈 메인 대기 중 회전·보조 완료 후 자동 다음 투입 허용이라는 방향을 사용자와 확인했다. 별도 투입 차단 장치를 추가하지 않는다. 이번에는 흐름만 기록하고 연속 운전 MCU/화면은 구현하지 않았다. 다음에는 MCU 내부 회차 종료·빈 메인 대기 타임아웃·출력 종료와 물리 배출의 의미를 분리하는 구현이 필요하다.
 
 ## 2026-10-24 21:19 KST — Pi API 주소 전환·MFC 연결 확인
 

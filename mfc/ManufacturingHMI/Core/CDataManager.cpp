@@ -495,6 +495,7 @@ void CDataManager::InvalidateMegaPreparation()
 }
 void CDataManager::ResetMegaPreparation()
 {
+    InvalidateContinuousRun(true);
     machine.manualProtocol=machine.manualActive=false;machine.manualTick=machine.manualToken=0;
     machine.manualSession.Empty();machine.manualKind.Empty();machine.manualResult.Empty();
     for(auto& angle:machine.manualTarget)angle=-1;
@@ -509,6 +510,7 @@ void CDataManager::ResetMegaPreparation()
 }
 void CDataManager::ExpectMegaSession(const CString& name)
 {
+    InvalidateContinuousRun();
     InvalidateMegaPreparation();
     machine.requestedSession=name;machine.sessionWritten=machine.sessionEcho=machine.externalSessionConfirmed=false;
     machine.lastPongTick=0;machine.requestContext={};machine.lastInspectionRequest=0;
@@ -532,6 +534,7 @@ CString CDataManager::ManualBlockedReason() const
 {
     const auto& s=machine;const auto now=GetTickCount64();
     if(!s.connected||!s.fresh)return L"MCU 최신 상태 확인 필요";
+    if(s.continuousEnabled)return L"연속 자동 운전 중 · 운전 정지 후 수동 점검 가능";
     const auto estop=EstopBlockedReason();if(!estop.IsEmpty())return estop;
     if(s.stopRequested||s.auxStopLatch||s.reportedMcuState==L"STOPPED"||s.reportedMcuState==L"FAULT")return L"정지 원인 확인 후 기존 오류 복구 필요";
     if(!s.externalSessionConfirmed||s.requestedSession!=s.mcuSession)return L"외부 SESSION 접수 확인 필요";
@@ -548,6 +551,8 @@ CString CDataManager::MegaPreparationBlockedReason(const CString& cmd,const CStr
     const auto& s=machine;
     if(!s.connected||!s.fresh)return L"MCU 최신 상태 확인 필요";
     if(cmd==L"PING")return s.externalSessionConfirmed&&s.mode==L"LIVE"?CString():CString(L"외부 세션과 LIVE 보고 필요");
+    if(s.continuousEnabled&&cmd!=L"BENCH")return cmd==L"START"?
+        CString(L"연속 자동 운전 유지 중 · START 추가 요청 불필요"):CString(L"연속 자동 운전 중 · 운전 정지 후 준비·수동 명령 가능");
     if(cmd==L"HOME1"||cmd==L"HOME2"||cmd==L"START"||(cmd==L"MODE"&&arg==L"LIVE")||cmd==L"CLEAR"||cmd==L"RESUME"){
         const auto estop=EstopBlockedReason(cmd==L"RESUME");if(!estop.IsEmpty())return estop;
     }
@@ -586,6 +591,7 @@ CString CDataManager::MegaPreparationBlockedReason(const CString& cmd,const CStr
 }
 void CDataManager::ReleaseAfterMegaClear()
 {
+    InvalidateContinuousRun();
     machine.stopRequested=machine.stopWritten=false;machine.state=machine.reportedMcuState;
     machine.processStep=machine.state;machine.faultCode=0;machine.faultMessage.Empty();machine.requestContext={};
     Log(L"[명시 복구] CLEAR 후 MCU IDLE/출력 보고 확인 · 자동 HOME/START 없음");
@@ -598,6 +604,7 @@ void CDataManager::SetSerialLink(bool connected, std::uint64_t generation)
     machine.estopSupported=machine.estopKnown=machine.estopOpen=machine.estopLatched=false;machine.estopTick=0;
     environmentLastReceivedTick=0;
     environmentProtocol=false;environmentApplyUncertain=false;
+    InvalidateEnvironmentThresholds(L"COM 연결 변경 · 현재 MCU 적용값 미확인");
     machine.connected=connected; machine.fresh=false;
     machine.topIrKnown=machine.sideIrKnown=false;
     machine.lastTopSensorTick=machine.lastSideSensorTick=0;
@@ -613,6 +620,7 @@ void CDataManager::SetSerialLink(bool connected, std::uint64_t generation)
 }
 void CDataManager::MarkSerialStopRequested()
 {
+    InvalidateContinuousRun();
     machine.manualActive=false;
     machine.stopRequested=true;machine.stopWritten=false;machine.requestContext={};
     machine.operatorEmptyConfirmed=machine.resumeConfirmed=machine.clearEcho=false;
@@ -626,6 +634,7 @@ void CDataManager::MarkSerialStopWritten(){machine.stopWritten=true;}
 void CDataManager::ExpireSerialStatus(ULONGLONG now)
 {
     if (simulation) return;
+    if(machine.continuousKnown&&(now<machine.continuousTick||now-machine.continuousTick>3000))InvalidateContinuousRun();
     if(machine.estopKnown&&(now<machine.estopTick||now-machine.estopTick>3000))machine.estopKnown=false;
     if(machine.preparationComplete&&now>=machine.preparationTick&&now-machine.preparationTick>3000)InvalidateMegaPreparation();
     if(m_preparationReport.active && now>=m_preparationReport.values.statusBeginTick &&
@@ -640,6 +649,7 @@ void CDataManager::ExpireSerialStatus(ULONGLONG now)
         now>=machine.lastSerialTick && now-machine.lastSerialTick>3000)
     {
         machine.fresh=false;machine.requestContext={};
+        InvalidateContinuousRun();
         machine.externalSessionConfirmed=false;InvalidateMegaPreparation();machine.lastPongTick=0;
         machine.topIrKnown=machine.sideIrKnown=false;
         Log(L"[Serial] MCU 상태 3초 만료 · 출력/위치 확인 불가");
@@ -657,10 +667,36 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
             machine.estopKnown=false;InvalidateMegaPreparation();Log(L"[ESTOP] 입력 보고 해석 실패 · 동작 요청 제한");return;
         }
         machine.estopKnown=true;machine.estopOpen=open!=0;machine.estopLatched=latch!=0;machine.estopTick=now;
-        if(open||latch)machine.requestContext={};
+        if(open||latch){machine.requestContext={};InvalidateContinuousRun();}
         return; // Never refresh process STATUS, preparation, or PONG freshness.
     }
-    if (!message.valid) {InvalidateMegaPreparation();Log(L"[Mega 해석 오류] "+wide(message.error));return;}
+    if (!message.valid) {
+        if(message.kind==MegaMessageKind::RunStatus||message.raw.rfind("RUN_STATUS ",0)==0)InvalidateContinuousRun();
+        InvalidateMegaPreparation();Log(L"[Mega 해석 오류] "+wide(message.error));return;
+    }
+    if(message.kind==MegaMessageKind::RunStatus){
+        std::uint32_t enabled=0,input=0,passage=0;
+        message.UInt("ENABLED",enabled);message.UInt("INPUT_ALLOWED",input);message.UInt("PASSAGE",passage);
+        machine.continuousSupported=true;
+        const auto phase=message.Get("PHASE");
+        const bool phaseMatches=!enabled||
+            (phase=="WAIT_PRODUCT"&&machine.reportedMcuState==L"WAIT_PRODUCT"&&passage==0)||
+            (phase=="AUX_FINISH_WAIT"&&machine.reportedMcuState==L"RUN_AUX_FINISH_WAIT")||
+            (phase=="SENSOR_CLEAR_WAIT"&&machine.reportedMcuState==L"RUN_SENSOR_CLEAR_WAIT")||
+            (phase=="PROCESSING"&&machine.reportedMcuState!=L"IDLE"&&machine.reportedMcuState!=L"WAIT_PRODUCT"&&
+                machine.reportedMcuState!=L"RUN_AUX_FINISH_WAIT"&&machine.reportedMcuState!=L"RUN_SENSOR_CLEAR_WAIT");
+        if(!machine.fresh||now<machine.lastSerialTick||now-machine.lastSerialTick>3000||
+            wide(message.Get("SESSION"))!=machine.mcuSession||passage!=machine.mcuPassage||!phaseMatches||
+            (enabled&&(!machine.externalSessionConfirmed||machine.requestedSession!=machine.mcuSession||machine.mode!=L"LIVE"||
+                machine.stopRequested||machine.reportedMcuState==L"STOPPED"||machine.reportedMcuState==L"FAULT"||
+                machine.estopOpen||machine.estopLatched))){
+            Log(L"[RUN_STATUS 기록만] 세션·회차·최신 상태·정지 조건 불일치");return;
+        }
+        machine.continuousKnown=true;machine.continuousEnabled=enabled!=0;machine.inputAllowed=input!=0;
+        machine.continuousTick=now;machine.continuousGeneration=generation;machine.continuousPassage=passage;
+        machine.continuousSession=wide(message.Get("SESSION"));machine.continuousPhase=wide(message.Get("PHASE"));
+        return; // RUN_STATUS never renews STATUS, preparation, PONG, or output evidence.
+    }
     if(message.raw.rfind("MANUAL_STATUS ",0)==0) {
         std::uint32_t version=0,active=0,token=0,limit=0;
         const auto kind=message.Get("KIND"), result=message.Get("RESULT");
@@ -696,6 +732,7 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
     {
         machine.estopSupported=machine.estopKnown=machine.estopOpen=machine.estopLatched=false;machine.estopTick=0;
         environmentProtocol=false;environmentLastReceivedTick=0;environmentApplyUncertain=false;
+        InvalidateEnvironmentThresholds(L"MCU 재부팅 · 현재 적용값 미확인 · 자동 재적용 없음");
         ++m_connectionEpoch;ResetMegaPreparation();
         machine.requestContext={};machine.mcuSession.Empty();
         machine.mcuPassage=machine.mcuRequest=machine.lastInspectionRequest=0;
@@ -710,10 +747,12 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
         const CString session=wide(message.Get("SESSION"));
         std::uint32_t passage=0,request=machine.mcuRequest;message.UInt("PASSAGE",passage);
         if(message.kind==MegaMessageKind::Status)message.UInt("REQUEST",request);
+        const bool runContextChanged=machine.mcuSession!=session||machine.mcuPassage!=passage;
         const bool contextChanged=machine.mcuSession!=session || machine.mcuPassage!=passage ||
             machine.reportedMcuState!=wide(message.Get("STATE")) ||
             (message.kind==MegaMessageKind::Status && (machine.mode!=wide(message.Get("MODE")) || machine.mcuRequest!=request));
         if(contextChanged) {
+            if(runContextChanged){machine.continuousKnown=false;machine.inputAllowed=false;}
             machine.preparationComplete=false;
             // A STATUS header defines the incoming context; an asynchronous
             // STATE change invalidates a report already being assembled.
@@ -727,6 +766,8 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
         }
         machine.mcuSession=session;message.UInt("PASSAGE",machine.mcuPassage);
         machine.reportedMcuState=wide(message.Get("STATE"));
+        if(machine.reportedMcuState==L"STOPPED"||machine.reportedMcuState==L"FAULT"||
+            (message.kind==MegaMessageKind::Status&&message.Get("MODE")=="BENCH"))InvalidateContinuousRun();
         machine.lastSerialTick=now;machine.fresh=true;machine.lastReceived=NowText();
         if (message.kind==MegaMessageKind::Status) {
             machine.mode=wide(message.Get("MODE"));message.UInt("REQUEST",machine.mcuRequest);
@@ -779,6 +820,7 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
         Log(L"[INSPECT 수신] 요청 문맥 보존 · 실행/송신은 검사 연결부에서 확인");
     }
     else if (message.kind==MegaMessageKind::Halt) {
+        InvalidateContinuousRun();
         machine.requestContext={};machine.inspectionBusy=false;
         InvalidateMegaPreparation();
         machine.faultMessage=wide(message.Get("REASON"));
@@ -796,6 +838,20 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
     if(message.raw.rfind("PONG SESSION=",0)==0&&machine.externalSessionConfirmed&&wide(message.Get("SESSION"))==machine.requestedSession)
         machine.lastPongTick=now;
     ApplyPreparationReport(message,now);
+}
+
+void CDataManager::InvalidateContinuousRun(bool resetSupport){
+    if(resetSupport)machine.continuousSupported=false;
+    machine.continuousKnown=machine.continuousEnabled=machine.inputAllowed=false;machine.continuousTick=0;
+    machine.continuousGeneration=0;machine.continuousPassage=0;machine.continuousSession.Empty();machine.continuousPhase.Empty();
+}
+
+bool CDataManager::ContinuousRunFresh(ULONGLONG now) const {
+    const auto& s=machine;
+    return s.connected&&s.fresh&&s.continuousSupported&&s.continuousKnown&&s.continuousTick&&
+        now>=s.continuousTick&&now-s.continuousTick<=3000&&now>=s.lastSerialTick&&now-s.lastSerialTick<=3000&&
+        s.continuousGeneration==s.serialGeneration&&s.continuousSession==s.mcuSession&&s.continuousPassage==s.mcuPassage&&
+        (!s.continuousEnabled||(!s.stopRequested&&s.externalSessionConfirmed&&s.requestedSession==s.mcuSession&&s.mode==L"LIVE"));
 }
 
 void CDataManager::ApplyPreparationReport(const MegaMessage& message,ULONGLONG now)
@@ -1016,12 +1072,16 @@ void CDataManager::AddEnvironmentAudit(const CString& category, const CString& m
 bool CDataManager::ApplyEnvironmentLine(const std::string& line,ULONGLONG now){
     if(line=="ENV_READY,DHT11,MEGA_INTEGRATED,115200"){
         environmentProtocol=true;environmentLastReceivedTick=0;environmentHistory.Clear();
+        InvalidateEnvironmentThresholds(L"환경 모듈 부팅 · 현재 적용값 미확인 · 자동 재적용 없음");
         return true;
     }
     Environment::Sample sample;
     if(!Environment::TryParseLine(line,sample))return false;
     const auto& prior=environmentHistory.Samples();
-    if(!prior.empty()&&sample.deviceMs<prior.back().deviceMs)environmentHistory.Clear();
+    if(!prior.empty()&&sample.deviceMs<prior.back().deviceMs){
+        environmentHistory.Clear();
+        InvalidateEnvironmentThresholds(L"환경 모듈 경과시간 초기화 · 현재 적용값 미확인");
+    }
     if(!prior.empty()&&sample.sequence<=prior.back().sequence)return true;
     const bool changed=prior.empty()||sample.state!=prior.back().state;
     if(changed){CString text;text.Format(L"환경 상태 변경 · 측정 #%lu",sample.sequence);environmentLastEvent=text;
@@ -1032,14 +1092,23 @@ bool CDataManager::ApplyEnvironmentLine(const std::string& line,ULONGLONG now){
 
 CString CDataManager::EnvironmentSettingsBlockedReason() const {
     const auto now=GetTickCount64();const auto& s=machine;
-    if(simulation||!s.connected||!s.fresh)return L"MCU 최신 상태 확인 필요";
-    const auto estop=EstopBlockedReason();if(!estop.IsEmpty())return estop;
+    if(simulation||!s.connected)return L"Mega USB 연결 필요";
     if(!environmentProtocol||!environmentLastReceivedTick||now<environmentLastReceivedTick||now-environmentLastReceivedTick>6500)
         return L"DHT11 ENV 실제 수신 확인 필요 · 미수신/미지원 상태";
     if(environmentApplyUncertain)return L"이전 설정 적용 여부 미확인 · COM 재연결 후 명시적으로 다시 요청";
-    if(s.stopRequested||s.auxStopLatch||s.reportedMcuState==L"FAULT"||s.reportedMcuState==L"STOPPED")return L"정지 원인 조치와 기존 오류 복구 필요";
-    if(s.reportedMcuState!=L"IDLE"||s.mode!=L"BENCH"||s.mcuPassage||s.mcuRequest||s.inspectionBusy||s.linkPhase!=L"NONE")
-        return L"회차 정리 후 IDLE·BENCH에서만 MCU 환경 기준 설정 가능";
-    if(!MegaOutputsOff()||!s.auxReady)return L"메인·보조·예약·서보 명령 종료 보고 필요";
     return {};
+}
+
+void CDataManager::InvalidateEnvironmentThresholds(const CString& reason){
+    environmentThresholdsConfirmed=false;environmentConfirmedEpoch=0;environmentConfirmedGeneration=0;
+    environmentApplyNotice=reason;
+}
+
+CString CDataManager::EnvironmentAppliedThresholdsText() const {
+    if(!environmentThresholdsConfirmed||!machine.connected||!environmentProtocol||
+        environmentConfirmedEpoch!=m_connectionEpoch||environmentConfirmedGeneration!=machine.serialGeneration)
+        return L"현재 MCU 적용값: 미확인 · 저장 응답으로 확인 · 재부팅 시 기본값 복귀";
+    CString text;text.Format(L"적용값: 주의 %.1f°C / %.1f%% · 위험 %.1f°C / %.1f%% · 재부팅 시 기본값 복귀",
+        environmentConfirmed[0],environmentConfirmed[1],environmentConfirmed[2],environmentConfirmed[3]);
+    return text;
 }

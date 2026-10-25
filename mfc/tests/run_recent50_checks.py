@@ -22,6 +22,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif self.path=='/api/v1/health':body={'status':'ok'}
         elif self.path.startswith('/api/v1/mfc/inspections/'):
             p=int(self.path.rsplit('/',1)[1]);body=dict(data_source='DATABASE',inspection_id=f'passage:{p}',passage_id=p,component_type='MCP3008',execution_status='COMPLETED',final_judgment='PASS',cameras=[dict(camera_role=role,status='PASS',missing_pin_numbers=[],defect_codes=[],image_url=f'/api/v1/mfc/fixture/images/{p}/{role}',inspected_at='2026-10-23T05:20:00Z',reason=None) for role in ['TOP','LEFT','RIGHT']])
+            if p==123:
+                body.update(component_type='UNKNOWN',final_judgment='HOLD')
+                for camera in body['cameras']:
+                    camera.update(status='HOLD' if camera['camera_role']=='TOP' else 'NOT_REQUIRED',image_url='/api/v1/mfc/fixture/images/123/TOP' if camera['camera_role']=='TOP' else None)
         elif self.path.startswith('/api/v1/mfc/fixture/images/'):
             pixels=b'\x40\x80\xc0'*12
             body=struct.pack('<2sIHHI',b'BM',54+len(pixels),0,0,54)+struct.pack('<IiiHHIIiiII',40,4,3,1,24,0,len(pixels),0,0,0,0)+pixels

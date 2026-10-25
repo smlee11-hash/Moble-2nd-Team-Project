@@ -10,16 +10,29 @@
 #include <errno.h>
 #include <limits.h>
 
+// Only the integrated LIVE controller enables continuous operation. The
+// maintained standalone MAIN sketch never calls these hooks.
+namespace MainAux {
+void continuousCancel();
+bool continuousFinishMain();
+bool continuousEmptyMotion();
+bool continuousKeepsMainOn();
+bool continuousWaitingForInput();
+uint32_t continuousMotionAge(uint32_t now);
+}
+
 // Include the maintained originals, rather than copy/rename their algorithms.
 // Their namespaced setup/loop are helpers, NOT Arduino entry points.
 // Narrow integration-only optical-beam workaround. Standalone MAIN is unchanged.
 #define MAIN_AUX_S1_BEAM_GUARD 1
 #define MAIN_AUX_LABEL_SIDE_REQUIRED 1
+#define MAIN_AUX_CONTINUOUS_RUN 1
 namespace MainCore {
 #include "../../bench/main_sorting_test/main_sorting_test.ino"
 }
 #undef MAIN_AUX_S1_BEAM_GUARD
 #undef MAIN_AUX_LABEL_SIDE_REQUIRED
+#undef MAIN_AUX_CONTINUOUS_RUN
 #undef LOG
 namespace AuxCore {
 #include "../../../sorting/bench/aux_sensorless_main_bridge_D11/aux_sensorless_main_bridge_D11.ino"
@@ -94,6 +107,7 @@ void haltAll(bool fault, const char *reason, bool release) {
   if (wasManual) manualStatus();
 }
 #include "EstopInput.inc"
+#include "ContinuousRun.inc"
 void afterCore(MainCore::State before) {
   if ((MainCore::state == MainCore::FAULT || MainCore::state == MainCore::STOPPED) &&
       MainCore::state != before) cancelAux();
@@ -122,7 +136,8 @@ void service() {
   rememberOrigin();
   // The original main waits in WAIT_CLEAR after its transfer has finished.
   // Keep the whole-product guards active while AUX still owns that product.
-  if ((active() || handoff.phase == EMPTY_CONFIRMED) && MainCore::state == MainCore::WAIT_CLEAR) {
+  if ((active() || handoff.phase == EMPTY_CONFIRMED) &&
+      (MainCore::state == MainCore::WAIT_CLEAR || MainCore::state == MainCore::RUN_AUX_FINISH_WAIT)) {
     if (MainCore::sensors[0].sequence != MainCore::topConsumed) {
       haltAll(true, "UNEXPECTED_TOP_REENTRY_DURING_AUX"); return;
     }
@@ -159,7 +174,7 @@ void service() {
     LINK_LOG("LINK_BEGIN SESSION=%s PASSAGE=%lu ORIGIN=%s ROUTE=%s",
              handoff.session, handoff.passage, originName(handoff.origin), MainCore::routeName());
   }
-  if (!active()) return;
+  if (!active()) { continuousAdvance(); return; }
   if (!handoff.passage || handoff.passage != MainCore::cycle.id ||
       strcmp(handoff.session, MainCore::session) || handoff.route != MainCore::cycle.route) {
     haltAll(true, "AUX_CONTEXT_MISMATCH"); return;
@@ -233,13 +248,26 @@ void service() {
                originName(handoff.origin), MainCore::elapsedMs(millis(), MainCore::motorAt), AuxCore::belt.output);
     }
   } else if (handoff.phase == TRANSFERRING) {
-    if (MainCore::state == MainCore::WAIT_CLEAR && !MainCore::motorOutput) handoff.phase = WAIT_MOTOR_DONE;
+    if ((MainCore::state == MainCore::WAIT_CLEAR && !MainCore::motorOutput) ||
+        (continuous.enabled && MainCore::state == MainCore::RUN_AUX_FINISH_WAIT && MainCore::motorOutput))
+      handoff.phase = WAIT_MOTOR_DONE;
     else if (AuxCore::auxIsDone()) { haltAll(true, "AUX_DONE_BEFORE_MAIN_TRANSFER_END"); return; }
   }
   if (handoff.phase == WAIT_MOTOR_DONE && AuxCore::mainAuxMotorFinished()) {
-    handoff.phase = WAIT_EMPTY;
-    LINK_LOG("LINK_WAIT_OPERATOR_EMPTY PASSAGE=%lu INPUT_ALLOWED=0 PHYSICAL_EXIT=UNVERIFIED", handoff.passage);
+    if (continuous.enabled && MainCore::state == MainCore::RUN_AUX_FINISH_WAIT) {
+      if (!AuxCore::mainAuxReleaseCompletedSequence()) {
+        haltAll(true, "AUX_SEQUENCE_RELEASE_REJECTED"); return;
+      }
+      LINK_LOG("MAIN_SEQUENCE_DONE PASSAGE=%lu ROUTE=%s DEFECT_BITS=%u SIMULATED=%u",
+               MainCore::cycle.id, MainCore::routeName(), MainCore::cycle.defects, MainCore::cycle.simulated);
+      continuousWaitClear(true);
+      handoff = Handoff{}; lastOrigin = UNKNOWN_ORIGIN;
+    } else {
+      handoff.phase = WAIT_EMPTY;
+      LINK_LOG("LINK_WAIT_OPERATOR_EMPTY PASSAGE=%lu INPUT_ALLOWED=0 PHYSICAL_EXIT=UNVERIFIED", handoff.passage);
+    }
   }
+  continuousAdvance();
 }
 bool settingsAllowed() {
   const bool stopped = MainCore::state == MainCore::IDLE || MainCore::benchEditable();
@@ -247,6 +275,7 @@ bool settingsAllowed() {
 }
 void status() {
   printEstop();
+  continuousReport(true);
   LINK_LOG("LINK_STATUS PHASE=%s ORIGIN=%s PASSAGE=%lu INPUT_ALLOWED=%u",
            phaseName(), originName(lastOrigin), handoff.passage, MainCore::state == MainCore::SEEK_TOP);
   LINK_LOG("S1_BEAM_GUARD_SENSOR=%s SCOPE=CAMERA_S1_EJECT_ONLY",
@@ -280,6 +309,7 @@ void help() {
   LINK_LOG("LABEL_POLICY fixed SIDE; label route set at TOP, all SIDE causes retained; DIRECT rejected");
   LINK_LOG("SET_TRANSFER and external/TEST AUX_READY are disabled: same-Mega adapter owns readiness");
   LINK_LOG("NO automatic physical exit/empty/DB proof; AUX starts AFTER actual MAIN PWM-on for measured arrival window");
+  LINK_LOG("CONTINUOUS LIVE_START=1 BENCH_START=0; RUN_STATUS V=1; sequence completion is not physical exit proof");
 }
 void dispatch(char *line) {
   pollEstop(); // Recheck the real input immediately before every complete command.
@@ -303,6 +333,10 @@ void dispatch(char *line) {
   if (n == 1 && !strcmp(cmd, "HELP")) { help(); return; }
   if (dispatchManual(tokens, n)) return;
   if (manual.active && strcmp(cmd, "PING")) { LINK_LOG("REJECT MANUAL_BUSY_STOP_OR_WAIT"); return; }
+  if (continuous.enabled && n == 1 && (!strcmp(cmd, "START") || !strcmp(cmd, "CLEAR") ||
+      !strcmp(cmd, "VERIFYEMPTY") || !strcmp(cmd, "RESUME"))) {
+    LINK_LOG("REJECT CONTINUOUS_ACTIVE: MCU owns next-product readiness; STOP before operator recovery"); return;
+  }
   if (!strcmp(cmd, "SET_TRANSFER") || !strcmp(cmd, "AUX_READY") ||
       (n == 2 && !strcmp(cmd, "TEST") && !strcmp(tokens[1], "AUX_READY"))) {
     LINK_LOG("REJECT INTEGRATION_OWNS_AUX_READY: use separate transfer settings; no movement"); return;
@@ -374,6 +408,11 @@ void dispatch(char *line) {
   }
   rememberOrigin(); const MainCore::State before = MainCore::state;
   MainCore::handleLine(line); afterCore(before); rememberOrigin();
+  if (n == 1 && !strcmp(cmd, "START") && before == MainCore::IDLE && MainCore::liveMode &&
+      (MainCore::state == MainCore::SEEK_TOP || MainCore::state == MainCore::RESTART_WAIT)) {
+    continuous.enabled = true;
+    continuousReport(true);
+  }
   if (n == 1 && !strcmp(cmd, "CLEAR") && MainCore::state == MainCore::IDLE && !MainCore::cycle.id) {
     handoff = Handoff{}; lastOrigin = UNKNOWN_ORIGIN;
   }
@@ -397,6 +436,7 @@ void pumpLogs() {
 void begin() {
   // MAIN's unused D5/D6/D10 LOW initialization happens BEFORE AUX takes D5/D6/D11.
   manual = ManualState{};
+  continuous = ContinuousState{};
   MainCore::setup(); AuxCore::setup();
   // Integration policy only. No motor/servo command is created at boot.
   MainCore::labelPolicy = MainCore::INSPECT_SIDE;
@@ -406,6 +446,7 @@ void begin() {
   beginEstop(); // Fail open at boot; no commands or motion are generated.
   help();
   Environment::begin();
+  continuousReport(true);
 }
 void inputFailure(const char *reason) {
   if (active() || manual.active) haltAll(true, reason);
@@ -416,7 +457,7 @@ void inputFailure(const char *reason) {
 }
 void update() {
   pollEstop();
-  service();
+  service(); continuousReport(false);
   if (MainCore::inputLength && MainCore::elapsedMs(millis(), MainCore::lastInputAt) >= 1000) {
     MainCore::inputLength = 0; MainCore::discardLine = true;
     inputFailure("PARTIAL_LINE_TIMEOUT");
@@ -435,9 +476,9 @@ void update() {
         inputFailure("INVALID_OR_OVERLONG_LINE");
       } else MainCore::inputLine[MainCore::inputLength++] = c;
     }
-    service();
+    service(); continuousReport(false);
   }
-  service(); Environment::update(); pumpLogs();
+  service(); continuousReport(false); Environment::update(); pumpLogs();
 }
 }
 #undef LINK_LOG

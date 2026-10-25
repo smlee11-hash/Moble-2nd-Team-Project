@@ -51,7 +51,7 @@ void COperatorProcessFlow::SetState(const MachineStatus& machine)
         else if (IsAny(report, {L"TOP_DELAY", L"TOP_SETTLE", L"WAIT_TOP_RESULT", L"TOP_INSPECTION"})) { step = 1; state = L"상부 검사"; }
         else if (IsAny(report, {L"SEEK_SIDE", L"SIDE_DELAY", L"SIDE_SETTLE", L"WAIT_SIDE_RESULT", L"SIDE_INSPECTION", L"MOVE_SIDE"})) { step = 2; state = L"측면 검사"; }
         else if (IsAny(report, {L"CLASSIFICATION", L"FINAL_JUDGMENT", L"WAIT_CLASSIFY", L"FINAL_RESULT", L"WAIT_LABEL_POLICY", L"WAIT_ROUTE_CHOICE"})) { step = 3; state = L"최종 판정"; }
-        else if (report.Left(6) == L"EJECT_" || IsAny(report, {L"MOVE_SERVO2", L"SERVO2_SETTLE", L"DISCHARGE", L"SORTING", L"EJECT", L"WAIT_AUX_READY", L"TRANSFER_AUX", L"WAIT_CLEAR"})) { step = 4; state = L"분류"; }
+        else if (report.Left(6) == L"EJECT_" || IsAny(report, {L"MOVE_SERVO2", L"SERVO2_SETTLE", L"DISCHARGE", L"SORTING", L"EJECT", L"WAIT_AUX_READY", L"TRANSFER_AUX", L"WAIT_CLEAR", L"RUN_AUX_FINISH_WAIT", L"RUN_SENSOR_CLEAR_WAIT"})) { step = 4; state = L"분류"; }
         else if (machine.state == L"RUNNING") state = L"운전 중 · 공정 확인 중";
     }
     if (m_active == step && m_state == state) return;

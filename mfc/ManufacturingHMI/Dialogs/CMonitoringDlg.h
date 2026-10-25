@@ -45,6 +45,7 @@ private:
     // Display selection only. HTTP list connection and MCU/inspection ownership
     // are independent; opening a DB connection never hides current evidence.
     bool m_showCurrentInspection = true;
+    MegaRequestContext m_seenCurrentPassage; // 화면 표시용 기억값. MCU 명령/검사 소유권과 무관하다.
     void SetResultValue(UINT id, const CString& value);
     CRect MapLayoutRect(CRect rect) const override;
     afx_msg void OnOperatorAction(UINT);

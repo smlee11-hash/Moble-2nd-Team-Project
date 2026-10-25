@@ -8,7 +8,9 @@
 class CVisionIntegration {
 public:
     using Clock = std::function<ULONGLONG()>;
-    CVisionIntegration(CDataManager&,CSerialManager&,Clock clock={});
+    using UploadSender = std::function<integration::UploadReceipt(const integration::Upload&,
+        const std::filesystem::path&,const std::wstring&,bool)>;
+    CVisionIntegration(CDataManager&,CSerialManager&,Clock clock={},UploadSender uploader={});
     ~CVisionIntegration();
     void Pump();
     void Cancel();
@@ -16,9 +18,11 @@ public:
     // evidence only; it cannot start an inspection or send an equipment command.
     static void PublishCameraFrames(CDataManager&,const std::vector<integration::CameraPreview>&);
 private:
+    friend struct ContinuousVisionChecks; // Device-free scheduling/immutable-upload seam.
     CDataManager& m_data;
     CSerialManager& m_serial;
     Clock m_clock;
+    UploadSender m_uploader;
     std::unique_ptr<integration::AsyncWorker> m_worker;
     integration::RequestGate m_gate;
     bool m_cancelled=false,m_api=false,m_validateOnly=true;
@@ -39,6 +43,9 @@ private:
     integration::Request BoundRequest(const MegaRequestContext&) const;
     MegaRequestContext m_activeContext;
     ULONGLONG m_deadlineTick=0;
+    void RetireCycleLease();
+    void StopForStorageBacklog();
+    bool QueueCompletedUpload(std::shared_ptr<const integration::Upload>,const std::wstring&,std::uint64_t);
     void PumpUploads();
     void Pending(const MegaRequestContext&);
     void SetCurrent(const MegaRequestContext&,std::shared_ptr<const ApiInspectionSnapshot>,const CString&,const CString&);

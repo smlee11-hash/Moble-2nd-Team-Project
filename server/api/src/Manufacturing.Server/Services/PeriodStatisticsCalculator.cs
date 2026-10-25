@@ -26,7 +26,8 @@ public sealed class PeriodStatisticsCalculator(InspectionResultMapper views)
 
     private static StatisticsAggregate Aggregate(IReadOnlyList<Row> rows, string? component)
     {
-        string[] names = component is null ? ["MCP3008", "CAMERA_MODULE"] : [component];
+        // 미인식 보류도 전체/일별 수량에 포함한다. 확정 품종의 불량률 분모로는 섞지 않는다.
+        string[] names = component is null ? ["MCP3008", "CAMERA_MODULE", "UNKNOWN"] : [component];
         var groups = names.Select(name =>
         {
             var candidates = rows.Where(r => r.View.ComponentType == name).ToArray();

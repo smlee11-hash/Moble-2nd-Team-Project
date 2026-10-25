@@ -78,6 +78,9 @@ private:
     bool m_clearWritten=false,m_clearEcho=false,m_clearRecoveryReady=false;
     std::string m_sessionCandidate;
     bool m_sessionWritten=false,m_sessionEcho=false,m_sessionConfirmed=false;
+    bool m_continuousEnabled=false,m_stateContextKnown=false;
+    std::string m_stateSession;
+    std::uint32_t m_statePassage=0;
     MegaRequestContext m_resultContext;
     std::string m_resultLine;
     CString m_lastError;

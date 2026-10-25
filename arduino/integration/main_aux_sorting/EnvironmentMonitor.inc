@@ -209,11 +209,6 @@ bool parseTenths(const char *&cursor, int16_t &value, bool last) {
   if (!last) ++cursor;
   return true;
 }
-bool settingsAllowed() {
-  return MainCore::state == MainCore::IDLE && MainCore::cycle.id == 0 && !MainCore::liveMode &&
-         !manual.active && allOutputsOff() && !MainCore::calibrationActive() &&
-         handoff.phase == NONE && AuxCore::auxIsReady() && !AuxCore::stopLatched;
-}
 bool handleCommand(const char *line) {
   if (!strcmp(line, "MUTE") || !strcmp(line, "UNMUTE")) {
     muted = line[0] == 'M'; buzzer(millis()); LINK_LOG("ENV_ACK,%s", muted ? "MUTE" : "UNMUTE"); return true;
@@ -228,12 +223,15 @@ bool handleCommand(const char *line) {
   if (values[0] >= values[2] || values[2] > 600 || values[1] >= values[3] || values[3] > 1000) {
     LINK_LOG("ENV_ERR,BAD_THRESHOLDS"); return true;
   }
-  if (!settingsAllowed()) { LINK_LOG("ENV_ERR,BUSY"); return true; }
+  // Alarm settings are independent from motion and STOP/NC recovery. The shared
+  // dispatcher still samples NC and handles STOP before reaching this command.
   warningTemperature = values[0]; warningHumidity = values[1]; criticalTemperature = values[2]; criticalHumidity = values[3];
   if (valid) state = evaluate(temperature, humidity);
   LINK_LOG("ENV_ACK,SET,%u.%u,%u.%u,%u.%u,%u.%u", values[0] / 10, values[0] % 10,
       values[1] / 10, values[1] % 10, values[2] / 10, values[2] % 10, values[3] / 10, values[3] % 10);
-  report(millis()); return true;
+  const uint32_t now = millis();
+  report(now); // Expire an aged reading before updating the alarm output.
+  buzzer(now); return true;
 }
 void update() {
   const uint32_t now = millis();

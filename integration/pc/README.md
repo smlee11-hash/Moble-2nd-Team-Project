@@ -1,3 +1,9 @@
+# 2026-10-24 — 기존 고해상도·핀 전송과3·4번 결합
+
+카메라 원본 TOP/RIGHT1600×1200·LEFT1280×960(모두4:3·MJPEG·30fps 요청)→검사용640×480→TOP/측면4:3 검출 이미지→MFC Reply PNG 및 submission의 같은 전송 PNG로 연결한다. UNKNOWN도 유효 작업에 TOP HOLD+사진으로 저장하며, DEFECT+HOLD는 기존 본인 브랜치처럼 DEFECT 우선 저장한다. MCU 명령·단일 소유·STOP·회차/작업 문맥은 유지한다. [결합 상세·검증](../../docs/COMBINED_234_RELEASE_20261024.md).
+
+Windows 검사 PC에서 실행한다. MFC/실제 ONNX/loopback API·임시DB·저장 사진으로 검증했고 실제 카메라·COM을 열지 않았다. 새 checkout 시험은 개인 사진 없이 합성으로 가능하며 저장 사진은 별도 선택 인수다.
+
 ## 2026-10-24 MFC 결합 후보
 
 [이번 보고](../../docs/MFC_MERGE_REPORT_20261024.md) 기준으로 저장 복원 접점만 결합했다. 기존 촬영640×480·혼합/보류 판정·알고리즘을 유지한다. 원문/작업/목적지 보호·재시도/Windows 이동 검증 완료, 운영 전송은 미실행이다.

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "ManufacturingHMIDlg.h"
 #include "Dialogs/CMonitoringDlg.h"
+#include "Communication/CInspectionParser.h"
 #include <fstream>
 #include <stdexcept>
 class CHmiUiSmokeApp:public CWinApp {
@@ -105,6 +106,28 @@ public:int Run(const CString& base){
         dialog.m_recentLastPoll-=5001;dialog.PumpRecentInspections();Check(dialog.m_recentReader.Busy(),"active page polls when five seconds elapse");
         const auto scheduled=dialog.m_recentLastPoll;dialog.PumpRecentInspections();Check(dialog.m_recentLastPoll==scheduled,"pending list request cannot enqueue another poll");
         Check(!dialog.m_commands.IsPending()&&!data.machine.connected,"all browsing remains device-command free");
+        // 과거 조회 중 새 회차가 시작되면 현재 검사로 자동 전환한다.
+        page.m_showCurrentInspection=false;
+        data.currentInspection.context={7,"NEW_SESSION","TOP",123,1,true};
+        data.currentInspection.hasContext=true;data.currentInspection.stale=false;
+        auto pending=std::make_shared<ApiInspectionSnapshot>();pending->inspectionId=L"new-current-pending";
+        pending->executionStatus=L"PENDING";pending->dataSource=L"LOCAL_INSPECTION";
+        data.currentInspection.inspection=pending;page.Refresh();page.Control(2007)->GetWindowText(shown);
+        Check(page.m_showCurrentInspection&&shown==L"new-current-pending","new passage automatically leaves historical selection before completion");
+        Check(!localPhoto->HasLoadedImage(),"new pending passage never displays previous passage photo");
+        page.m_showCurrentInspection=false;page.Refresh();
+        Check(!page.m_showCurrentInspection,"same passage refresh preserves deliberate historical browsing");
+        ++data.currentInspection.context.passage;pending->componentType=L"UNKNOWN";pending->executionStatus=L"COMPLETED";pending->finalJudgment=L"HOLD";
+        page.Refresh();page.Control(2096)->GetWindowText(shown);Check(shown==L"보류","unknown product displays as hold");
+        page.Control(2009)->GetWindowText(shown);Check(shown.Find(L"보류")>=0,"unknown judgment displays as hold");
+        CString unknownList=Document(1);unknownList.Replace(L"MCP3008",L"UNKNOWN");unknownList.Replace(L"\"PASS\"",L"\"HOLD\"");
+        Check(ParseRecentInspections(unknownList,list,error),"recent list accepts UNKNOWN HOLD");
+        CApiClient unknownClient;unknownClient.SetBaseUrl(base);
+        const auto unknownResponse=unknownClient.Get(L"/api/v1/mfc/inspections/123");ApiInspectionSnapshot unknownSnapshot;
+        Check(unknownResponse.success&&ParseInspectionJson(unknownResponse.body,unknownSnapshot,error),"MFC parses HTTP UNKNOWN detail with uncaptured sides");
+        Check(unknownSnapshot.componentType==L"UNKNOWN"&&ApiJudgmentLabel(unknownSnapshot)==L"보류"&&unknownSnapshot.cameras[1].status==L"NOT_REQUIRED","MFC keeps UNKNOWN code and shows HOLD");
+        Check(unknownClient.GetBinary(unknownSnapshot.cameras[0].imageUrl).success,"MFC can retrieve UNKNOWN TOP image");
+        Check(!dialog.m_commands.IsPending()&&!data.machine.connected,"auto display transition does not issue device commands");
         dialog.DestroyWindow();m_pMainWnd=nullptr;
         log<<"PASS "<<count<<" recent50 checks; loopback HTTP and native UI only\n";return 0;
     }catch(const std::exception& e){log<<"FAILED "<<e.what()<<'\n';return 1;}

@@ -42,7 +42,7 @@
     const rows=data.items.map(item=>{
       const row=element('tr'),identity=element('td');
       identity.append(element('strong','#'+item.passage_id),element('small',formatTime(item.created_at),'history-time'),element('small',sources[item.source]||'출처: '+item.source,'history-time'));
-      row.append(identity,element('td',item.component_type==='MCP3008'?'MCP3008':'Pi 카메라 모듈'));
+      row.append(identity,element('td',item.component_type==='UNKNOWN'?'보류':item.component_type==='MCP3008'?'MCP3008':'Pi 카메라 모듈'));
       const state=item.execution_status==='FAULT'?'FAULT':item.final_judgment||'PENDING',status=element('td');
       status.append(element('span',labels[state]||state,'api-chip '+state));row.append(status);
       const summary=item.defect_codes.map(code=>defects[code]||code);

@@ -6,7 +6,13 @@ bool CCommandManager::CanBeginOperatorAction(OperatorAction action) const
     const auto& s=m_data.machine;
     if(m_data.simulation||m_pending||m_operatorActive||!m_sender||!s.connected||!s.fresh||
         !s.preparationComplete||!m_data.MegaOutputsOff())return false;
-    if(action==OperatorAction::Prepare)return s.reportedMcuState==L"IDLE"&&!s.stopRequested&&s.auxReady&&m_data.EstopBlockedReason().IsEmpty();
+    if(s.continuousEnabled)return false;
+    if(action==OperatorAction::Prepare){
+        const bool recovery=s.reportedMcuState==L"STOPPED"||s.reportedMcuState==L"FAULT"||
+            (s.reportedMcuState==L"IDLE"&&(s.stopRequested||s.auxStopLatch||s.estopLatched));
+        return recovery?m_data.EstopBlockedReason(true).IsEmpty():
+            s.reportedMcuState==L"IDLE"&&!s.stopRequested&&s.auxReady&&m_data.EstopBlockedReason().IsEmpty();
+    }
     if(action==OperatorAction::NextInspection)return s.reportedMcuState==L"WAIT_CLEAR"&&!s.stopRequested;
     return s.reportedMcuState==L"STOPPED"||s.reportedMcuState==L"FAULT";
 }
@@ -17,7 +23,10 @@ bool CCommandManager::BeginOperatorAction(OperatorAction action,bool confirmed,c
         !ValidMegaSession(CStringA(session).GetString()))return false;
     m_data.m_operatorSequencePending=true;
     m_operatorActive=true;m_operatorAwaiting=false;m_operatorStep=0;
-    m_operatorAction=action;m_operatorEpoch=m_data.m_connectionEpoch;
+    m_operatorPrepareAfterRecovery=action==OperatorAction::Prepare&&
+        (m_data.machine.reportedMcuState==L"STOPPED"||m_data.machine.reportedMcuState==L"FAULT"||
+         m_data.machine.stopRequested||m_data.machine.auxStopLatch||m_data.machine.estopLatched);
+    m_operatorAction=m_operatorPrepareAfterRecovery?OperatorAction::Recover:action;m_operatorEpoch=m_data.m_connectionEpoch;
     m_operatorSession=session;m_operatorSince=m_clock?m_clock():GetTickCount64();
     m_operatorNotice=L"MCU 상태 재조회 · 준비 완료와 START는 별도";
     AdvanceOperatorAction(m_operatorSince);return m_operatorActive;
@@ -26,7 +35,7 @@ void CCommandManager::EndOperatorAction(const CString& notice)
 {
     if(m_operatorActive)m_data.Log(L"[운전자 절차] "+notice);
     m_data.m_operatorSequencePending=false;
-    m_operatorActive=false;m_operatorAwaiting=false;m_operatorNotice=notice;
+    m_operatorActive=false;m_operatorAwaiting=false;m_operatorPrepareAfterRecovery=false;m_operatorNotice=notice;
 }
 void CCommandManager::AdvanceOperatorAction(ULONGLONG now)
 {
@@ -88,6 +97,11 @@ void CCommandManager::AdvanceOperatorAction(ULONGLONG now)
         if(m_operatorStep==2){issue(L"CLEAR");return;}
     }else{
         if(m_operatorStep<=1){
+            // A reboot can report IDLE while the PC correctly retains its STOP
+            // latch. Re-establish MCU cancellation before explicit empty recovery.
+            if(m_operatorPrepareAfterRecovery&&s.reportedMcuState==L"IDLE"){
+                issue(L"BENCH");return;
+            }
             if(s.reportedMcuState!=L"STOPPED"&&s.reportedMcuState!=L"FAULT"){EndOperatorAction(L"오류 복구 대상 상태 변경");return;}
             // A reconnect may lose the earlier VERIFYEMPTY ACK while the MCU
             // is already AUX_IDLE. v0.3 cannot VERIFYEMPTY again in AUX_IDLE.
@@ -101,8 +115,16 @@ void CCommandManager::AdvanceOperatorAction(ULONGLONG now)
         if(m_operatorStep==3){issue(L"RESUME");return;}
         if(m_operatorStep==4){issue(L"CLEAR");return;}
     }
-    if(s.reportedMcuState==L"IDLE"&&s.auxReady&&m_data.MegaOutputsOff())
+    if(s.reportedMcuState==L"IDLE"&&s.auxReady&&m_data.MegaOutputsOff()){
+        if(m_operatorPrepareAfterRecovery){
+            // The explicit Prepare confirmation includes empty-path recovery
+            // and any required HOME movement. START still needs its own click.
+            m_operatorPrepareAfterRecovery=false;m_operatorAction=OperatorAction::Prepare;m_operatorStep=1;
+            m_operatorNotice=L"오류 복구·IDLE 확인 · 필요한 SESSION/HOME/LIVE 운전 준비 계속 · START 없음";
+            return;
+        }
         EndOperatorAction(m_operatorAction==OperatorAction::Recover?
             L"오류 복구·IDLE 확인 · 자동 HOME/LIVE/START 없음":L"다음 검사 준비·IDLE 확인 · 새 START는 별도 요청");
+    }
     else EndOperatorAction(L"CLEAR 후 IDLE 미확인 · 후속 명령 없음");
 }

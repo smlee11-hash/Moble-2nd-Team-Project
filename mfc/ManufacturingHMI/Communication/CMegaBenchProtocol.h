@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
-enum class MegaMessageKind { Unknown, Boot, Status, State, Sensor, Inspect, Halt, Error, Output, Other };
+enum class MegaMessageKind { Unknown, Boot, Status, State, Sensor, Inspect, Halt, Error, Output, Other, RunStatus };
 struct MegaRequestContext {
     std::uint64_t connection = 0;
     std::string session, view;

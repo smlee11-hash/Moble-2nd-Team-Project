@@ -52,12 +52,9 @@ struct Reply {
     std::shared_ptr<const Upload> upload;
     std::string storage_note;
     std::string applied_recipe_token,evidence_path,evidence_error;
-    // Unresolved aggregate policy: do not turn raw DEFECT+HOLD into a final API record.
-    bool finalization_pending() const {
-        const bool hold=top=="HOLD"||left=="HOLD"||right=="HOLD";
-        const bool defect=top=="DEFECT"||left=="DEFECT"||right=="DEFECT";
-        return hold&&defect;
-    }
+    // Completed DEFECT+HOLD is storable; MCU routing remains unchanged.
+    bool finalization_pending() const { return false; }
+
 };
 // Raw live-camera preview only. No judgement, request lease or equipment action.
 struct CameraPreview {

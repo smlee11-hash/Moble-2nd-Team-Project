@@ -3,6 +3,18 @@ const {test}=require('node:test');
 const fs=require('node:fs');
 const {selection,range,donutModel,validateView,createController,loadStatistics,dailyRateRows,bind}=require('../app/static/period_statistics.js');
 const q={from:'2026-10-22',to:'2026-10-22',component:'all',source:'VISION_PC'};
+test('31-day statistics accept 93 daily groups including UNKNOWN holds',()=>{
+  const query={...q,from:'2026-10-01',to:'2026-10-31'},data=view(query);
+  data.devices.push({component:'UNKNOWN',normal:0,defect:0,hold:1,pending:0});
+  data.totals.hold++;data.totals.inspected++;
+  data.daily=[];
+  for(let day=1;day<=31;day++)for(const device of data.devices){
+    data.daily.push({day:'2026-10-'+String(day).padStart(2,'0'),component:device.component,
+      normal:day===1?device.normal:0,defect:day===1?device.defect:0,hold:day===1?device.hold:0,pending:day===1?device.pending:0,rates:[]});
+  }
+  assert.equal(validateView(data,query).daily.length,93);
+  assert.equal(data.devices[2].hold,1);
+});
 function view(query=q){
   const devices=[{component:'MCP3008',normal:95,defect:5,hold:10,pending:2},{component:'CAMERA_MODULE',normal:1,defect:1,hold:2,pending:1}];
   const types=[{component:'MCP3008',type:'MCP_LABEL_MISSING',valid:100,defect:0,excluded:12,rate:0},

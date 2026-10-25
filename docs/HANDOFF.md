@@ -1,10 +1,8 @@
-## 2026-10-24 22:11 KST — 현재 통합본 main 반영 승인·게시 준비
+## 2026-10-24 23:17 KST — 현재 로컬 실행 후보와 미적용 변경
 
-사용자가 현재 버전의 main 게시를 명시 승인했다. 최신 `feature/opencv ad11797`의 API/Flask/DB/Pi 도구를 보존하고, 검증한 최신 MFC 결합·환경 D18/NC D26·S3우157°/보조9500ms·현재640×480/기존 YOLO를 결합했다. 새 YOLO는 출처/설정/ONNX/PT 전체를 비활성 비교 후보로만 포함한다. 개인INI/검사사진/outbox/DB/비밀/실행산출물은 제외한다.
+현재 후보는 final-mfc-merged-20261024이고, MFC실행은 mfc/x64/Release/ManufacturingHMI.exe다. 온습도 단일저장과 LIVE연속운전 코드·장비없는 검증을 완료했다. 새 펌웨어 진입점은 arduino/integration/main_aux_sorting/main_aux_sorting.ino다. **아직 업로드/실물구동/Git게시하지 않았다.** 원격main2610adc는 이전 공유 기준으로 보존했다. 사용자 실제제품 투입과 장비조작은 후속 지시가 필요하다.
 
-게시 폴더에서 MFC/API Release·PC43/MFC111·API24/26/19·Mega64058B/실제참조·환경/AVR/NC/라벨/수동·경로66·Flask구문/브라우저스크립트 검증을 수행했다. Flask Python 기능 시험 재실행은 패키지 부재로 미실행이며 새 설치 없음. 기존 후보 Debug/Release 및 제어/품질/최근50/재전송 검증과 이번 결과를 구분한다. DEFECT+HOLD·하드웨어 미해결 사항을 유지한다.
-
-이 게시의 기준은 [main 반영 구성/실행/미검증](MAIN_RELEASE_20261024.md)이다. 다른 원격 브랜치는 이번에 갱신하지 않는다. 기존 모든 작업물/미커밋/사용 중 MFC는 보존하며 장비/운영 데이터/서버 배포를 조작하지 않는다. 아래 Git 금지/구 후보 server 설명은 각 작성 당시 이력이다.
+[현재구현·검증·적용범위](CONTINUOUS_RUN_20261024.md) → [STATUS](../PROJECT_STATUS.md) → [쉬운사용법](MFC_통합본_간단사용법_20261024.md)을 읽는다. START1회유지/보조중메인회전/자동다음투입은 새LIVE펌웨어에서만가능하고 구펌웨어/BENCH는 단일회차다. 정지·오류·NC는 명시운전준비 및 별도새START를 유지한다. 기존 팀원자료/모델/환경·단일Serial·운영데이터는 보존했다. 아래 미구현표기는 해당과거기록이다.
 
 ## 2026-10-24 21:19 KST — Pi API 주소 전환·MFC 연결 확인
 

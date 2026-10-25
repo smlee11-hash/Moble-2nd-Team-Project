@@ -42,6 +42,7 @@ MegaMessage ParseMegaBenchLine(const std::string& line) {
     else if (line.rfind("HALT ",0)==0) m.kind=MegaMessageKind::Halt;
     else if (line.rfind("ERROR ",0)==0 || line.rfind("REJECT ",0)==0) m.kind=MegaMessageKind::Error;
     else if (line.rfind("MAIN_PWM=",0)==0) m.kind=MegaMessageKind::Output;
+    else if (line.rfind("RUN_STATUS ",0)==0) m.kind=MegaMessageKind::RunStatus;
     else if (!m.fields.empty()) m.kind=MegaMessageKind::Other;
     // Firmware SESSION echo has a colon; STATUS/INSPECT values do not.
     if(line.rfind("SESSION=",0)==0 && !m.Get("SESSION").empty() && m.Get("SESSION").back()==':')
@@ -61,6 +62,20 @@ MegaMessage ParseMegaBenchLine(const std::string& line) {
             m.UInt("LATCH",n)&&n<=1&&m.Get("RESET")=="VERIFYEMPTY_THEN_RESUME");
     if (m.kind==MegaMessageKind::Output) require(m.UInt("MAIN_PWM",n) && n<=255);
     if (m.kind==MegaMessageKind::Halt) require(!m.Get("REASON").empty());
+    if (m.kind==MegaMessageKind::RunStatus) {
+        std::uint32_t enabled=0,input=0,passage=0;
+        const auto phase=m.Get("PHASE"),session=m.Get("SESSION");
+        const bool knownPhase=phase=="IDLE"||phase=="WAIT_PRODUCT"||phase=="PROCESSING"||
+            phase=="AUX_FINISH_WAIT"||phase=="SENSOR_CLEAR_WAIT";
+        // No optional words/extra fields: this is the exact versioned MCU report.
+        std::istringstream tokens(line);std::string part;unsigned count=0;
+        while(tokens>>part)++count;
+        require(m.fields.size()==6&&count==7&&m.UInt("V",n)&&n==1&&
+            m.UInt("ENABLED",enabled)&&enabled<=1&&m.UInt("INPUT_ALLOWED",input)&&input<=1&&
+            m.UInt("PASSAGE",passage)&&(ValidMegaSession(session)||session=="BENCH_LOCAL"||session=="UNSET")&&knownPhase&&
+            (enabled?(phase!="IDLE"):(phase=="IDLE"&&input==0))&&
+            (!input||(enabled&&phase=="WAIT_PRODUCT"&&passage==0)));
+    }
     if (m.kind==MegaMessageKind::Inspect) {
         const auto s=m.Get("SESSION"),v=m.Get("VIEW");
         bool session=!s.empty() && s.size()<=16;

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <opencv2/core.hpp>
 #include <opencv2/videoio.hpp>
 #include <filesystem>
@@ -33,6 +33,7 @@ struct CameraSettings {
     int left_device = 1;
     int right_device = 0;
     int top_device = 2;   // 임시 기본값이며 실제 상단 화면을 확인한다.
+    // 아래 크기는 독립 도구 설정이다. 통합은 TOP/RIGHT1600x1200, LEFT1280x960을 사용한다.
     int top_width = 640;
     int top_height = 480;
     int backend = cv::CAP_DSHOW;
@@ -79,6 +80,7 @@ struct ChipLocation {
 struct LiveInspection {
     cv::Mat original;
     cv::Mat marked_image;
+    cv::Mat capture_original, transfer_image; // 고해상도 원본·표시용4:3. original은 기존 검출 좌표계.
     ChipLocation location;
     PinInspection pins;
     std::string status;

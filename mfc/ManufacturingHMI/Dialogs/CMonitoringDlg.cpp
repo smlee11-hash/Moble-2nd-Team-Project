@@ -322,6 +322,14 @@ void CMonitoringDlg::Refresh()
 {
     if (!Control(TopImage)) return;
     const auto& current = m_data.currentInspection;
+    // 새 유효 회차가 시작되면 과거 DB 조회를 끝내고 검사 중 상태부터 표시한다.
+    // 같은 회차의 TOP/SIDE 결과나 HTTP 응답 갱신만으로 수동 선택을 빼앗지 않는다.
+    if(current.hasContext && !current.stale &&
+       (!m_seenCurrentPassage.valid || m_seenCurrentPassage.connection!=current.context.connection ||
+        m_seenCurrentPassage.session!=current.context.session || m_seenCurrentPassage.passage!=current.context.passage)) {
+        m_seenCurrentPassage=current.context;m_seenCurrentPassage.valid=true;
+        m_showCurrentInspection=true;m_historyNotice.Empty();
+    }
     const bool local = m_showCurrentInspection&&current.hasContext;
     const auto snapshot = local ? current.inspection : m_data.apiInspection;
     const bool stale = local ? current.stale : m_data.apiInspectionStale;
@@ -352,7 +360,7 @@ void CMonitoringDlg::Refresh()
     SetText(FinalResult, snapshot ? ApiJudgmentLabel(*snapshot) : CString(L"—"));
     SetTone(FinalResult, !snapshot || stale ? Hmi::Tone::Amber : snapshot->executionStatus == L"FAULT" || snapshot->finalJudgment == L"DEFECT" ? Hmi::Tone::Red : snapshot->finalJudgment == L"PASS" ? Hmi::Tone::Green : Hmi::Tone::Amber);
     SetResultValue(InspectionTitle, snapshot ? snapshot->inspectionId : CString(L"—"));
-    SetResultValue(Product, snapshot ? snapshot->componentType == L"CAMERA_MODULE" ? CString(L"카메라 모듈") : snapshot->componentType : CString(L"—"));
+    SetResultValue(Product, snapshot ? snapshot->componentType == L"UNKNOWN" ? CString(L"보류") : snapshot->componentType == L"CAMERA_MODULE" ? CString(L"카메라 모듈") : snapshot->componentType : CString(L"—"));
     SetResultValue(Detail, snapshot ? BundleDefects(*snapshot) : CString(L"—"));
     SetResultValue(MissingPins, snapshot ? BundlePins(*snapshot) : CString(L"—"));
     CString source = !snapshot ? CString(L"결과 수신 대기") : snapshot->dataSource == L"DEMO" ? CString(L"시험 결과") : CString(L"최근 검사 기록");
@@ -396,18 +404,27 @@ void CMonitoringDlg::Refresh()
     const CString blocked = m_data.StartBlockedReason(m_commands.IsPending());
     const CString reason = ShortBlockedReason(m_data, blocked);
     const bool fault = known && (machine.faultCode || machine.state == L"FAULT");
+    const bool continuous = known && !machine.stopRequested && machine.continuousEnabled;
+    const bool runFresh = continuous && m_data.ContinuousRunFresh(GetTickCount64());
     const bool running = known && !machine.stopRequested && (machine.state == L"RUNNING" || m_flow.ActiveStep() > 0);
-    SetText(MachineTitle, fault ? L"설비 오류" : running ? L"공정 진행 중" : m_flow.ActiveStep() == 0 ? L"투입 대기" : blocked.IsEmpty() ? L"운전 준비 완료" : L"운전 시작 불가");
-    SetTone(MachineTitle, fault ? Hmi::Tone::Red : running || blocked.IsEmpty() ? Hmi::Tone::Green : Hmi::Tone::Red);
-    SetText(ReadinessReason, running && !fault ? m_flow.StateText() : reason);
-    SetTone(ReadinessReason, !fault && (running || blocked.IsEmpty()) ? Hmi::Tone::Green : Hmi::Tone::Red);
-    SetText(SideEstimate, !blocked.IsEmpty() ? blocked : m_commands.OperatorNotice());
+    CString runNotice=!runFresh?L"MCU 연속 운전 상태 확인 중 · 투입 대기":machine.inputAllowed?
+        L"투입 가능 · 메인 운전 중 · 다음 제품 1개를 넣어 주세요":
+        machine.continuousPhase==L"AUX_FINISH_WAIT"?L"보조 배출 중 · 메인 운전 유지 · 다음 투입 대기":
+        machine.continuousPhase==L"SENSOR_CLEAR_WAIT"?L"회차 마무리 중 · 센서 미감지 확인 후 다음 투입 자동 허용":
+        L"제품 검사·배출 중 · 다음 투입 대기";
+    SetText(MachineTitle, fault ? L"설비 오류" : continuous ? runFresh&&machine.inputAllowed?L"연속 운전 · 투입 가능":L"연속 운전 · 투입 대기" : running ? L"공정 진행 중" : m_flow.ActiveStep() == 0 ? L"투입 대기" : blocked.IsEmpty() ? L"운전 준비 완료" : L"운전 시작 불가");
+    SetTone(MachineTitle, fault ? Hmi::Tone::Red : continuous||running||blocked.IsEmpty() ? Hmi::Tone::Green : Hmi::Tone::Red);
+    SetText(ReadinessReason, continuous&&!fault ? runNotice : running && !fault ? m_flow.StateText() : reason);
+    SetTone(ReadinessReason, !fault && (continuous||running||blocked.IsEmpty()) ? Hmi::Tone::Green : Hmi::Tone::Red);
+    SetText(SideEstimate, continuous&&!fault?L"운전 정지 전까지 자동 반복 · 검사·정상 배출 때는 메인 정지":!blocked.IsEmpty()?blocked:m_commands.OperatorNotice());
     SetText(OutputStates, L"메인 출력 " + Output(machine.mainConveyor, known, false) + L"    보조 출력 " + Output(machine.subConveyor, known, true) +
         L"    TOP " + (!known || !machine.topIrKnown ? CString(L"확인 불가") : machine.topIr ? CString(L"감지") : CString(L"미감지")) +
         L"    SIDE " + (!known || !machine.sideIrKnown ? CString(L"확인 불가") : machine.sideIr ? CString(L"감지") : CString(L"미감지")));
     Enable(2180,m_commands.CanBeginOperatorAction(CCommandManager::OperatorAction::Prepare));
     Enable(2181,m_commands.CanBeginOperatorAction(CCommandManager::OperatorAction::NextInspection));
     Enable(2182,m_commands.CanBeginOperatorAction(CCommandManager::OperatorAction::Recover));
+    Control(2181)->ShowWindow(machine.continuousSupported?SW_HIDE:SW_SHOW);
+    Control(2182)->ShowWindow(machine.continuousSupported?SW_HIDE:SW_SHOW);
     const bool showProduction = m_data.productionReceived && !m_data.productionScope.IsEmpty();
     Control(CountSummary)->ShowWindow(showProduction ? SW_SHOW : SW_HIDE);
     if (showProduction)
@@ -490,7 +507,7 @@ void CMonitoringDlg::RefreshRecentList(){
         const int top=list->GetTopIndex();list->SetRedraw(FALSE);list->DeleteAllItems();
         if(m_data.recentInspections)for(const auto& item:m_data.recentInspections->items){
             CString number;number.Format(L"%lld",static_cast<long long>(item.passage));const int row=list->InsertItem(list->GetItemCount(),number);
-            list->SetItemData(row,static_cast<DWORD_PTR>(item.passage));list->SetItemText(row,1,item.component==L"CAMERA_MODULE"?L"카메라 모듈":L"MCP3008");
+            list->SetItemData(row,static_cast<DWORD_PTR>(item.passage));list->SetItemText(row,1,item.component==L"UNKNOWN"?L"보류":item.component==L"CAMERA_MODULE"?L"카메라 모듈":L"MCP3008");
             list->SetItemText(row,2,item.judgment==L"PASS"?L"정상":item.judgment==L"DEFECT"?L"불량":item.judgment==L"HOLD"?L"보류":L"미확정");
             list->SetItemText(row,3,item.createdKst.Mid(5,11));
         }

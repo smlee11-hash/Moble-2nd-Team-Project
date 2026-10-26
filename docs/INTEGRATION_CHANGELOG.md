@@ -1,3 +1,17 @@
+## 2026-10-26 10:07 KST — main 게시용 최종 검증 완료
+
+main98738d0 기준의 별도 게시 checkout에서 최신 STOP/센서 보완을 다시 빌드·검증했다. MFC Debug/Release x64 성공, STATUS530·준비복구230·수동136·NC125·연속120·PC Debug/Release 각52·MFC 통신/비전111·네이티브 UI122·소스경로66 통과. 제품/시험2파일은 현재 실행 후보와 SHA256 동일하며 사용자 실행 파일·INI와 다른 worktree의 미커밋 상태 보존을 확인했다.
+
+반영 대상은 코드/시험2개와 README·STATUS·변경 기록의5파일뿐이다. 실행 파일·개인 API 설정·검사/outbox·운영 DB·첨부 도면/렌더링은 제외한다. 실제 COM·장비 구동·펌웨어 업로드·운영 API/DB 저장·Pi 배포는 수행하지 않았다. 기존 main/팀원 이력을 보존하는 일반 커밋/푸시로 main만 갱신한다. 실물에서 정지 후 운전 준비 및 명시 복구가 가능한지는 사용자 확인이 남는다.
+
+## 2026-10-25 18:47 KST — STOP 후 센서 감지 상태에서도 운전 준비 복구 가능하도록 최소 보완
+
+실제 수신 조건(STOPPED/BENCH/BENCH_LOCAL, TOP LOW, AUX PHASE7/STOP_LATCH1)을 장비 없는 회귀 시험에 추가해 수정 전 415번째 검사에서 전체 STATUS가 사라지는 실패를 재현했다. CDataManager.cpp의 ApplyMegaMessage(sensorValue)에서 정상 STATUS 본문의 TOP/SIDE 감지 상태는 조립 중인 보고를 보존하고 완성 시 실제 취소/출력 상태를 반영하도록 고쳤다. 동일 LOW 보고 반복 시 준비 버튼이 깜빡이지 않는다. 비동기 SENSOR 전이·잘못된 값·다른 회차·누락·만료는 기존처럼 무효화한다.
+
+CanBeginOperatorAction 및 기존 VERIFYEMPTY/RESUME/CLEAR/SESSION/HOME/LIVE 순서는 변경하지 않았다. 명시 사용자 확인이 있어야 복구를 시작하고 START는 별도다. 센서 감지로 전체 정보를 무효화하던 기존 구동 제한은 HOME 및 수동 구동 조건에 명시해 보존했고, START/CLEAR 센서 비움·NC OPEN·STOP 잠금은 유지한다. 수정 제품 파일은 Core/CDataManager.cpp 하나이며, tests/integration/final03_status_check.cpp에 TOP/SIDE/양쪽 감지·부분 보고·센서 전이·NC·구동 차단 회귀를 추가했다.
+
+실제 수행: MFC Debug/Release x64 빌드 성공, STATUS530·준비복구230·수동136·NC125·연속120·PC Debug/Release 각52·MFC 통신비전111·네이티브 UI122·경로66 통과. 기존 Release 실행 경로에 반영했고 ApiEnabled=1/store/Pi 주소를 포함한 사용자 INI는 바이트 동일하다. 원본 소스/INI·수정 전 실패·검증 로그는 build/verification/stop-prepare-sensor-20261025에 보존했다. 실제 COM/장비 구동·펌웨어 업로드·운영 저장·Git 추가 게시는 하지 않았다. 다음은 사용자가 동일 MFC를 재실행·연결하고 실제 비움 후 운전 준비를 확인하는 단계다.
+
 ### 2026-10-25 15:59 KST — 게시용 checkout 최종 검증
 
 이번 게시용 checkout에서 MFC Debug/Release x64·API Release(경고0/오류0)·Mega 컴파일을 실제 재실행해 성공했다. Mega는 flash66686·SRAM6889/8192(84%)이며 기존 메모리 여유 경고는 유지된다. 업로드·COM·실물 구동은 실행하지 않았다.

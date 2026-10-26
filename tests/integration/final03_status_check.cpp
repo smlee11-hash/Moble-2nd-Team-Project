@@ -124,8 +124,70 @@ static void InvalidatedContexts(){
     f.data.ApplyMegaMessage(ParseMegaBenchLine("ERROR OLD_GENERATION"),f.serial.Generation()+1,tick+1);
     Check(f.data.machine.preparationComplete,"foreign generation mutated valid snapshot");
 }
+static std::vector<std::string> StoppedDetectedReport(bool top,bool side){
+    auto lines=ReportLines;
+    lines[0]="LINK_STATUS PHASE=ABORTED ORIGIN=UNKNOWN PASSAGE=0 INPUT_ALLOWED=0";
+    lines[1]="LINK_AUX PHASE=7 READY=0 PREPARED=0 DONE=0 PWM=0 PENDING=0 STOP_LATCH=1";
+    lines[2]="STATUS STATE=STOPPED MODE=BENCH SESSION=BENCH_LOCAL PASSAGE=0 REQUEST=0";
+    lines[11]=std::string("TOP_LOW=")+(top?"1 TOP_CLEAR=0":"0 TOP_CLEAR=1")+
+        (side?" SIDE_LOW=1 SIDE_CLEAR=0":" SIDE_LOW=0 SIDE_CLEAR=1")+" PHYSICAL_EXIT=UNVERIFIED";
+    lines[12]=std::string("CLEAR_MS=100 TOP_FILTERED_LOW=")+(top?"1 TOP_HIGH_MS=0":"0 TOP_HIGH_MS=1000")+
+        (side?" SIDE_FILTERED_LOW=1 SIDE_HIGH_MS=0":" SIDE_FILTERED_LOW=0 SIDE_HIGH_MS=1000");
+    return lines;
+}
+static void StoppedDetectedSensorRecovery(){
+    using Action=CCommandManager::OperatorAction;
+    for(unsigned bits=1;bits<=3;++bits){
+        const auto lines=StoppedDetectedReport((bits&1)!=0,(bits&2)!=0);
+        ControlFixture f;f.data.MarkSerialStopRequested();
+        Apply(f,"HALT REASON=USER_BANG REQUEST_INVALIDATED=0 PHYSICAL_STOP=UNMEASURED");
+        Apply(f,"ESTOP_PIN=26 NC_OPEN=0 LATCH=0 RESET=VERIFYEMPTY_THEN_RESUME");
+        for(size_t i=0;i<lines.size();++i){
+            Apply(f,lines[i]);
+            if(i+1<lines.size())Check(!f.data.machine.preparationComplete&&!f.commands.CanBeginOperatorAction(Action::Prepare),"partial stopped sensor report must not enable recovery");
+        }
+        Check(f.data.machine.preparationComplete,"STOPPED detected sensor must not erase complete STATUS");
+        Check(f.data.MegaOutputsOff()&&f.data.machine.auxPhase==7&&f.data.machine.auxStopLatch&&
+            !f.data.machine.auxReady&&f.data.machine.linkPhase==L"ABORTED","actual stopped auxiliary state must replace initial values");
+        Check(f.data.machine.stopRequested&&!f.data.machine.externalSessionConfirmed,"STATUS never clears STOP or confirms SESSION");
+        Check(f.commands.CanBeginOperatorAction(Action::Prepare),"confirmed output-off STOP permits explicit Prepare recovery with detected sensor");
+        Check(!f.commands.BeginOperatorAction(Action::Prepare,false,L"PC_FIX_TEST"),"detected sensor recovery still needs explicit empty-path/HOME confirmation");
+        Check(!f.commands.CanSubmit(L"START")&&!f.commands.CanSubmit(L"HOME1")&&!f.commands.CanSubmit(L"HOME2"),"recovery availability never permits START or HOME while stopped");
+        const auto tick=f.data.machine.preparationTick;
+        for(const auto& line:lines){
+            Apply(f,line);
+            Check(f.data.machine.preparationComplete&&f.commands.CanBeginOperatorAction(Action::Prepare),"unchanged detected STATUS must not flicker recovery button");
+        }
+        Check(f.data.machine.preparationTick>=tick,"complete detected report refreshes snapshot");
+        Apply(f,"ESTOP_PIN=26 NC_OPEN=1 LATCH=1 RESET=VERIFYEMPTY_THEN_RESUME");
+        Check(!f.commands.CanBeginOperatorAction(Action::Prepare),"NC OPEN still blocks detected-sensor recovery");
+        Check(!f.Wrote("START")&&!f.Wrote("HOME1")&&!f.Wrote("RESUME"),"report handling never sends movement or recovery commands");
+    }
+    ControlFixture missing;
+    const auto lines=StoppedDetectedReport(true,false);
+    for(size_t i=0;i<lines.size();++i)if(i!=1)Apply(missing,lines[i]);
+    Check(!missing.data.machine.preparationComplete&&!missing.commands.CanBeginOperatorAction(Action::Prepare),"detected STATUS cannot borrow missing auxiliary report");
+    ControlFixture edge;edge.Bind(false,false);ApplyRange(edge,0,8);
+    Apply(edge,"SENSOR=TOP LOW=1 EDGE_MS=1 CONFIRMED_MS=2");
+    ApplyRange(edge,8,ReportLines.size());
+    Check(!edge.data.machine.preparationComplete,"asynchronous sensor edge still invalidates in-flight snapshot");
+    ControlFixture motion;motion.Bind();motion.Live();
+    auto occupied=ReportLines;occupied[2]="STATUS STATE=IDLE MODE=LIVE SESSION=F02_CASE PASSAGE=0 REQUEST=0";
+    occupied[8]="S1 HOME=180 EJECT=0 RANGE=0..180 SPEED_CMD_DPS=220 HOME_READY=1";
+    occupied[10]="S2 HOME=0 EJECT=180 RANGE=0..180 SPEED_CMD_DPS=220 HOME_READY=1";
+    occupied[11]=lines[11];occupied[12]=lines[12];
+    for(const auto& line:occupied)Apply(motion,line);
+    Check(motion.data.machine.preparationComplete&&!motion.data.machine.topClear,"valid occupied sensor snapshot remains diagnostic information");
+    Check(!motion.commands.CanSubmit(L"START"),"occupied sensor blocks START despite complete HOME/LIVE report");
+    Check(motion.data.MegaPreparationBlockedReason(L"START").Find(L"CLEAR")>=0,"START is blocked by occupied sensor, not an unrelated readiness error");
+    motion.data.machine.mode=L"BENCH";
+    Check(!motion.commands.CanSubmit(L"HOME1")&&!motion.commands.CanSubmit(L"HOME2"),"occupied sensor retains HOME motion restriction");
+    auto& m=motion.data.machine;m.manualProtocol=true;m.manualSession=m.mcuSession;m.manualTick=GetTickCount64();
+    Check(motion.data.MegaPreparationBlockedReason(L"HOME1").Find(L"센서")>=0,"HOME occupied-sensor gate remains explicit");
+    Check(motion.data.ManualBlockedReason().Find(L"센서")>=0,"occupied sensor retains manual motion restriction");
+}
 int wmain(){
-    try{StableSplitAndInitial();ExpiryAndMissingParts();ChangedAndInvalid();InvalidatedContexts();
+    try{StableSplitAndInitial();ExpiryAndMissingParts();ChangedAndInvalid();InvalidatedContexts();StoppedDetectedSensorRecovery();
         std::cout<<"PASS "<<checks<<" FINAL-03 atomic STATUS assertions; MemoryChannel only; no devices\n";return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL after "<<checks<<": "<<e.what()<<"\n";return 1;}
 }

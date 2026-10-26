@@ -1,4 +1,4 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include "CDataManager.h"
 #include "../Models/ManualControlProtocol.h"
 #include <utility>
@@ -544,6 +544,7 @@ CString CDataManager::ManualBlockedReason() const
     if(s.manualActive)return L"수동 명령 처리 중 · STOP 또는 종료 대기";
     if(s.reportedMcuState!=L"IDLE"||s.mcuPassage||s.mcuRequest||s.inspectionBusy||s.linkPhase!=L"NONE")return L"회차 종료·비움 확인·CLEAR 후 수동 점검 가능";
     if(!MegaOutputsOff()||!s.auxReady)return L"메인·보조·예약·서보 명령 종료 보고 필요";
+    if((s.topIrKnown&&s.topIr)||(s.sideIrKnown&&s.sideIr))return L"TOP/SIDE 센서 감지 중 · 비움 확인 후 수동 구동 가능";
     return {};
 }
 CString CDataManager::MegaPreparationBlockedReason(const CString& cmd,const CString& arg) const
@@ -579,7 +580,11 @@ CString CDataManager::MegaPreparationBlockedReason(const CString& cmd,const CStr
     if(cmd==L"SESSION")return s.mode==L"BENCH"&&ValidMegaSession(CStringA(arg).GetString())?CString():CString(L"SESSION: 정지 BENCH, 1~16자 A-Z/0-9/_/-; BENCH_LOCAL 금지");
     if(!s.externalSessionConfirmed||s.requestedSession!=s.mcuSession)return L"외부 SESSION 송신·접수·STATUS 일치 확인 필요";
     if(cmd==L"MODE")return arg==L"LIVE"||arg==L"BENCH"?CString():CString(L"MODE BENCH/LIVE만 지원");
-    if(cmd==L"HOME1"||cmd==L"HOME2")return s.mode==L"BENCH"?CString():CString(L"HOME은 정지된 BENCH에서 명시 요청");
+    if(cmd==L"HOME1"||cmd==L"HOME2"){
+        if(s.mode!=L"BENCH")return L"HOME은 정지된 BENCH에서 명시 요청";
+        if((s.topIrKnown&&s.topIr)||(s.sideIrKnown&&s.sideIr))return L"TOP/SIDE 센서 감지 중 · 비움 확인 후 HOME 가능";
+        return {};
+    }
     if(cmd!=L"START")return L"이번 단계에서 지원하지 않는 장비 명령";
     if(!s.auxReady||(s.linkPhase!=L"NONE"&&s.linkPhase!=L"EMPTY_CONFIRMED"))return L"보조 준비/비움 미확인";
     if(!s.homeReady[0]||!s.homeReady[1])return L"S1/S2 HOME_READY 보고 필요 (물리 위치 미계측)";
@@ -725,7 +730,14 @@ void CDataManager::ApplyMegaMessage(const MegaMessage& message,std::uint64_t gen
         if (!message.fields.count(field)) return;
         std::uint32_t low=0;
         if (!message.UInt(field,low) || low>1) {known=false;InvalidateMegaPreparation();return;}
-        if(low || (known && value!=(low!=0)))InvalidateMegaPreparation();
+        const bool changed=known && value!=(low!=0);
+        const bool snapshotSensor=message.kind==MegaMessageKind::Other &&
+            message.raw.rfind("TOP_LOW=",0)==0 && m_preparationReport.active && m_preparationReport.header;
+        if(snapshotSensor){
+            // LOW is valid diagnostic state. Keep this complete STATUS assembly;
+            // START/CLEAR and movement gates still reject occupied sensors.
+            if(changed)machine.preparationComplete=false;
+        }else if(low || changed)InvalidateMegaPreparation(); // asynchronous edges still cancel assembly
         value=low!=0;known=true;tick=now;
     };
     if (message.kind==MegaMessageKind::Boot)

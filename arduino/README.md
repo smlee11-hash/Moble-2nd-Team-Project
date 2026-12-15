@@ -31,7 +31,7 @@ Mega2560 / Servo1.3.0 / 115200bps / Newline. 설정은 .ino 맨 위 USER SETTING
 
 현재 값: TOP670ms / SIDE900ms / 추가2500ms / PWM128 / FILTER5ms / CLEAR100ms / S1 180→0 / S2 0→180 / V1·V2=220. 시간·명령각과 실측 위치/속도는 구분한다.
 
-[프로젝트 현황](../PROJECT_STATUS.md) · [실물 로그](../docs/HARDWARE_TEST_LOG.md) · [하드웨어 설정](../docs/HARDWARE_LAYOUT.md) · [공통 인터페이스](../docs/INTERFACES.md)
+[프로젝트 현황](../docs/개발기록/PROJECT_STATUS.md) · [실물 로그](../docs/HARDWARE_TEST_LOG.md) · [하드웨어 설정](../docs/HARDWARE_LAYOUT.md) · [공통 인터페이스](../docs/INTERFACES.md)
 
 담당 feature/arduino에서 변경·검증·보고를 정리한다. 일반 협업 규칙은 팀원 commit/push·보고 / 팀장 검토·PR·main 병합이다. 이번 정리의 Git 실행 여부는 PROJECT_STATUS를 따른다.
 

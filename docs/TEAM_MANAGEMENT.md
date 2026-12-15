@@ -1,7 +1,7 @@
 # 팀장·팀원 관리 안내
 
 - 기준: 2026-10-19 사용자 확정. **팀원은 담당 브랜치 커밋·푸시와 작업 보고까지, 팀장 이성민은 브랜치 검토·PR 생성·main 병합을 담당한다.**
-- 명령 예시는 [GitHub 사용법](GITHUB_WORKFLOW.md), 진행 기준은 [STATUS](../PROJECT_STATUS.md)다.
+- 명령 예시는 [GitHub 사용법](GITHUB_WORKFLOW.md), 진행 기준은 [STATUS](개발기록/PROJECT_STATUS.md)다.
 
 ## 역할과 브랜치
 

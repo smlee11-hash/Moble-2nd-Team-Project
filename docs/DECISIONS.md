@@ -189,7 +189,7 @@ MFC는 실제 RUN_STATUS만 표시하며 MCU 대신 공정을 진행하지 않�
 
 > 최신 Git 범위: 2026-10-19 사용자가 본인 변경의 main 반영과 전용 feature6개 최신화를 명시 승인했다. 과거 절의 미커밋/미푸시/병합 금지는 해당 작업 당시 기록이다. 이번 위임에 한해 검토 후 PR·merge commit 병합과 main→feature 동기화를 수행하며, 이후 팀원은 커밋·푸시·보고까지 / 팀장은 검토·PR·병합하는 일반 규칙을 유지한다.
 
-진행 상태는 [STATUS](../PROJECT_STATUS.md), 계획은 [PLAN](PROJECT_PLAN.md), 배경은 [CONTEXT](PROJECT_CONTEXT.md)다. 이 기록은 최신 합의만 선별했다. 개인 원본의 오래된4종/상자이동·Git 승인 이력은 원본에 보존하며 새 팀 범위로 복제하지 않는다.
+진행 상태는 [STATUS](개발기록/PROJECT_STATUS.md), 계획은 [PLAN](PROJECT_PLAN.md), 배경은 [CONTEXT](PROJECT_CONTEXT.md)다. 이 기록은 최신 합의만 선별했다. 개인 원본의 오래된4종/상자이동·Git 승인 이력은 원본에 보존하며 새 팀 범위로 복제하지 않는다.
 
 ## 10/18 기준 결정 이력 — 최신 기구는 D40 이후 우선
 

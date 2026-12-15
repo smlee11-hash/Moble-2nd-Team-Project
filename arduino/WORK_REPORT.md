@@ -30,7 +30,7 @@
 | 현장 명령·예외 처리 | [메인 시험 README](bench/main_sorting_test/README.md) |
 | 실제 소스 회귀 시험 | [tests/bench/main_sorting](../tests/bench/main_sorting/README.md) |
 | 설정·실물 이력 | [HARDWARE_LAYOUT](../docs/HARDWARE_LAYOUT.md) / [HARDWARE_TEST_LOG](../docs/HARDWARE_TEST_LOG.md) |
-| 프로젝트 전체 현황 | [PROJECT_STATUS](../PROJECT_STATUS.md) / [HANDOFF](../docs/HANDOFF.md) |
+| 프로젝트 전체 현황 | [PROJECT_STATUS](../docs/개발기록/PROJECT_STATUS.md) / [HANDOFF](../docs/HANDOFF.md) |
 
 기존 `sensor_stop_timing_test`는 센서 정지 전용, `guide_belt_test`는 과거 수동 장치 시험이다. 기존 파일은 보존했으며 현재 메인 연동 시험은 위 `main_sorting_test`를 사용해야 함.
 

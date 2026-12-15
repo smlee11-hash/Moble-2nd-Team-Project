@@ -123,7 +123,7 @@ g1·b·speed·stop/resume·detach는 비슷한 조작을 유지한다. g2·both�
 
 ## 7. 검증 범위
 
-실제 컴파일·호스트 결과는 [시험 README](../../../tests/bench/aux_guide_manual/README.md)와 [전체 상태](../../../PROJECT_STATUS.md)에 기록한다. 보드 업로드·새 코드의 서보/모터 실물 동작·정지/배출 센서·자동 통합은 미검증이다. 센서 스탑 타이밍 실물 시험도 아직 진행하지 않았다.
+실제 컴파일·호스트 결과는 [시험 README](../../../tests/bench/aux_guide_manual/README.md)와 [전체 상태](../../../docs/개발기록/PROJECT_STATUS.md)에 기록한다. 보드 업로드·새 코드의 서보/모터 실물 동작·정지/배출 센서·자동 통합은 미검증이다. 센서 스탑 타이밍 실물 시험도 아직 진행하지 않았다.
 
 ## 소프트웨어 검증 요약
 

@@ -36,7 +36,7 @@ pc_bridge/ 담당은 미정이다. 다른 담당 폴더나 공통 계약 변경�
 
 ## 3. 최초 준비: 초대 수락 → 새 폴더 Clone → 내 브랜치
 
-1. 팀장에게 정확한 GitHub 사용자명을 전달하고 Collaborator 초대를 수락한다. hsm1824(홍석민)는 수락·Write 권한이 확인됐다. 다른 팀원 상태는 [현재 현황](../PROJECT_STATUS.md)을 본다.
+1. 팀장에게 정확한 GitHub 사용자명을 전달하고 Collaborator 초대를 수락한다. hsm1824(홍석민)는 수락·Write 권한이 확인됐다. 다른 팀원 상태는 [현재 현황](개발기록/PROJECT_STATUS.md)을 본다.
 2. 본인 계정으로 Private 저장소 접근을 확인한다. GitHub 웹 로그인과 Git clone/push 인증은 별도일 수 있다. 비밀번호·토큰은 파일이나 명령에 적지 않는다.
 3. Git 커밋 작성자는 본인 계정으로 설정한다. 개인 이메일 대신 자기 GitHub noreply 주소를 사용할 수 있다.
 4. 새로운 부모 폴더에서 아래를 실행한다. 기존 개인 저장소의 .git/remote를 바꾸거나 같은 이름의 폴더를 덮어쓰지 않는다.
@@ -157,7 +157,7 @@ feature는 삭제하지 않는다. 이력 rebase/force push 없이 main을 merge
 - Private404/인증 오류는 초대 수락·계정·URL·Git 인증부터 확인한다. 공개로 바꾸지 않는다.
 - 비밀정보 노출은 값을 재공유하지 않고 팀장에게 알린다. 자격증명 폐기와 이력 처리 방식은 별도 협의한다.
 
-권한 확인·작업 보고·계약 변경은 [팀 관리 안내](TEAM_MANAGEMENT.md), 실제 진행은 [STATUS](../PROJECT_STATUS.md)를 따른다.
+권한 확인·작업 보고·계약 변경은 [팀 관리 안내](TEAM_MANAGEMENT.md), 실제 진행은 [STATUS](개발기록/PROJECT_STATUS.md)를 따른다.
 
 공식 참고: [개인 저장소 권한](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository), [보호 브랜치](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches), [장기 브랜치와 병합 방식](https://docs.github.com/en/pull-requests/reference/pull-request-merges).
 

@@ -49,7 +49,7 @@ Arduino 메인/보조·정상/불량/HOLD·STOP 실물 시험은 담당자 인�
 <!-- CURRENT_MODULE_INTEGRATION_START -->
 ## 1차 모듈 공유와 실제 연결의 구분 — 2026-10-20
 
-사용자가 검토한 OpenCV/API·MFC·Flask·보조 ZIP의 순차 공유 병합을 승인했다. 현재 포함/검증·우선 수정과 미정 사항은 [통합 후속 작업](INTEGRATION_FOLLOWUPS.md), 진행은 [STATUS](../PROJECT_STATUS.md)를 따른다. PC C++ MFC/비전, Pi ASP.NET API·Flask·MySQL, MFC COM 단일 소유·Mega 유일 FSM 기준을 유지한다.
+사용자가 검토한 OpenCV/API·MFC·Flask·보조 ZIP의 순차 공유 병합을 승인했다. 현재 포함/검증·우선 수정과 미정 사항은 [통합 후속 작업](INTEGRATION_FOLLOWUPS.md), 진행은 [STATUS](개발기록/PROJECT_STATUS.md)를 따른다. PC C++ MFC/비전, Pi ASP.NET API·Flask·MySQL, MFC COM 단일 소유·Mega 유일 FSM 기준을 유지한다.
 
 기존 Arduino 정상2경로 성공본과 YOLO 독립 예제를 보존한다. 최종 Mega 펌웨어는 메인/보조 한 프로그램이며 이번 보조 단독 시험본은 통합 전 기준으로 공유한다. 실제 장비 연결/DB 저장/사진/연속 AUTO 완료·미정 정책 확정으로 해석하지 않는다. 아래 이전 단계의 미제출/미측정은 작성 당시 기록이다.
 <!-- CURRENT_MODULE_INTEGRATION_END -->
@@ -85,7 +85,7 @@ Arduino 메인/보조·정상/불량/HOLD·STOP 실물 시험은 담당자 인�
 > 최신 Git 범위: 2026-10-19 사용자가 본인 변경의 main 반영과 전용 feature6개 최신화를 명시 승인했다. 과거 절의 미커밋/미푸시/병합 금지는 해당 작업 당시 기록이다. 이번 위임에 한해 검토 후 PR·merge commit 병합과 main→feature 동기화를 수행하며, 이후 팀원은 커밋·푸시·보고까지 / 팀장은 검토·PR·병합하는 일반 규칙을 유지한다.
 
 - 최신 기준: **2026-10-19 12:24 이후 사용자 전달 하드웨어 결과·설계**. 10/18의 2가이드/4서보는 이전 구상이다.
-- 진행은 [STATUS](../PROJECT_STATUS.md), 범위는 [PLAN](PROJECT_PLAN.md), 결정은 [DECISIONS](DECISIONS.md), 실제 관찰은 [HW 로그](HARDWARE_TEST_LOG.md)를 따른다.
+- 진행은 [STATUS](개발기록/PROJECT_STATUS.md), 범위는 [PLAN](PROJECT_PLAN.md), 결정은 [DECISIONS](DECISIONS.md), 실제 관찰은 [HW 로그](HARDWARE_TEST_LOG.md)를 따른다.
 - 공통 main에는 설계/현황·준비된 Arduino 시험/인계를 공유한다. 개인 Project2와 기존 코드/이력은 보존한다. 최신 센서 스탑 타이밍 시험과 사용자 확인 결과를 기준으로 진행하며 구체 설정·측정 수치는 별도 기록한다. 이번 집 인계 요청은 문서 commit/push·PR/main 반영·6개feature 최신화를 위임했으며 앱/장비 실행은 포함하지 않는다.
 
 ## 목적과 공통 원칙

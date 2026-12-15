@@ -17,7 +17,7 @@
 | 새 코드 명령·시험 절차 | [사용법](bench/aux_guide_manual_test/README.md) | 실제 핀 입력·부팅 확인·개별 시험 |
 | 원본 전체 수동 코드 | [guide_belt_test.ino](../arduino/bench/guide_belt_test/guide_belt_test.ino) | 보존/비교용. 메인2벨트/4서보 명령이 있으므로 보조 전용으로 혼동하지 않기 |
 | 원본 명령 설명 | [기존 README](../arduino/bench/guide_belt_test/README.md) | b/g1 등 이전 동작과 비교 |
-| 기구/진행 기준 | [SORTING_MECHANISM](SORTING_MECHANISM.md), [PROJECT_STATUS](../PROJECT_STATUS.md) | 실제 성공·미검증·최신 단일 가이드 기준 확인 |
+| 기구/진행 기준 | [SORTING_MECHANISM](SORTING_MECHANISM.md), [PROJECT_STATUS](../docs/개발기록/PROJECT_STATUS.md) | 실제 성공·미검증·최신 단일 가이드 기준 확인 |
 | 전체 제어와 연결 | [INTERFACES](../docs/INTERFACES.md) | 현재 제안 의미 확인. 최종 프로토콜은 별도 합의 |
 
 원본 .ino와 센서 타이밍 .ino는 수정하지 않았다. 새 코드는 보조만 시험하는 별도 펌웨어다. 동일 Mega에 서로 다른 setup/loop가 있는 스케치를 동시에 올리는 방식이 아니다.
@@ -103,7 +103,7 @@ status
 
 조민경은 feature/sorting의 sorting/에서 개발·시험하고 필요한 파일을 commit/push한 뒤 브랜치/커밋·변경·실제 검증/미검증·문제를 팀장에게 보고한다. PR 생성 의무는 없다. 팀장 이성민이 검토→수정 요청/재검토→적합하면 직접 PR 생성·main 병합한다.
 
-이 문서/새 코드는 로컬 인계 준비 후 사용자가 이번 main 반영과 feature 최신화를 승인한 공유 대상이다. 262c9ed 시점에는 없던 후속 자료이며 실제 반영 기록은 [PROJECT_STATUS](../PROJECT_STATUS.md)와 PR에서 확인한다. 새 코드의 업로드·실물 시험 성공을 의미하지 않는다.
+이 문서/새 코드는 로컬 인계 준비 후 사용자가 이번 main 반영과 feature 최신화를 승인한 공유 대상이다. 262c9ed 시점에는 없던 후속 자료이며 실제 반영 기록은 [PROJECT_STATUS](../docs/개발기록/PROJECT_STATUS.md)와 PR에서 확인한다. 새 코드의 업로드·실물 시험 성공을 의미하지 않는다.
 
 ## 8. 미검증 범위
 

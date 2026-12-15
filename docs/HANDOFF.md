@@ -2,7 +2,7 @@
 
 현재 후보는 final-mfc-merged-20261024이고, MFC실행은 mfc/x64/Release/ManufacturingHMI.exe다. 온습도 단일저장과 LIVE연속운전 코드·장비없는 검증을 완료했다. 새 펌웨어 진입점은 arduino/integration/main_aux_sorting/main_aux_sorting.ino다. **아직 업로드/실물구동/Git게시하지 않았다.** 원격main2610adc는 이전 공유 기준으로 보존했다. 사용자 실제제품 투입과 장비조작은 후속 지시가 필요하다.
 
-[현재구현·검증·적용범위](CONTINUOUS_RUN_20261024.md) → [STATUS](../PROJECT_STATUS.md) → [쉬운사용법](MFC_통합본_간단사용법_20261024.md)을 읽는다. START1회유지/보조중메인회전/자동다음투입은 새LIVE펌웨어에서만가능하고 구펌웨어/BENCH는 단일회차다. 정지·오류·NC는 명시운전준비 및 별도새START를 유지한다. 기존 팀원자료/모델/환경·단일Serial·운영데이터는 보존했다. 아래 미구현표기는 해당과거기록이다.
+[현재구현·검증·적용범위](CONTINUOUS_RUN_20261024.md) → [STATUS](개발기록/PROJECT_STATUS.md) → [쉬운사용법](MFC_통합본_간단사용법_20261024.md)을 읽는다. START1회유지/보조중메인회전/자동다음투입은 새LIVE펌웨어에서만가능하고 구펌웨어/BENCH는 단일회차다. 정지·오류·NC는 명시운전준비 및 별도새START를 유지한다. 기존 팀원자료/모델/환경·단일Serial·운영데이터는 보존했다. 아래 미구현표기는 해당과거기록이다.
 
 ## 2026-10-24 21:19 KST — Pi API 주소 전환·MFC 연결 확인
 
@@ -96,17 +96,17 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 # 현재 인계 — 최종 통합 공통 개발 기준 (2026-10-23)
 
-먼저 [실제 수정할 소스 위치](SOURCE_LAYOUT.md) → [PROJECT_STATUS](../PROJECT_STATUS.md) → [루트 README](../README.md)를 읽는다. 현재 Mega 진입점은 `arduino/integration/main_aux_sorting/`, 실제 검사·촬영 묶음은 `vision/runtime/`이다. 이전 중복·독립 시험 코드는 `archive/standalone/`에 원문 보존했다. 기존 출처/시험 문서의 옛 경로는 당시 기록이다.
+먼저 [실제 수정할 소스 위치](SOURCE_LAYOUT.md) → [PROJECT_STATUS](개발기록/PROJECT_STATUS.md) → [루트 README](../README.md)를 읽는다. 현재 Mega 진입점은 `arduino/integration/main_aux_sorting/`, 실제 검사·촬영 묶음은 `vision/runtime/`이다. 이전 중복·독립 시험 코드는 `archive/standalone/`에 원문 보존했다. 기존 출처/시험 문서의 옛 경로는 당시 기록이다.
 
 사용자가 경로 정리 후 main과 모든 작업 브랜치를 동일 파일 기준으로 맞추도록 승인했다. 팀원은 자기 로컬 변경을 보존하고 깨끗한 자기 브랜치에서 최신 원격을 받아 담당 부분의 수정·추가를 이어간다. 오래된 전체 폴더 복사나 reset/force를 사용하지 않는다. 기존 각 브랜치 커밋 이력은 유지한다. `arduino_test`는 이제 전체 통합본 기준이며 과거 최소 배포와 YOLO 독립 패키지는 이전 커밋에서 확인한다.
 
-**최신:** 사용자 승인으로 현재 최종 통합본을 `feature/arduino`에 공유한다. main·담당자 브랜치 병합은 아직 하지 않는다. [PROJECT_STATUS](../PROJECT_STATUS.md)의 최상단 새 실물 결과 → [루트 README](../README.md)의 새 PC 빌드/현재 펌웨어/설정 → [쉬운 사용법](MFC_쉬운_사용설명서_20261023.md) 순서로 읽는다. 아래 과거 미업로드/실물 미실행/Git 금지는 해당 시점 이력이다.
+**최신:** 사용자 승인으로 현재 최종 통합본을 `feature/arduino`에 공유한다. main·담당자 브랜치 병합은 아직 하지 않는다. [PROJECT_STATUS](개발기록/PROJECT_STATUS.md)의 최상단 새 실물 결과 → [루트 README](../README.md)의 새 PC 빌드/현재 펌웨어/설정 → [쉬운 사용법](MFC_쉬운_사용설명서_20261023.md) 순서로 읽는다. 아래 과거 미업로드/실물 미실행/Git 금지는 해당 시점 이력이다.
 
 이번 새 시험은 정상 카메라 정상 상자+DB8·Flask 사진까지 성공. 렌즈 누락 최초 PASS 오판(DB9), 재시험 DEFECT 저장(DB10)·서보3 고장에 따른 RIGHT 분류 실패다. 서보3 고장은 사용자 교차 대조 확인이며 보조 불량 시험은 보류했다. MCP4종은 이번에는 미실행. 원본/로컬 증거·운영 DB는 유지했고 게시물에는 실물 사진/outbox/DB/비밀/실행파일을 넣지 않는다. 현재 소스·검증과 물리 성공 범위를 구분한다.
 
 새 PC의 표준 실행은 루트 README의 통합 빌드 후 EXE+기본 INI다. `*.local.ini`와 과거 편의 실행기 설정·현재 장비 flash/EEPROM 백업은 로컬에만 있으며 Git clone만으로 복원되지 않는다. 새 환경의 서버 주소/자격·영상 장치번호·실제 업로드 활성은 해당 환경에서 확인한다. 원본 보존 hash 검사는 기능 회귀와 별개의 로컬 원본 대조다.
 
-[쉬운 설명서](MFC_쉬운_사용설명서_20261023.md) → [이번 통합 보고](UI_MCU_INTEGRATION_20261023.md) → [PROJECT_STATUS](../PROJECT_STATUS.md) 순서로 읽는다. 이 후보는 별도 소스 복제본이며 원본 통합 영역과 최신 ZIP을 덮어쓰지 않았다. 실제 COM/장비/운영 DB 시험은 하지 않았으며 기존 하드웨어 성공·S2/서보3 미해결 이력과 구분한다.
+[쉬운 설명서](MFC_쉬운_사용설명서_20261023.md) → [이번 통합 보고](UI_MCU_INTEGRATION_20261023.md) → [PROJECT_STATUS](개발기록/PROJECT_STATUS.md) 순서로 읽는다. 이 후보는 별도 소스 복제본이며 원본 통합 영역과 최신 ZIP을 덮어쓰지 않았다. 실제 COM/장비/운영 DB 시험은 하지 않았으며 기존 하드웨어 성공·S2/서보3 미해결 이력과 구분한다.
 
 ## 최신 후보 통합 완료 — 2026-10-23 00:01 KST
 
@@ -126,7 +126,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 ## 현재 이어갈 지점 — 사용자 직접 MFC 시험 / 렌즈·핀 불량 배출 확인 / 2026-10-22 23:10 KST
 
-[최신 실물 기록](FINAL03_PRODUCT_INTEGRATION_20261022.md)와 [STATUS](../PROJECT_STATUS.md)를 읽는다. 렌즈 불량 RIGHT 상자 배출은 사용자 확인, 검사ID 2710edd0a28f4d70b8588884a93791d6/DB4 DEFECT 저장 확인이다. 최근 MCP 두 건은 DB5·6에 TOP PASS/LEFT 핀3·6 누락 판정/RIGHT PASS로 저장됐다. 사용자는 서보3 미동작 보고를 오인으로 정정하고 제대로 배출됐다고 확인했다. 최신 핀 불량의 역회전 끝단 배출 성공이며 두 건 모두의 물리 성공을 별도 확인한 것은 아니다.
+[최신 실물 기록](FINAL03_PRODUCT_INTEGRATION_20261022.md)와 [STATUS](개발기록/PROJECT_STATUS.md)를 읽는다. 렌즈 불량 RIGHT 상자 배출은 사용자 확인, 검사ID 2710edd0a28f4d70b8588884a93791d6/DB4 DEFECT 저장 확인이다. 최근 MCP 두 건은 DB5·6에 TOP PASS/LEFT 핀3·6 누락 판정/RIGHT PASS로 저장됐다. 사용자는 서보3 미동작 보고를 오인으로 정정하고 제대로 배출됐다고 확인했다. 최신 핀 불량의 역회전 끝단 배출 성공이며 두 건 모두의 물리 성공을 별도 확인한 것은 아니다.
 
 현재 운영 방식은 사용자가 모든 MFC 버튼·복구·제품 투입을 직접 수행하고 AI가 로그·판정·DB 저장을 확인하는 방식이다. AI가 장비 명령/버튼/COM을 대신 조작하지 않는다. 23:07 MFC 읽기는 LIVE/IDLE·새 세션 확인1·HOME1/2=1/1·3카메라 수신·두 벨트 정지 출력이었다. PIN END는 가이드 중앙5도/역회전이며 이미 중앙이면 추가 회전이 없을 수 있다. 물리 서보 각도는 미계측이다.
 
@@ -134,7 +134,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 ## 현재 이어갈 지점 — 정상2종 저장·조회 완료 / MCP 실제 배출 보정 보류 / 2026-10-22 22:35 KST
 
-[실물 보고 저장 복구 절](FINAL03_PRODUCT_INTEGRATION_20261022.md) → [STATUS](../PROJECT_STATUS.md)를 읽는다. 같은 카메라 원본의 승인된 재전송이201 SAVED·DB 회차2/PASS로 성공했다. API/Flask의 작업3·실제 검사ID·TOP 이미지 바이트/해시 일치, 실제 MFC DB 회차2/정상·이미지 수신/디코딩 완료 확인. 최초 MFC 자동 전송 실패와 이 일회성 재전송 성공을 구분하며 기존 혼합4회차는 재전송하지 않았다.
+[실물 보고 저장 복구 절](FINAL03_PRODUCT_INTEGRATION_20261022.md) → [STATUS](개발기록/PROJECT_STATUS.md)를 읽는다. 같은 카메라 원본의 승인된 재전송이201 SAVED·DB 회차2/PASS로 성공했다. API/Flask의 작업3·실제 검사ID·TOP 이미지 바이트/해시 일치, 실제 MFC DB 회차2/정상·이미지 수신/디코딩 완료 확인. 최초 MFC 자동 전송 실패와 이 일회성 재전송 성공을 구분하며 기존 혼합4회차는 재전송하지 않았다.
 
 다음 회차 준비 중 STOPPED를 확인해 별도 승인된 기존 복구를 수행한 뒤, 새 MCP의 TOP/좌우 PASS·DB 회차3 자동 SAVED·작업/검사ID/이미지3장 연결까지 성공했다. MFC의 DB 회차3·이미지3장 수신/디코딩과 API/Flask 원본 바이트/해시 일치를 확인했다. 사용자는 이번 MCP의 실제 상자 배출은 아슬아슬하게 실패했고 ms 조정은 나중에 하도록 지시했다. 품질 PASS/저장 성공과 실제 배출 실패를 구분하며 보정은 보류한다.
 
@@ -144,23 +144,23 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 정상 혼합4회차 성공 후 사용자가 새 카메라/MCP 각1회차의 실제 DB 저장·조회 시험을 승인했다. 기존4회차 재전송 없음. 기존 회차 CLEAR/IDLE/BENCH 후, 사용자 구동 전원 분리 상태에서 새 저장 설정으로 MFC를 직접 재실행했다. 자동 종료/재실행 요청은 도구 검토가 차단했고 구체 사유는 미제공이다. 에이전트가 이를 우회 실행하지 않았다.
 
-현재 새 MFC PID22124, API/COM4 최신 상태, 세션 PCC5F9A080C1EE4A 확인1·준비1, 작업3/MIXED_AUTO RUNNING·3카메라 수신 확인. 사용자 외부 전원 연결/간섭/카메라 준비 확인 후 기존 HOME1→HOME2→LIVE 수행, HOME1/2=1/1·IDLE/LIVE·START 활성 확인. 지금은 사용자 START/새 정상 카메라 투입 결과 대기다. 카메라 다음에는 비움 확인/CLEAR 후 새 MCP 저장을 진행한다. 아직 새 검사·운영 검사 저장은 없다. 저장 INI와 outbox는 로컬 전용으로 이전 설정·4회차 근거를 보존한다. [실물 보고 STEP6 보완](FINAL03_PRODUCT_INTEGRATION_20261022.md) → [STATUS](../PROJECT_STATUS.md).
+현재 새 MFC PID22124, API/COM4 최신 상태, 세션 PCC5F9A080C1EE4A 확인1·준비1, 작업3/MIXED_AUTO RUNNING·3카메라 수신 확인. 사용자 외부 전원 연결/간섭/카메라 준비 확인 후 기존 HOME1→HOME2→LIVE 수행, HOME1/2=1/1·IDLE/LIVE·START 활성 확인. 지금은 사용자 START/새 정상 카메라 투입 결과 대기다. 카메라 다음에는 비움 확인/CLEAR 후 새 MCP 저장을 진행한다. 아직 새 검사·운영 검사 저장은 없다. 저장 INI와 outbox는 로컬 전용으로 이전 설정·4회차 근거를 보존한다. [실물 보고 STEP6 보완](FINAL03_PRODUCT_INTEGRATION_20261022.md) → [STATUS](개발기록/PROJECT_STATUS.md).
 
 ## 현재 실제 통합 결과 — 2026-10-22 21:40 KST
 
-[정상 혼합4회차 실물 보고](FINAL03_PRODUCT_INTEGRATION_20261022.md) → [STATUS](../PROJECT_STATUS.md)를 먼저 읽는다. 같은 작업3/MIXED_AUTO@qualified-v2·세션에서 카메라→MCP→카메라→MCP의 실제 AI 검사·각 정상 상자 배출·서보 복귀를 확인했다. 카메라 TOP PASS, MCP TOP/LEFT/RIGHT PASS. 실제 근거와 사용자 물리 관측을 구분해 기록했다. 기존 개별 시험이나 기본 설정을 다시 요구하지 않는다.
+[정상 혼합4회차 실물 보고](FINAL03_PRODUCT_INTEGRATION_20261022.md) → [STATUS](개발기록/PROJECT_STATUS.md)를 먼저 읽는다. 같은 작업3/MIXED_AUTO@qualified-v2·세션에서 카메라→MCP→카메라→MCP의 실제 AI 검사·각 정상 상자 배출·서보 복귀를 확인했다. 카메라 TOP PASS, MCP TOP/LEFT/RIGHT PASS. 실제 근거와 사용자 물리 관측을 구분해 기록했다. 기존 개별 시험이나 기본 설정을 다시 요구하지 않는다.
 
 현재 마지막 WAIT_CLEAR·LIVE·메인/보조 정지 출력으로 유지. ApiEnabled0이므로4회차의 DB 저장은 하지 않았다. 다음은 사용자 승인 후 같은 작업3의 새 실제 검사 저장→반환 DB 회차ID로 MFC/Flask·이미지 조회다. 운영 API·DB 연결/작업3 및 Pi Flask 기존 조회는21:39:51에200 확인했다. 새 회차 저장/이미지 검증은 별도다. 소스/설정·Arduino·원본·Git 게시 변경 없음. 아래는 과거 시점 이력이다.
 
 ## 현재 실제 통합 결과 — 2026-10-22 18:40 KST
 
-[STEP 1~2 보고 J~K절](FINAL03_STEP12_LIVE_20261022.md)→[STATUS](../PROJECT_STATUS.md)를 먼저 읽는다. 팀원 ESTOP 시험 펌웨어 잔류를 사용자 지시로 기존 v0.3 복원 업로드/실제STATUS 확인까지 해결했다. 최종 MFC 외부SESSION확인1·준비1·IDLE/BENCH·3카메라 수신을10초간 직접 확인했다. 기본 설정을 반복하지 않는다.
+[STEP 1~2 보고 J~K절](FINAL03_STEP12_LIVE_20261022.md)→[STATUS](개발기록/PROJECT_STATUS.md)를 먼저 읽는다. 팀원 ESTOP 시험 펌웨어 잔류를 사용자 지시로 기존 v0.3 복원 업로드/실제STATUS 확인까지 해결했다. 최종 MFC 외부SESSION확인1·준비1·IDLE/BENCH·3카메라 수신을10초간 직접 확인했다. 기본 설정을 반복하지 않는다.
 
 현재 차단은 운영 API가 응답하지 않아 작업3 최신 바인딩이 만료된 것이다. 작업3 생성/RUNNING은18:07 완료했지만 현재 상태는 확인 불가. 서버 복구 시 같은 작업3 조회 후 별도 승인 정상 카메라1개 실제 공정으로 간다. HOME/LIVE/START·새 검사/배출·운영 검사 저장·Git 게시 없음. MFC 소스/설정·원본·기존 로컬 미커밋 보존.
 
 ## 최신 실물 화면·복구 승인 — 2026-10-22 18:21 KST
 
-화면에서 BENCH·STOPPED/준비정보1·SESSION 확인0 확인. TOP/LEFT 수신·RIGHT 미연결. 현재 비움 확인→복구 승인→회차 정리→IDLE→SESSION의 추가 승인을 받고 사용자 조작 결과 대기다. [실제 보고 I절](FINAL03_STEP12_LIVE_20261022.md)→[STATUS](../PROJECT_STATUS.md). 코드 변경/새 구동·HOME/START·업로드/Git 게시 없음. 기존 완료 개별 시험을 반복하지 않는다.
+화면에서 BENCH·STOPPED/준비정보1·SESSION 확인0 확인. TOP/LEFT 수신·RIGHT 미연결. 현재 비움 확인→복구 승인→회차 정리→IDLE→SESSION의 추가 승인을 받고 사용자 조작 결과 대기다. [실제 보고 I절](FINAL03_STEP12_LIVE_20261022.md)→[STATUS](개발기록/PROJECT_STATUS.md). 코드 변경/새 구동·HOME/START·업로드/Git 게시 없음. 기존 완료 개별 시험을 반복하지 않는다.
 
 ## 현재 MCU 상태 확인 — 2026-10-22 18:16 KST
 
@@ -168,19 +168,19 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 ## 현재 차단 확인 — 2026-10-22 18:14 KST
 
-운영 작업3 MIXED_AUTO RUNNING 전환 성공 후 사용자 MFC 상태 수신 확인, SESSION 버튼 비활성 보고. 현재 MCU STATE/MODE/준비값을 요청했으며 세션 접수/장비 준비는 미완료다. [STEP 1~2 보고 G절](FINAL03_STEP12_LIVE_20261022.md)→[STATUS](../PROJECT_STATUS.md). 관련 세션/STATUS 코드 전후 동일 확인은 원인 배제를 위한 일부 근거이며 전체 정상 판정이 아니다. 소스·설정·장비·Git을 추가 변경하지 않았다.
+운영 작업3 MIXED_AUTO RUNNING 전환 성공 후 사용자 MFC 상태 수신 확인, SESSION 버튼 비활성 보고. 현재 MCU STATE/MODE/준비값을 요청했으며 세션 접수/장비 준비는 미완료다. [STEP 1~2 보고 G절](FINAL03_STEP12_LIVE_20261022.md)→[STATUS](개발기록/PROJECT_STATUS.md). 관련 세션/STATUS 코드 전후 동일 확인은 원인 배제를 위한 일부 근거이며 전체 정상 판정이 아니다. 소스·설정·장비·Git을 추가 변경하지 않았다.
 
 ## 최신 실제 검증 — 2026-10-22 18:10 KST
 
-사용자 승인 운영 전환 성공: 작업2 COMPLETED, 새 작업3 MIXED_AUTO@qualified-v2 RUNNING. 기존 최신 검사 응답은 유지됐고 신규 검사 POST는 없다. 최신 MFC 실행 후, 승인된 COM4·SESSION 비구동 시험의 사용자 화면 결과 대기다. [STEP 1~2 보고 F절](FINAL03_STEP12_LIVE_20261022.md) → [STATUS](../PROJECT_STATUS.md)를 읽는다. HOME/START/구동·Git 게시 금지 유지. 아래 승인 대기/미실행 문구는 당시 기록이다.
+사용자 승인 운영 전환 성공: 작업2 COMPLETED, 새 작업3 MIXED_AUTO@qualified-v2 RUNNING. 기존 최신 검사 응답은 유지됐고 신규 검사 POST는 없다. 최신 MFC 실행 후, 승인된 COM4·SESSION 비구동 시험의 사용자 화면 결과 대기다. [STEP 1~2 보고 F절](FINAL03_STEP12_LIVE_20261022.md) → [STATUS](개발기록/PROJECT_STATUS.md)를 읽는다. HOME/START/구동·Git 게시 금지 유지. 아래 승인 대기/미실행 문구는 당시 기록이다.
 
 ## 최신 실제 통합 준비 — 2026-10-22 18:06 KST
 
-[STEP 1~2 운영/통신 보고](FINAL03_STEP12_LIVE_20261022.md) → [PROJECT_STATUS](../PROJECT_STATUS.md)를 먼저 읽는다. API-PC SSH 재연결 후 DB health/current200 복구, 현재 카메라 작업2 RUNNING을 확인했다. 혼합 작업 전환 POST는 사용자 승인 대기이며 실제 COM은 열지 않았다. 최신 EXE/설정과 ApiEnabled0의 검사 업로드 전용 의미를 대조했다. 실제 구동/검사 저장·코드 변경·Git 게시는 하지 않았으며 아래는 이전 완료 이력이다.
+[STEP 1~2 운영/통신 보고](FINAL03_STEP12_LIVE_20261022.md) → [PROJECT_STATUS](개발기록/PROJECT_STATUS.md)를 먼저 읽는다. API-PC SSH 재연결 후 DB health/current200 복구, 현재 카메라 작업2 RUNNING을 확인했다. 혼합 작업 전환 POST는 사용자 승인 대기이며 실제 COM은 열지 않았다. 최신 EXE/설정과 ApiEnabled0의 검사 업로드 전용 의미를 대조했다. 실제 구동/검사 저장·코드 변경·Git 게시는 하지 않았으며 아래는 이전 완료 이력이다.
 
 ## 최신 집 인계 — 혼합 자동 인식 복구 완료 (2026-10-22)
 
-먼저 [혼합 복구 보고](MIXED_AUTO_RESTORE_20261022.md) → [PROJECT_STATUS](../PROJECT_STATUS.md) → [변경 파일·해시](MIXED_AUTO_SOURCES_20261022.json)를 읽는다. 현재 영역은 codex/final-integration / 4758be3 기준 로컬 미커밋 통합이다. 아래 이전 준비/단일 품종 선택 안내를 최신 기준으로 사용하지 않는다.
+먼저 [혼합 복구 보고](MIXED_AUTO_RESTORE_20261022.md) → [PROJECT_STATUS](개발기록/PROJECT_STATUS.md) → [변경 파일·해시](MIXED_AUTO_SOURCES_20261022.json)를 읽는다. 현재 영역은 codex/final-integration / 4758be3 기준 로컬 미커밋 통합이다. 아래 이전 준비/단일 품종 선택 안내를 최신 기준으로 사용하지 않는다.
 
 - MFC 기존 작업 화면의 기본은 혼합 자동 인식/MIXED_AUTO@qualified-v2다. 실제 제품은 TOP YOLO가 결정하고 기존 CAM_TOP 또는 MCP_TOP_SIDE 기준을 자동 선택한다. 두 품종을 번갈아 처리해도 작업·레시피 재선택 없음.
 - 같은 작업·세션 4회차 모의 흐름과 실제 전용 로컬 API/MySQL 저장·MFC/Flask 이미지 조회가 통과했다. Debug/Release 및 기존 운전·STOP·화면·비전 회귀 통과. 상세 개수/로그는 보고서 참조.
@@ -191,11 +191,11 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 ## 지금 읽을 기준 — STEP 1 준비 표시 실물 확인 완료 (2026-10-22 15:09 KST)
 
-사용자 ‘이상 무’로 수정 후 준비정보·버튼 안정성을 확인함. [보고15절](FINAL03_REPORT_20261022.md)→[현재상태](../PROJECT_STATUS.md)가 최신. 정확한 계측 시간/원문 로그는 없음. API는 health200/current404(활성 작업 없음). 다음은 MFC API 연결과 작업·레시피 확인이며, 작업 생성/구동은 각 단계 별도 승인으로 진행. 이미 완료한 Arduino/카메라 시험을 반복하지 않음. Git/소스 변경 없음.
+사용자 ‘이상 무’로 수정 후 준비정보·버튼 안정성을 확인함. [보고15절](FINAL03_REPORT_20261022.md)→[현재상태](개발기록/PROJECT_STATUS.md)가 최신. 정확한 계측 시간/원문 로그는 없음. API는 health200/current404(활성 작업 없음). 다음은 MFC API 연결과 작업·레시피 확인이며, 작업 생성/구동은 각 단계 별도 승인으로 진행. 이미 완료한 Arduino/카메라 시험을 반복하지 않음. Git/소스 변경 없음.
 
 ## 지금 이어서 읽을 기준 — FINAL-03 STEP 1 STATUS 보완 완료
 
-갱신: 2026-10-22 15:04 KST. [보고14절](FINAL03_REPORT_20261022.md) → [PROJECT_STATUS](../PROJECT_STATUS.md) → [양승희 검토 초안](FINAL03_STATUS_REVIEW_DRAFT.md).
+갱신: 2026-10-22 15:04 KST. [보고14절](FINAL03_REPORT_20261022.md) → [PROJECT_STATUS](개발기록/PROJECT_STATUS.md) → [양승희 검토 초안](FINAL03_STATUS_REVIEW_DRAFT.md).
 
 사용자 최소 수정 승인/MFC 종료 후 CDataManager 두 소스만 변경함. STATUS 조립 중 동일 문맥의 유효한 이전 준비정보를 유지하고 완전 보고를 한 번에 적용함. 실제 변화/오류/STOP/세션·세대 변경과 기존3초 만료는 차단 유지함. Debug/Release·신규 STATUS401 및 운전113/작업46/카메라44/PC43·MFC111·UI41 회귀 통과.
 
@@ -203,7 +203,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 ## 지금 이어서 읽을 기준 — FINAL-03 STEP 1 수신 조립 보완 승인 대기
 
-갱신: 2026-10-22 14:44 KST. [현재 조사 13절](FINAL03_REPORT_20261022.md) → [PROJECT_STATUS](../PROJECT_STATUS.md)를 먼저 읽는다.
+갱신: 2026-10-22 14:44 KST. [현재 조사 13절](FINAL03_REPORT_20261022.md) → [PROJECT_STATUS](개발기록/PROJECT_STATUS.md)를 먼저 읽는다.
 
 사용자가 최종 MFC의 실제 SESSION 확인1을 보고했다. HOME0/0은 미실행 상태다. 준비정보/준비 버튼이 주기적으로 깜빡여 다음 구동을 중단했다. STATUS 헤더에서 준비 상태를 지우고 마지막 줄에서 복원하는 경로를 MemoryChannel로 재현했다. 제품 소스는 수정하지 않았고 CDataManager.h/.cpp 임시 조립/원자 반영·기존 만료/오류 차단 유지의 최소 수정안 승인을 기다린다. 실제 약4초 간격의 원문 로그는 없다.
 
@@ -213,7 +213,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 ## 지금 이어서 읽을 기준 — FINAL-03 STEP 0-1 기본 카메라 검증 종료
 
-갱신: 2026-10-22 14:28 KST. [실물 결과 11절](FINAL03_REPORT_20261022.md) → [PROJECT_STATUS](../PROJECT_STATUS.md)를 먼저 읽는다.
+갱신: 2026-10-22 14:28 KST. [실물 결과 11절](FINAL03_REPORT_20261022.md) → [PROJECT_STATUS](개발기록/PROJECT_STATUS.md)를 먼저 읽는다.
 
 - 사용자가 최종 MFC를 직접 실행하여 TOP0/LEFT1/RIGHT2의 실제 역할·움직임·프레임 증가,3대 수신 중·MCU 미연결 시 START 비활성을 확인.3대 각각 USB 분리 시 미연결 전환도 확인했다.
 - USB 재연결 자동 복구는 되지 않으며 사용자 지시로 보완 보류. MFC 재실행으로 운영하되 이번 재시작 복구 성공·정확한2초 만료 계측까지 성공으로 쓰지 않는다.
@@ -224,7 +224,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 ## 지금 이어서 읽을 기준 — FINAL-03 최소 보완 완료
 
-갱신: 2026-10-22 14:05 KST. [FINAL03 보고 8절](FINAL03_REPORT_20261022.md) → [PROJECT_STATUS](../PROJECT_STATUS.md) → [이번 변경·해시](FINAL03_SOURCES.json).
+갱신: 2026-10-22 14:05 KST. [FINAL03 보고 8절](FINAL03_REPORT_20261022.md) → [PROJECT_STATUS](개발기록/PROJECT_STATUS.md) → [이번 변경·해시](FINAL03_SOURCES.json).
 
 사용자 승인 최소 보완으로 기존 CameraFrames의 실제 프레임/순번/수신 시각을 MFC 준비 상태에 연결했다. 제품 소스6개·새 시험2개, Debug/Release·장비 없는 회귀 통과. 실제 카메라·COM·HOME/START·구동은 미실행이다. 원본 담당 영역·Arduino v0.3·모델/검사 알고리즘·API/DB 계약·로컬 미커밋 통합 방침을 유지한다.
 
@@ -236,7 +236,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 갱신: 2026-10-22 12:36 KST
 
-[FINAL025 보고](FINAL025_REPORT_20261022.md) → [PROJECT_STATUS](../PROJECT_STATUS.md) → [변경·해시](FINAL025_SOURCES.json)를 읽는다. 현재 최종 로컬 영역 codex/final-integration/4758be3. 사용자 승인으로 기존 계약의 실제 작업·레시피 대응과 저장 연결을 완료했다.
+[FINAL025 보고](FINAL025_REPORT_20261022.md) → [PROJECT_STATUS](개발기록/PROJECT_STATUS.md) → [변경·해시](FINAL025_SOURCES.json)를 읽는다. 현재 최종 로컬 영역 codex/final-integration/4758be3. 사용자 승인으로 기존 계약의 실제 작업·레시피 대응과 저장 연결을 완료했다.
 
 - 실제 완료: 기존 MFC 작업 시작/종료·조회 → 기존 WorkOrders HTTP 연결, 실제 서버 작업 ID/상태, 승인된 로컬 품종·레시피 대응, START 제한, TOP/SIDE 회차별 ID 고정·저장/영수증/로컬 추적.
 - 유지: FINAL-01 서버/저장·특정 회차 조회, FINAL-02 단일 Serial/MCU FSM·SESSION/HOME/LIVE/START/PING/STOP/복구, YOLO/OpenCV·카메라/알람 기능.
@@ -251,7 +251,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 갱신: 2026-10-22 11:07 KST.
 
-1. [FINAL-02 보고](FINAL02_REPORT_20261022.md) → [현재 STATUS](../PROJECT_STATUS.md) → [변경 함수/해시](FINAL02_CHANGE_INDEX.md) 순으로 확인한다.
+1. [FINAL-02 보고](FINAL02_REPORT_20261022.md) → [현재 STATUS](개발기록/PROJECT_STATUS.md) → [변경 함수/해시](FINAL02_CHANGE_INDEX.md) 순으로 확인한다.
 2. 최종 영역 `final-integration-20261022` / `codex/final-integration` / HEAD `4758be3`. FINAL-01 결합에 이어 실제 v0.3 운전 명령 연결·장비 없는 검증까지 완료했다.
 3. Mega는 현재 다른 사람이 사용 중이다. 실제 COM 연결·장비 조작·펌웨어 업로드·운영 저장·FINAL-03은 미실행이며 별도 지시를 기다린다. 이전 Arduino·카메라 개별 성공을 원리 시험 전으로 되돌리지 않는다.
 4. 실제 START 전 기존 API 활성 작업·레시피 바인딩이 필요하다. 준비/작업/영상 제한을 제거하지 않았다. 모의 START 성공과 실제 전체 시연 준비는 다르다.
@@ -262,7 +262,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 ## 지금 이어서 읽을 기준 — FINAL-01 완료
 
-1. [FINAL01_REPORT_20261022.md](FINAL01_REPORT_20261022.md)를 먼저 읽고 [PROJECT_STATUS.md](../PROJECT_STATUS.md)와 대조한다.
+1. [FINAL01_REPORT_20261022.md](FINAL01_REPORT_20261022.md)를 먼저 읽고 [PROJECT_STATUS.md](개발기록/PROJECT_STATUS.md)와 대조한다.
 2. 소스 기준은 최신 MFC `4758be3`에서 만든 `codex/final-integration` 로컬 worktree다. 전체 출처·원본 해시는 [FINAL01_SOURCES.json](FINAL01_SOURCES.json)에 있다.
 3. FINAL-01의 결합·장비 없는 검증은 완료했다. FINAL-02의 실제 운전 명령 연결은 승인 대기다. 사용자 지시 없이 이어서 구현·COM·구동·운영 저장하지 않는다.
 4. Arduino 실물 시험은 담당자 인계와 사용자 관측을 이어받는다. v0.3은 이미 업로드·설정 확인됐다. 카메라 TOP0/LEFT1/RIGHT2·정상 TOP/SIDE·동시60회/재열기 기록도 기존 증거다. 개별 시험을 처음부터 다시 시키지 않는다.
@@ -282,7 +282,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 ## 양승희 MFC 인계 버전부터 확인 — 2026-10-21 10:54 KST
 
-[양승희 MFC 작업요청](양승희_MFC_작업요청_20261021.md) → [현재 STATUS](../PROJECT_STATUS.md) → [통합 변경/실물 시험 기록](INTEGRATION_CHANGELOG.md) 순서로 읽는다. 이 문서와 함께 제공되는 INT-01 수정본은 기존 main5095e91에 실제 COM/상태·센서/검사 요청 수신·우선 STOP과 기존 화면 표시를 연결했다. 실제 AUTO/MANUAL·AI 결과 송신은 후속이다.
+[양승희 MFC 작업요청](양승희_MFC_작업요청_20261021.md) → [현재 STATUS](개발기록/PROJECT_STATUS.md) → [통합 변경/실물 시험 기록](INTEGRATION_CHANGELOG.md) 순서로 읽는다. 이 문서와 함께 제공되는 INT-01 수정본은 기존 main5095e91에 실제 COM/상태·센서/검사 요청 수신·우선 STOP과 기존 화면 표시를 연결했다. 실제 AUTO/MANUAL·AI 결과 송신은 후속이다.
 
 사용자가 feature/mfc에 코드/문서 commit·push를 명시 승인했다. main 병합·다른 feature 게시·별도 비전 시험본 게시·구동/업로드는 이번 범위가 아니다. 실제 공유 커밋은 feature/mfc 이력과 팀장 보고로 확인한다. 사용자 USB 시험의 재연결 실패는 최종 정상 보고와 함께 보존하며, 현 이슈를 다음 개발의 필수 선행 해결로 삼지 않는 방침이다. 아래 이전 미커밋/게시 금지는 당시 이력이다.
 
@@ -298,7 +298,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 ## 먼저 읽을 현재 로컬 통합 결과 — 2026-10-21 02:19 KST
 
-[통합 변경 기록](INTEGRATION_CHANGELOG.md)과 [현재 STATUS](../PROJECT_STATUS.md)를 먼저 읽는다. 사용자 승인으로 main5095e91에서 codex/integration-main-mega 하나를 만든 별도 작업 폴더다. 기존 미승인620줄은 원 폴더/보존 사본에 유지하고 이번 통신본에 가져오지 않았다.
+[통합 변경 기록](INTEGRATION_CHANGELOG.md)과 [현재 STATUS](개발기록/PROJECT_STATUS.md)를 먼저 읽는다. 사용자 승인으로 main5095e91에서 codex/integration-main-mega 하나를 만든 별도 작업 폴더다. 기존 미승인620줄은 원 폴더/보존 사본에 유지하고 이번 통신본에 가져오지 않았다.
 
 MFC 실제 COM 코드·상태/INSPECT 수신·우선 STOP만 구현했다. Debug/Release x64·모의94개(API파서7예시 포함)·기존MCU96그룹 통과다. 실제 COM/UI/장비/AI/서버 시험은 하지 않았다. Mega는 장치 목록에서 현재COM4이며 앞선 미식별은 전원/USB 미연결이었다는 사용자 확인이다.
 
@@ -306,19 +306,19 @@ MFC 실제 COM 코드·상태/INSPECT 수신·우선 STOP만 구현했다. Debug
 
 ## 조민경 보조 단독 시험·함수 연결 준비본를 이어볼 때 — 2026-10-20 21:22 KST
 
-ZIP원본4파일을별도보조시험폴더로공유한다. Mega/Uno·호스트15그룹근거이며 현재main성공본을대체하지않는다. 초기화/중복함수/실패반환을정리해최종한Mega펌웨어로합치는작업은후속이다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](../PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
+ZIP원본4파일을별도보조시험폴더로공유한다. Mega/Uno·호스트15그룹근거이며 현재main성공본을대체하지않는다. 초기화/중복함수/실패반환을정리해최종한Mega펌웨어로합치는작업은후속이다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](개발기록/PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
 
 ## 김승환 Flask 조회 웹·DB 자료를 이어볼 때 — 2026-10-20 21:20 KST
 
-ASP.NET API만 사용하는 조회 웹·기존MySQL자료를 공유한다. 담당자Pi조회/브라우저성공 보고와 독립 구문검증을 구분하며 전체목록/통계/알림·저장/사진은후속이다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](../PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
+ASP.NET API만 사용하는 조회 웹·기존MySQL자료를 공유한다. 담당자Pi조회/브라우저성공 보고와 독립 구문검증을 구분하며 전체목록/통계/알림·저장/사진은후속이다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](개발기록/PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
 
 ## 양승희 MFC API 조회 화면를 이어볼 때 — 2026-10-20 21:18 KST
 
-API 검사/3이미지 조회 화면을 공유한다. 원본 Debug/Release·계약7건 근거를 유지하며 실제Serial은미구현, pending중STOP거부는실장비연결전수정필수다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](../PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
+API 검사/3이미지 조회 화면을 공유한다. 원본 Debug/Release·계약7건 근거를 유지하며 실제Serial은미구현, pending중STOP거부는실장비연결전수정필수다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](개발기록/PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
 
 ## 우지훈 OpenCV·촬영·ASP.NET API를 이어볼 때 — 2026-10-20 21:14 KST
 
-C++ 촬영/SIDE 검사·ASP.NET 조회/검증 API를 공유한다. 실제 YOLO 콜백·MCU 회차·저장/이미지·Pi 배포는 후속이며 새 로컬 결과 헤더는 제출되지 않았다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](../PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
+C++ 촬영/SIDE 검사·ASP.NET 조회/검증 API를 공유한다. 실제 YOLO 콜백·MCU 회차·저장/이미지·Pi 배포는 후속이며 새 로컬 결과 헤더는 제출되지 않았다. 실제main반영상태는공유PR을확인한다. [통합 후속 작업](INTEGRATION_FOLLOWUPS.md)에서다음연결과미정정책을먼저읽고 [현재STATUS](개발기록/PROJECT_STATUS.md)와대조한다. 아래이전시점의미제출/미검증이력을최신구현전체에적용하지않는다.
 
 ## YOLO 통합본을 GitHub에서 이어볼 때 — 2026-10-20 19:05 KST
 
@@ -330,7 +330,7 @@ C++ 촬영/SIDE 검사·ASP.NET 조회/검증 API를 공유한다. 실제 YOLO �
 
 ## GitHub에서 본인 Arduino 작업을 이어갈 때 — 2026-10-20 17:43 KST
 
-[공유 PR #4](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/4)에서 실제 병합 상태와 최종 main 커밋을 확인한 뒤 [이성민 Arduino 작업 보고](../arduino/WORK_REPORT.md) → [PROJECT_STATUS](../PROJECT_STATUS.md)를 읽는다. 본인19파일은 feature/arduino에 커밋·푸시했으며 이 문서는 해당 PR에 포함된다. main_sorting_test v1.4의 정상2경로 사용자 확인, 670/900/2500ms·PWM128·FILTER5ms·S1/S2 각도와96그룹 검증을 인계한다. 실제 AI/MFC/보조/DB 전체 통합은 별도다. 아래 과거 로컬전용/미푸시/미검증 문구를 현재 정상2경로 확인 상태로 되돌려 읽지 않는다. 다른 담당 feature는 이번 공유에서 변경하지 않는다.
+[공유 PR #4](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/4)에서 실제 병합 상태와 최종 main 커밋을 확인한 뒤 [이성민 Arduino 작업 보고](../arduino/WORK_REPORT.md) → [PROJECT_STATUS](개발기록/PROJECT_STATUS.md)를 읽는다. 본인19파일은 feature/arduino에 커밋·푸시했으며 이 문서는 해당 PR에 포함된다. main_sorting_test v1.4의 정상2경로 사용자 확인, 670/900/2500ms·PWM128·FILTER5ms·S1/S2 각도와96그룹 검증을 인계한다. 실제 AI/MFC/보조/DB 전체 통합은 별도다. 아래 과거 로컬전용/미푸시/미검증 문구를 현재 정상2경로 확인 상태로 되돌려 읽지 않는다. 다른 담당 feature는 이번 공유에서 변경하지 않는다.
 
 ## 이성민 작업을 이어받을 때 — 2026-10-20 17:33 KST
 
@@ -346,11 +346,11 @@ main_sorting_test v1.4에 센서 감지/CLEAR 필터 통일과 START 조건별 �
 
 ## 로컬 코드 갱신 v1.3 — 2026-10-20 16:50 KST
 
-메인 시험의 초기값을 코드 상단 USER SETTINGS로 옮겼다. HOME1/HOME2 → 준비 확인 → START로 BENCH 정상 시험을 수행하며 SET/SESSION 재입력을 생략한다. [STATUS](../PROJECT_STATUS.md)와 팀 main_sorting_test 사용법을 확인한다. Mega/호스트86그룹만 검증했고 새 펌웨어 실물/원격 반영은 하지 않았다. 앞선 교정값/수거 확인은 유지한다.
+메인 시험의 초기값을 코드 상단 USER SETTINGS로 옮겼다. HOME1/HOME2 → 준비 확인 → START로 BENCH 정상 시험을 수행하며 SET/SESSION 재입력을 생략한다. [STATUS](개발기록/PROJECT_STATUS.md)와 팀 main_sorting_test 사용법을 확인한다. Mega/호스트86그룹만 검증했고 새 펌웨어 실물/원격 반영은 하지 않았다. 앞선 교정값/수거 확인은 유지한다.
 
 ## 로컬 최신 현장값 — 2026-10-20 16:33 KST
 
-메인 정상2경로의 상자 수거를 사용자 확인했다. TOP670/SIDE900/추가2500ms, S1 180→0·S2 0→180, V1/V2=220, PWM128·FILTER1ms다. [현재 STATUS](../PROJECT_STATUS.md)·[교정값](HARDWARE_LAYOUT.md)·[실물 기록](HARDWARE_TEST_LOG.md)을 먼저 읽는다. 이번 새 기록은 **로컬 저장만 했고 아직 GitHub에 푸시하지 않았다.** 아래 고정 커밋/이전 미측정 문구는 해당 시점 기록이다.
+메인 정상2경로의 상자 수거를 사용자 확인했다. TOP670/SIDE900/추가2500ms, S1 180→0·S2 0→180, V1/V2=220, PWM128·FILTER1ms다. [현재 STATUS](개발기록/PROJECT_STATUS.md)·[교정값](HARDWARE_LAYOUT.md)·[실물 기록](HARDWARE_TEST_LOG.md)을 먼저 읽는다. 이번 새 기록은 **로컬 저장만 했고 아직 GitHub에 푸시하지 않았다.** 아래 고정 커밋/이전 미측정 문구는 해당 시점 기록이다.
 
 - 작성 기준: 2026-10-19 23:52 KST. 아래 커밋은 **검토한 자료의 고정 시점**이며 이후 브랜치 HEAD와 다를 수 있다.
 - 집에서 "최신 GitHub 진행 내용 확인해봐", "집에서 이어서 하자"라고 요청하면 **이 문서를 먼저 읽고 PROJECT_STATUS.md로 현재 상태를 대조한다.** 이후 범위는 PROJECT_PLAN, 결정은 DECISIONS, 상세 배경은 PROJECT_CONTEXT를 읽는다.

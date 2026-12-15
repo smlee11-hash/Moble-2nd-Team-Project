@@ -60,7 +60,7 @@ PC Debug/Release 각52, MFC 통신/비전111, 네이티브 UI122, 확대/역할�
 
 ## 2026-10-24 — 2·3·4번 결합 / feature/opencv
 
-기존 본인 브랜치의 **1600×1200·4:3 확대·핀 번호/검출 PNG 생성→MFC 표시→API 전송**을 최신 main 제어 및 **새 검사 자동 전환·UNKNOWN 보류 저장/조회**와 결합했다. [현재 반영·검증·팀장 병합 기준](docs/COMBINED_234_RELEASE_20261024.md)을 우선한다. 아래 이전 단독 작업/미결합 설명은 당시 이력이다.
+기존 본인 브랜치의 **1600×1200·4:3 확대·핀 번호/검출 PNG 생성→MFC 표시→API 전송**을 최신 main 제어 및 **새 검사 자동 전환·UNKNOWN 보류 저장/조회**와 결합했다. [현재 반영·검증·팀장 병합 기준](../../docs/COMBINED_234_RELEASE_20261024.md)을 우선한다. 아래 이전 단독 작업/미결합 설명은 당시 이력이다.
 
 게시 대상은 feature/opencv만이다. main/다른 담당 브랜치와 실제 Pi 실행본은 이번 게시로 바뀌지 않는다. 실제 카메라·장비·Pi 확인은 별도이며 Git에 실제 검사 사진·개인 설정·실행본을 새로 올리지 않는다.
 
@@ -74,7 +74,7 @@ main@2610adc를 기준으로 사용자 승인 3·4번을 반영했다. 과거 �
 
 검증: MFC Release/API Release/ARM64 게시 빌드 성공, MFC UI·HTTP111, 실제 ONNX C++54, UNKNOWN 신규 DB 통합19, 기존 DB 회귀509, 저장 서비스22/변환26, Flask Python291, 브라우저40건(기존39+신규1) 통과. 실제 카메라·장비·운영 DB/Pi 교체·Git 게시 미실행.
 
-[구현·검증·적용 범위](docs/CURRENT_UNKNOWN_FIX_20261024.md). 2번 확대·핀 검출 전송은 기존 로컬/feature의 구현을 보존해 별도 결합해야 하며, 이 main 기반 수정본에 자동 복원한 것으로 표시하지 않는다. 기존 DEFECT+HOLD의 MFC 저장 보류 분기도 이번 UNKNOWN-only 범위에서 변경하지 않았다.
+[구현·검증·적용 범위](../../docs/CURRENT_UNKNOWN_FIX_20261024.md). 2번 확대·핀 검출 전송은 기존 로컬/feature의 구현을 보존해 별도 결합해야 하며, 이 main 기반 수정본에 자동 복원한 것으로 표시하지 않는다. 기존 DEFECT+HOLD의 MFC 저장 보류 분기도 이번 UNKNOWN-only 범위에서 변경하지 않았다.
 
 ## 2026-10-24 23:17 KST — LIVE 연속 운전 로컬 구현·장비 없는 검증 완료
 
@@ -84,7 +84,7 @@ main@2610adc를 기준으로 사용자 승인 3·4번을 반영했다. 과거 �
 
 실행 검증: MFC Debug/Release 최종 빌드·Mega66,686B/SRAM6,889B(84%, 잔여1,303B/메모리 경고), 신규 MCU29·MFC120·비전/저장145·준비/복구230·UI122(실패0) 통과. 기존 메인96·S1 6·sensor3·라벨23·수동22·smoke, 환경177·NC125·수동136·STATUS401·FINAL02 113·PC Debug/Release 각43·MFC111도 통과했다. 저장4건은 주입 모의 sender이며 운영 DB 성공이 아니다. STATE/RUN 분할 수신과 유지된 PC STOP 잠금 경계도 반영했다. 로그/기준해시는 build/verification/continuous-run-20261024에 보존한다.
 
-실제 COM/카메라/업로드/구동·운영 API/DB/Pi·Git 변경 없음. 새 MFC는 기존 실행 경로에 빌드했으나 **새 Mega 펌웨어는 미업로드**다. 구 펌웨어는 기존 단일 회차로 동작한다. 개인INI·기존 환경/NC/수동 모듈·활성 모델/설정·기존 다른 폴더·게시 checkout main2610adc를 보존했다. 시퀀스 종료와 실제 배출/비움 확인은 분리하며 실물 반복성·부저 무음·S2/S3·메모리 여유는 별도 검증이다. [변경·모의검증·실제 적용 경계](docs/CONTINUOUS_RUN_20261024.md).
+실제 COM/카메라/업로드/구동·운영 API/DB/Pi·Git 변경 없음. 새 MFC는 기존 실행 경로에 빌드했으나 **새 Mega 펌웨어는 미업로드**다. 구 펌웨어는 기존 단일 회차로 동작한다. 개인INI·기존 환경/NC/수동 모듈·활성 모델/설정·기존 다른 폴더·게시 checkout main2610adc를 보존했다. 시퀀스 종료와 실제 배출/비움 확인은 분리하며 실물 반복성·부저 무음·S2/S3·메모리 여유는 별도 검증이다. [변경·모의검증·실제 적용 경계](../../docs/CONTINUOUS_RUN_20261024.md).
 
 ## 2026-10-24 22:49 KST — 온습도 기준 단일 저장·운전 독립 설정 구현 완료
 
@@ -92,7 +92,7 @@ main@2610adc를 기준으로 사용자 승인 3·4번을 반영했다. 과거 �
 
 이번 실행 검증: MFC 환경177·NC125·FINAL02 113·운전복구189·수동136·혼합87, PC Debug/Release 각43·MFC111·UI112(실패0), MCU 환경39·IRQ7·NC29·라벨23·수동22·smoke4 통과. Mega 컴파일·포함 소스트리 대조 성공: Flash63,962B/SRAM6,702B(81%, 기존 경고). UI 첫 시도에서 삭제된 버튼을 참조하던 시험을 정정한 뒤 최종 통과했다. 코드/시험12파일을 수정했고 기존 공정·기구값·YOLO 모델/설정·개인INI는 보존했다. 기존 부저 무음이 해결됐다는 뜻은 아니다.
 
-실제 COM/카메라/구동·펌웨어 업로드·운영 API/DB/Pi·Git 변경 없음. **새 MCU 제한 변경은 실물 미적용**이다. 환경 기준은 기존 RAM 계약으로 재부팅 시 기본값 복귀다. [전체 변경/검증/적용 경계](docs/ENVIRONMENT_SAVE_20261024.md).
+실제 COM/카메라/구동·펌웨어 업로드·운영 API/DB/Pi·Git 변경 없음. **새 MCU 제한 변경은 실물 미적용**이다. 환경 기준은 기존 RAM 계약으로 재부팅 시 기본값 복귀다. [전체 변경/검증/적용 경계](../../docs/ENVIRONMENT_SAVE_20261024.md).
 
 연속 운전은 수동1개 투입·검사/정상배출 정지 유지, 보조 처리/빈 메인 대기 중 회전·보조 완료 후 자동 다음 투입 허용이라는 방향을 사용자와 확인했다. 별도 투입 차단 장치를 추가하지 않는다. 이번에는 흐름만 기록하고 연속 운전 MCU/화면은 구현하지 않았다. 다음에는 MCU 내부 회차 종료·빈 메인 대기 타임아웃·출력 종료와 물리 배출의 의미를 분리하는 구현이 필요하다.
 
@@ -124,7 +124,7 @@ main@2610adc를 기준으로 사용자 승인 3·4번을 반영했다. 과거 �
 
 기존 사용자 INI는 바이트 동일하며 이 PC의 ApiEnabled=1 설정을 유지한다. 기존 outbox357파일/90,509,090바이트를 해시 대조해 복사했다(completed31·검사증거35·pending0). 재전송/실제 저장은 하지 않았다. 기존 실제 flash/EEPROM 백업은 원본 build 이력에 남아 있다.
 
-다음은 새 후보와 최신 운영 서버의 연결 확인 및 변경 접점 실물 검증이다. 완료한 Arduino·카메라 개별 시험을 다시 초기화하지 않는다. 기존 부저 무음·S2/S3 반복성·USER_BANG·NC 실물/판정정책 문제는 남아 있다. [전체 보고](docs/MFC_MERGE_REPORT_20261024.md) · [사용법](docs/MFC_통합본_간단사용법_20261024.md). 아래 날짜별 설명은 작성 당시 이력이다.
+다음은 새 후보와 최신 운영 서버의 연결 확인 및 변경 접점 실물 검증이다. 완료한 Arduino·카메라 개별 시험을 다시 초기화하지 않는다. 기존 부저 무음·S2/S3 반복성·USER_BANG·NC 실물/판정정책 문제는 남아 있다. [전체 보고](../../docs/MFC_MERGE_REPORT_20261024.md) · [사용법](../../docs/MFC_통합본_간단사용법_20261024.md). 아래 날짜별 설명은 작성 당시 이력이다.
 
 ## 2026-10-24 20:39 KST — 우지훈 새 통합 푸시 읽기 검토·MFC 결합 방향
 
@@ -132,7 +132,7 @@ main@2610adc를 기준으로 사용자 승인 3·4번을 반영했다. 과거 �
 
 현재 통합본을 기준으로 새 UI·최근DB50·사진·품질API·저장복원을 결합할 수 있으나 그대로 폴더 대체하면 안 된다. 실제 보완 지점은 일반3절차·상세MCU 진입점 삭제, 환경 기준 적용의 송신/ACK 연결 누락, recentMode에 의한 현재 실검사 표시 가림, 새 품질 모델과 게시 운전시험의 선언/호출 불일치다. 현재 로컬 환경/NC·제어 확장13소스를 보존하고 원격과 동시에 수정된5파일은 의미를 대조해야 한다. 텍스트 충돌5건이라고 확정한 것은 아니다.
 
-새 서버는 DEFECT→HOLD→PASS 집계·버전과 자동 재전송을 포함한다. 현재의 보류 정책·원문/영수증·기존pending·UNKNOWN 한계를 확인하며 임의 적용하지 않는다. 카메라1600×1200 수집/640검사·4:3표시는 관련 코드 묶음으로 검토했고 실제 새 모드 수신/FPS/USB 성공은 별도다. [상세 근거·보존/결합 단위·회귀 계획](docs/UPSTREAM_OPENCV_MFC_REVIEW_20261024.md).
+새 서버는 DEFECT→HOLD→PASS 집계·버전과 자동 재전송을 포함한다. 현재의 보류 정책·원문/영수증·기존pending·UNKNOWN 한계를 확인하며 임의 적용하지 않는다. 카메라1600×1200 수집/640검사·4:3표시는 관련 코드 묶음으로 검토했고 실제 새 모드 수신/FPS/USB 성공은 별도다. [상세 근거·보존/결합 단위·회귀 계획](../../docs/UPSTREAM_OPENCV_MFC_REVIEW_20261024.md).
 
 이번에는 원격 읽기와 로컬 검토 기록만 수행했다. 원격 코드를 제품 폴더로 가져오거나 pull/fetch/checkout/병합하지 않았다. 제품코드/사용자INI/펌웨어23파일의 검토 기록 전후 SHA256 동일, 기존 게시 checkout의 HEAD/dirty상태 동일. 빌드/시험·장비/COM·서버/DB/Pi·커밋/푸시 없음. 다음은 사용자 실제 반영 승인 전까지 검토 결과를 유지한다.
 
@@ -168,7 +168,7 @@ feature/arduino와 feature/sorting은 main과 HEAD 동일. feature/mfc aa6a758, 
 
 Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했다. MJPEG최대:8Mega autofous webcamera3264×2448/15fps, QHD Webcam2592×1944/30fps, Global Shutter Camera1920×1200/약90fps. FHD는각각30/30/약90fps제공. 전체해상도·MJPEG/YUY2범위를기록했다. 이는지원모드이며3대동시실측FPS/실제화질성공은미검증.
 
-현재MFC는3대640×480요청을그대로유지하며SIDE검사640×480제한도변경하지않았다. 장치명↔TOP/LEFT/RIGHT현재대응은미확정. 사진/카메라스트림수집·MFC/COM/장비/운영데이터/Git변경없음. [전체모드와현재설정관계](docs/CAMERA_SUPPORTED_MODES_20261023.md).
+현재MFC는3대640×480요청을그대로유지하며SIDE검사640×480제한도변경하지않았다. 장치명↔TOP/LEFT/RIGHT현재대응은미확정. 사진/카메라스트림수집·MFC/COM/장비/운영데이터/Git변경없음. [전체모드와현재설정관계](../../docs/CAMERA_SUPPORTED_MODES_20261023.md).
 
 ## 2026-10-23 18:17 KST — 새 YOLO 모델만 별도 반입 / 현재 MFC는 기존 모델 유지
 
@@ -176,7 +176,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 후보ModelVersion=YOLO26n-d8a7332-20261023-candidate, 별도레시피candidate-d8a7332로기존작업3과구분한다. 기존판정수치/qualified-v2규칙·혼합자동인식·MCU정책은유지한다. 구성/해시독립확인38개통과. 실제새모델추론/정확도시험·MFC설정전환/재실행·카메라/COM/구동·운영작업/DB·Git변경은하지않았다. 제품코드변경이없어새빌드는없다.
 
-나중에회차종료후MFC를닫고ModelConfig/RecipeCatalog두설정을함께선택해재실행하며, 실제시험은후보작업토큰으로기록한다. 현재는기존모델로계속사용한다. [전환·복귀방법/파일/검증범위](docs/YOLO_MODEL_SWITCH_20261023.md). 환경부저무음은이전대로미해결.
+나중에회차종료후MFC를닫고ModelConfig/RecipeCatalog두설정을함께선택해재실행하며, 실제시험은후보작업토큰으로기록한다. 현재는기존모델로계속사용한다. [전환·복귀방법/파일/검증범위](../../docs/YOLO_MODEL_SWITCH_20261023.md). 환경부저무음은이전대로미해결.
 
 ## 2026-10-23 18:11 KST — 홍석민 feature/yolo 새2커밋 읽기 검토
 
@@ -184,7 +184,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 새ONNX의4클래스·float32입력[1,3,640,640]/출력[1,8,8400]은현행추론형식과정적일치. 모델가중치도실제교체됐다. 다만MFC는고정assets/top_yolo_46fd595.onnx를사용해새best.onnx가자동적용되지않는다. 새모델추론/정확도비교/실물/자동연결은이번미실행, WORK_REPORT의12장성공은과거모델기록이다.
 
-제품소스/실행설정/모델·COM/운영데이터·기존Git브랜치/원격은변경하지않았다. 격리조사캐시와본기록만작성. 부저무음문제는이전대로미해결. [새푸시전체변경·현재실행영향](docs/YOLO_BRANCH_REVIEW_20261023.md).
+제품소스/실행설정/모델·COM/운영데이터·기존Git브랜치/원격은변경하지않았다. 격리조사캐시와본기록만작성. 부저무음문제는이전대로미해결. [새푸시전체변경·현재실행영향](../../docs/YOLO_BRANCH_REVIEW_20261023.md).
 
 ## 2026-10-23 17:59 KST — 환경 주의 판정은 수신 / 실제 부저 무음 미해결
 
@@ -192,7 +192,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 사용자별도승인으로정지·비움·MFC종료후실제IDLE/BENCH·양출력0·NC닫힘확인,기존ENV_SET만으로8초주의상태를만들었다. 임시ACK/원래28/65/35/80복원ACK와WARNING·음소거0을확인했고COM4닫음. 사용자는8초에도전혀소리가없었다고확인해발음시험실패로기록했다. 펌웨어/제품소스/HOME/START/RESUME/구동/운영데이터/Git변경없음. 재부팅으로세션/HOME준비는초기화됐다.
 
-미해결:실제전원·케이블·D8출력·부저모듈중원인미확정. 멀티미터가없어전압/파형미계측. 다음은모듈표기·배선사진대조이며필요시별도정상장치대조. 현재환경화면에는부저상태문구가없어해당문구를찾도록한안내는정정했다. [근거/실행명령/실제성공·실패](docs/ENVIRONMENT_BUZZER_CHECK_20261023.md).
+미해결:실제전원·케이블·D8출력·부저모듈중원인미확정. 멀티미터가없어전압/파형미계측. 다음은모듈표기·배선사진대조이며필요시별도정상장치대조. 현재환경화면에는부저상태문구가없어해당문구를찾도록한안내는정정했다. [근거/실행명령/실제성공·실패](../../docs/ENVIRONMENT_BUZZER_CHECK_20261023.md).
 
 ## 2026-10-23 16:48 KST — 환경·D26 NC 통합판 실제 적용·온습도 수신 확인
 
@@ -204,7 +204,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 미실행: 실제 NC 버튼 누름·해제·복구, MFC 환경 화면/부저/임계값 적용/CSV, 환경과 실제 분류의 동시·장시간 시험. 다음은 현재 Release EXE → COM4/115200 연결 → 환경 모니터링의 실제값/그래프 확인이다. 표시만 보려면 운전 준비·HOME·START가 필요 없다. 버튼 해제만으로 자동 복구/재출발하지 않는다.
 
-[전체 변경·실제 실패/보완/성공·사용 순서](docs/ENVIRONMENT_ESTOP_DEPLOYMENT_20261023.md). 로컬 근거는 `build/verification/environment-estop-20261023/deployment-manifest.json`이며 실제 장비 백업/로그/산출물을 Git에 자동 게시하지 않는다. 아래 미배선·미업로드 표기는 각 작성 시점의 보존 이력이다.
+[전체 변경·실제 실패/보완/성공·사용 순서](../../docs/ENVIRONMENT_ESTOP_DEPLOYMENT_20261023.md). 로컬 근거는 `build/verification/environment-estop-20261023/deployment-manifest.json`이며 실제 장비 백업/로그/산출물을 Git에 자동 게시하지 않는다. 아래 미배선·미업로드 표기는 각 작성 시점의 보존 이력이다.
 
 ## 2026-10-23 15:39 KST — DHT11 환경 추가판 소프트웨어 통합·검증 완료 / 실제 업로드 전
 
@@ -216,7 +216,7 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 미실행: 새 환경 펌웨어 업로드·배선·COM 개방·실측값/부저·기존 분류와 센서 동시 구동/장시간 시험. 운영 API/DB/Pi·Git 게시 없음. 다음은 사용자가 D18/D8 배선을 준비한 뒤 새 환경판을 적용하고, 기존 COM 연결만으로 환경 탭이 갱신되는지 확인하는 단계다. 환경 표시에는 HOME/START가 필요 없다. 환경 영속 DB 저장은 추가하지 않았으며 MFC 이력/CSV 범위다.
 
-[변경 파일·배선·통신·검증·미검증](docs/ENVIRONMENT_MEGA_INTEGRATION_20261023.md) · 로컬 원시 근거 `build/verification/environment-20261023/integration-manifest.json`.
+[변경 파일·배선·통신·검증·미검증](../../docs/ENVIRONMENT_MEGA_INTEGRATION_20261023.md) · 로컬 원시 근거 `build/verification/environment-20261023/integration-manifest.json`.
 
 ## 2026-10-23 14:07 KST — S3 RIGHT 157° 실제 적용
 
@@ -224,17 +224,17 @@ Windows PnP정상3대와DirectShow제공모드를프레임촬영없이조회했�
 
 실제 COM4 Mega의 기존 flash/EEPROM을 백업하고 새57852bytes 쓰기·읽기 검증에 성공했다. 컴파일 실제 MAIN/AUX/ManualControl 경로 확인, 메인96·smoke·S1guard6·sensorguard3·label23·manual22 통과. STATUS/LINK_STATUS에서 v0.4·IDLE/BENCH·양벨트 출력0·AUX9500·HOME 준비0을 확인하고 포트를 닫았다. 구동 명령·새각도 실물 분류 시험·운영 데이터·Git 게시 없음. MFC 재연결 후 명시적 운전 준비가 필요하다.
 
-[변경·백업·검증·실제 적용 기록](docs/MCU_S3_RIGHT_157_DEPLOYMENT_20261023.md)
+[변경·백업·검증·실제 적용 기록](../../docs/MCU_S3_RIGHT_157_DEPLOYMENT_20261023.md)
 
 ## 2026-10-23 — 양승희 MFC 최종 변경 전달 자료 작성
 
-[양승희 전달 문서](docs/양승희_MFC_최종통합_변경전달_20261023.md)를 작성했다. 코드 기준은 main dd454dc이며 이전 MFC Git4758be3 대비57파일(수정36·추가21·삭제0), +3204/-479줄을 실제 diff로 확인했다. 최신2차 ZIP 공유68파일과도 별도 대조(동일28·수정38·신규16·원문ZIP에만 있는 설명문서2)했고 코드 기능 파일 누락은0이다. Git 신규21중13개는 양승희 ZIP 원작임을 명시했다.
+[양승희 전달 문서](../../docs/양승희_MFC_최종통합_변경전달_20261023.md)를 작성했다. 코드 기준은 main dd454dc이며 이전 MFC Git4758be3 대비57파일(수정36·추가21·삭제0), +3204/-479줄을 실제 diff로 확인했다. 최신2차 ZIP 공유68파일과도 별도 대조(동일28·수정38·신규16·원문ZIP에만 있는 설명문서2)했고 코드 기능 파일 누락은0이다. Git 신규21중13개는 양승희 ZIP 원작임을 명시했다.
 
 문서에는 보존한 UI, 실제 MCU/비전/작업/저장 연결, 파일·함수별 변경, 이미 실행한 모의·실물 검증 범위, 미연동 기능과 후속 수정 요청 및 전체57파일 변경량을 담았다. 현재 로컬 후보와 게시 작업 폴더에 동일 자료를 준비했으며 이번에는 commit/push/PR/병합·팀원 메시지 전송·제품 코드/빌드/장비/운영 데이터 변경을 하지 않았다. 기존 기준 커밋과 원격 브랜치는 그대로다. 문서 참조와 수치·원본 해시만 검증했다.
 
 ## 2026-10-23 — 공식 실행 경로와 팀 공통 기준
 
-사용자 승인으로 실제 실행 소스를 공식 경로로 정리하고 현재 로컬 후보에도 동일 구조를 적용한다. [담당별 수정 위치](docs/SOURCE_LAYOUT.md)가 우선이다. Mega는 `arduino/integration/main_aux_sorting/`·루트 메인/보조 코어, PC 검사는 `vision/runtime/`을 사용한다. 이전 독립 소스는 `archive/standalone/`에 원본 보존한다. 이동 전후 해시 대응은 `tests/fixtures/source_layout_20261023.json`이며 기존 출처 문서는 당시 원본 기록으로 유지한다.
+사용자 승인으로 실제 실행 소스를 공식 경로로 정리하고 현재 로컬 후보에도 동일 구조를 적용한다. [담당별 수정 위치](../../docs/SOURCE_LAYOUT.md)가 우선이다. Mega는 `arduino/integration/main_aux_sorting/`·루트 메인/보조 코어, PC 검사는 `vision/runtime/`을 사용한다. 이전 독립 소스는 `archive/standalone/`에 원본 보존한다. 이동 전후 해시 대응은 `tests/fixtures/source_layout_20261023.json`이며 기존 출처 문서는 당시 원본 기록으로 유지한다.
 
 목표는 이 버전을 main 및 모든 담당·시험 브랜치의 동일 파일 구성으로 맞춰 각자 디버깅·개선을 이어가는 것이다. 브랜치별 이전 커밋은 병합 이력으로 보존하며 force/rebase/삭제하지 않는다. Git 반영 결과는 게시 후 실제 원격 HEAD/tree를 대조해 별도로 확인한다. 다른 dirty worktree는 변경하지 않는다.
 
@@ -265,7 +265,7 @@ PC 경로 변경 후 Debug/Release x64 빌드, 기존 PC 검사43씩·MFC111·UI
 
 사용자 승인으로 기존 Mega flash262144/EEPROM4096bytes와 원본 소스19개·복원 빌드를 별도 로컬 `../mega-firmware-backup-20261023-044251`에 보존했다. 실제 기존 v0.3은 AUX8000ms였고 복원 소스의 프로그램54948bytes 전부 일치했다. 사용자가 새 보조 자동시간9500ms를 명시 선택했다.
 
-v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_STATUS로 수동 지원V1·AUX9500ms·IDLE/BENCH·회차0·메인/보조 PWM0/예약0·S1/S2 SIGNAL0 확인. 업로드로 RAM 세션/HOME 준비 초기화. 포트는 닫혀 있다. 외부 전원은 유지했고 SESSION/HOME/START/RESUME/수동 구동은 보내지 않았다. [적용·백업·사용 순서](docs/MFC_MANUAL_DEPLOYMENT_20261023.md).
+v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_STATUS로 수동 지원V1·AUX9500ms·IDLE/BENCH·회차0·메인/보조 PWM0/예약0·S1/S2 SIGNAL0 확인. 업로드로 RAM 세션/HOME 준비 초기화. 포트는 닫혀 있다. 외부 전원은 유지했고 SESSION/HOME/START/RESUME/수동 구동은 보내지 않았다. [적용·백업·사용 순서](../../docs/MFC_MANUAL_DEPLOYMENT_20261023.md).
 
 첫 업로드에서8000ms 응답을 발견해 빌드의 상대 include가 외곽 과거 보조 소스를 선택하는 원인을 확인했다. 별도 펌웨어 compile.ps1 기본경로/실제dependency 검증을 보완, 의도한9500ms 소스로 다시 업로드하고 실제 응답을 확인했다. 잘못된 빌드 거부 시험, 기존 메인96/smoke9500/guard6·3/라벨23/수동22 재검증 통과. SRAM79% 경고 유지. MFC·자동 알고리즘/서보/핀/메인 시간 변경 없음.
 
@@ -283,7 +283,7 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 
 ## 2026-10-23 04:07 KST — 실제 수동 제어 연결·장비 없는 검증 완료
 
-사용자 승인으로 MFC 수동 버튼을 typed 명령에 연결하고, 원본 v0.3을 보존한 별도 `arduino/manual_v03_20261023` 펌웨어 후보(v0.4 MANUAL_V1)를 작성했다. [수동 변경/검증/사용법](docs/MFC_MANUAL_CONTROL_20261023.md) · [운전·점검 전체 항목 설명](docs/MFC_화면항목_검토_20261023.md).
+사용자 승인으로 MFC 수동 버튼을 typed 명령에 연결하고, 원본 v0.3을 보존한 별도 `arduino/manual_v03_20261023` 펌웨어 후보(v0.4 MANUAL_V1)를 작성했다. [수동 변경/검증/사용법](../../docs/MFC_MANUAL_CONTROL_20261023.md) · [운전·점검 전체 항목 설명](../../docs/MFC_화면항목_검토_20261023.md).
 
 완료(코드/모의): 메인 정방향·보조 정/역 유한 구동(PWM1..192·1..5000ms), 서보1·2·3 각도/±1·±5, 실제 BENCH·세션·회차/출력/복구 조건, MCU 지원 보고, STOP 우선·PING/수신 만료·중복 token·늦은 응답 차단. 자동 센서 지연/추가이송2500·서보 기준/속도·라벨 SIDE 정책/비전/서버는 유지한다. MOVE2 ms를 그대로 매핑하지 않는다.
 
@@ -293,7 +293,7 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 
 ## 2026-10-23 03:30 KST — 운전·점검 화면 항목 검토 / 실제 수동 제어 보완 필요
 
-운전·점검 화면과 연결 창의 실제 소스/기존 캡처를 대조해 [항목별 설명·정리 후보](docs/MFC_화면항목_검토_20261023.md)를 작성했다. 사용자 후속 요구로 수동 버튼은 삭제 후보에서 제외하고 필수 연결 보완으로 분류했다. 제품 코드·빌드·COM/장비·펌웨어·운영 API/DB·Git 변경 없이 문서만 갱신했다.
+운전·점검 화면과 연결 창의 실제 소스/기존 캡처를 대조해 [항목별 설명·정리 후보](../../docs/MFC_화면항목_검토_20261023.md)를 작성했다. 사용자 후속 요구로 수동 버튼은 삭제 후보에서 제외하고 필수 연결 보완으로 분류했다. 제품 코드·빌드·COM/장비·펌웨어·운영 API/DB·Git 변경 없이 문서만 갱신했다.
 
 확인: 현재 CManualDlg는 simulation 조건 때문에 실물 수동 버튼이 비활성이다. v0.3 S1/S2 각도는 지원하지만 MFC 미연결, 보조 원본 b/g1은 통합 dispatch에 미노출이다. 기존 MOVE2 ms는 자동 추가이송 T_MOVE2까지 바꾸므로 수동 짧은 이동으로 그대로 재사용하면 안 된다. 실제 수동 완성에는 MFC와 Mega 통합 명령 입구 최소 보완이 필요하다. 이전 Arduino 소스 수정 금지 조건을 이번 범위에 한해 변경할지 사용자에게 확인 요청했으며 승인 전 구현/업로드하지 않는다.
 
@@ -303,7 +303,7 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 
 사용자 ‘실행 파일만 열면 카메라 설정 적용’ 요청으로 실제 앱 시작점에서 실행 파일 옆 ManufacturingHMI.ini를 자동 선택하도록 보완했다. 기본 TOP0/LEFT1/RIGHT2·기존 모델/레시피·live 수집, ApiEnabled=0이다. 별도 실행 명령은 필요 없고 COM/HOME/START 자동 실행도 없다. 명시적 MOBLE_PIPELINE_CONFIG는 우선하며 Enabled=0 모의 설정을 덮어쓰지 않는다. 과거 아래 실행기 필요 안내는 이번 변경으로 대체됐다.
 
-완료(코드/장비 없는 검증): Debug/Release x64 빌드, 시작 설정48검사, 실제 배포 target의 누락 INI 복사·기존 사용자 INI 보존, PC Release/Debug·MFC111·숨김 UI86 회귀. 원본721/보호551파일 보존 검사는 변경 명세와 함께 수행한다. 카메라/COM 개방·구동·운영 API/DB·Git 게시 없이 검증했다. 실제 카메라 수신은 새 EXE 실행 후 사용자 확인 대상이다. [설명서](docs/MFC_쉬운_사용설명서_20261023.md#2-어떤-프로그램을-실행하는가) · [변경/검증 근거](docs/UI_MCU_INTEGRATION_20261023.md#10-exe-실행-시-기본-카메라-설정).
+완료(코드/장비 없는 검증): Debug/Release x64 빌드, 시작 설정48검사, 실제 배포 target의 누락 INI 복사·기존 사용자 INI 보존, PC Release/Debug·MFC111·숨김 UI86 회귀. 원본721/보호551파일 보존 검사는 변경 명세와 함께 수행한다. 카메라/COM 개방·구동·운영 API/DB·Git 게시 없이 검증했다. 실제 카메라 수신은 새 EXE 실행 후 사용자 확인 대상이다. [설명서](../../docs/MFC_쉬운_사용설명서_20261023.md#2-어떤-프로그램을-실행하는가) · [변경/검증 근거](../../docs/UI_MCU_INTEGRATION_20261023.md#10-exe-실행-시-기본-카메라-설정).
 
 ## 2026-10-23 03:01 KST — 카메라 실행 설정 보완 (이전 이력)
 
@@ -315,17 +315,17 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 마지막 갱신: 2026-10-23 02:53 KST. 원본 후보의 721파일·최신 ZIP을 보존하고 별도 `final-mfc-ui-integration-20261023`에 결합했다. 새 Git 브랜치/게시 없음.
 
 - 완료(코드/빌드/장비 없는 검증): 최신 운전·점검·환경 UI, 품질 모델/알림 창, 실제 작업·레시피 2열 UI, 3일반 조작/8상세 명령, 기존 혼합 비전·단일 Serial·STOP·CameraFresh·실제 API/저장/조회 보존.
-- 실제 검증: MFC Debug/Release, 새 절차172, UI86, 기존 MCU연결113/작업46/카메라44/STATUS401/혼합87/조회81/WorkHTTP11, PC각43/MFC111, API빌드·새 로컬 DB저장/Flask 이미지/최신43·Flask238. 세부·중복 범위는 [보고](docs/UI_MCU_INTEGRATION_20261023.md).
+- 실제 검증: MFC Debug/Release, 새 절차172, UI86, 기존 MCU연결113/작업46/카메라44/STATUS401/혼합87/조회81/WorkHTTP11, PC각43/MFC111, API빌드·새 로컬 DB저장/Flask 이미지/최신43·Flask238. 세부·중복 범위는 [보고](../../docs/UI_MCU_INTEGRATION_20261023.md).
 - 미연동: v0.3 DHT11 ENV/원격 환경 설정 미지원. 품질 서버 API는 존재하나 최신 ZIP 내부 품질 모델의 실제 집계·서버 조치 어댑터 미연결. 가짜 값/서버 적용 성공을 만들지 않음.
 - 실물 미실행: 새 묶음 버튼의 실제 COM/HOME/구동/복구, 펌웨어 업로드, 운영 API/DB/Pi 조작 없음. 기존 실물 성공을 이번 시험으로 재기록하지 않음.
 - 미해결: 서보3 중앙 무반응, S2 마지막 배출 여유 부족, 별도 ESTOP 시험본/현재 v0.3 차이, 라벨 DEFECT+SIDE HOLD 최종 저장 정책. 원본 코드·각도·타이밍 변경 없음.
-- 다음: [쉬운 설명서](docs/MFC_쉬운_사용설명서_20261023.md) 확인 후 사용자 별도 지시로 현재 펌웨어/실제 장비 조건을 확인하며 새 UI 통합 실물 시험. 기존 개별 시험 처음부터 반복하지 않음.
+- 다음: [쉬운 설명서](../../docs/MFC_쉬운_사용설명서_20261023.md) 확인 후 사용자 별도 지시로 현재 펌웨어/실제 장비 조건을 확인하며 새 UI 통합 실물 시험. 기존 개별 시험 처음부터 반복하지 않음.
 
 아래는 보존된 이전 진행 이력이다.
 
 ## 최신 후보 통합 완료 — 2026-10-23 00:01 KST
 
-현재 새 영역은 `final-integration-latest-20261022`이며 기존 final-integration-20261022는 그대로 보존했다. [최신 팀원 통합 보고](docs/LATEST_TEAM_INTEGRATION_20261022.md)와 [파일 목록](docs/LATEST_TEAM_FILE_LIST_20261022.md)을 우선 읽는다.
+현재 새 영역은 `final-integration-latest-20261022`이며 기존 final-integration-20261022는 그대로 보존했다. [최신 팀원 통합 보고](../../docs/LATEST_TEAM_INTEGRATION_20261022.md)와 [파일 목록](../../docs/LATEST_TEAM_FILE_LIST_20261022.md)을 우선 읽는다.
 
 원격 MFC4758be3은 기존 기준과 같아 FINAL-01~03·혼합 자동 인식/STOP/CameraFresh/작업·저장 연결을 보존했다. API965ead3·Flask4922017의97항목을 반영하고 Debug/Release/일반 MFC/API 빌드, 기존 회귀, 혼합4회차, 새 전용 MySQL/API/Flask 이력·CSV·통계·품질·PNG 대조를 통과했다. 원본636파일/Git 상태 불변, 운영 DB·Pi·COM/장비/펌웨어·Git 게시 변경 없음.
 
@@ -345,12 +345,12 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 - 사용자가 MFC와 제품 투입을 직접 조작하고 AI는 결과·로그·저장 확인만 담당하는 방식으로 전환했다. 버튼/복구/START/COM/업로드를 대신 실행하지 않는다.
 - 최근 MCP 두 건의 저장 영수증은 DB 회차5·6/DEFECT이며, TOP PASS·LEFT DEFECT(핀3·6 누락 판정)·RIGHT PASS다. 물리 핀 번호의 별도 육안 대조는 미실행. 서보3이 움직이지 않는다는 최초 보고는 사용자가 잘못 봤다고 정정하고 제대로 배출됐음을 확인했다. 최신 시험의 끝단 배출 성공으로 기록하며 두 건 모두의 물리 성공으로 확대하지 않는다.
 - 실제 v0.3 소스의 PIN_DESTINATION=2(END), 중앙5도/불량 역회전 경로를 읽어 확인했다. 이미 중앙이면 눈에 보이는 추가 회전이 없을 수 있으며, 관측된 서보 고장이나 코드 결함으로 기록하지 않는다. 23:07 읽기 전용 MFC 관측은 새 세션 PC0A11D01F04A248/확인1·HOME1/2=1/1·IDLE/LIVE·메인/보조 정지 출력·3카메라 수신이다. 실제 가이드 각도 계측은 하지 않았다.
-- 다음은 사용자가 선택한 남은 라벨 불량·복수 불량·HOLD의 실제 결과 확인이다. 라벨 DEFECT+SIDE HOLD 최종 저장 정책 미확정과 MCP 정상 배출 ms 보정 보류는 유지한다. 이번 변경은 로컬 진행 기록/읽기 전용 관측뿐이며 제품 코드·설정·구동·펌웨어·Git 게시 변경 없음. [상세 실물 기록](docs/FINAL03_PRODUCT_INTEGRATION_20261022.md).
+- 다음은 사용자가 선택한 남은 라벨 불량·복수 불량·HOLD의 실제 결과 확인이다. 라벨 DEFECT+SIDE HOLD 최종 저장 정책 미확정과 MCP 정상 배출 ms 보정 보류는 유지한다. 이번 변경은 로컬 진행 기록/읽기 전용 관측뿐이며 제품 코드·설정·구동·펌웨어·Git 게시 변경 없음. [상세 실물 기록](../../docs/FINAL03_PRODUCT_INTEGRATION_20261022.md).
 
 ## 현재 실제 통합 — 정상2종 검사·저장·조회 완료 / MCP 배출 보정 보류 / 2026-10-22 22:35 KST
 
 - 사용자 재확인 요청 후22:18 API/DB/current200·작업3 RUNNING 확인. 승인된 카메라 원본을 같은 ID/본문 해시로 딱1회 재전송해22:19 HTTP201 SAVED·DB 회차2/PASS 수신. 검사ID f9d4f6c7fe9f46a186c726e4879f05b4·전송ID ded6f200b9654ef9ba580431d06ff4d5 그대로다. 최초 MFC 자동 전송 실패와 일회성 데이터 복구 성공을 구분한다.
-- API 회차2/작업3·VISION_PC·원래 검사ID·TOP1행·좌우 NOT_REQUIRED 확인. Pi Flask 상세/API 모두200. API와 Flask TOP PNG는 원본459658바이트·SHA256 일치. 실제 MFC DB 회차2/정상·TOP 이미지 수신/디코딩 완료도 확인했다. [실물 보고 저장 복구 절](docs/FINAL03_PRODUCT_INTEGRATION_20261022.md).
+- API 회차2/작업3·VISION_PC·원래 검사ID·TOP1행·좌우 NOT_REQUIRED 확인. Pi Flask 상세/API 모두200. API와 Flask TOP PNG는 원본459658바이트·SHA256 일치. 실제 MFC DB 회차2/정상·TOP 이미지 수신/디코딩 완료도 확인했다. [실물 보고 저장 복구 절](../../docs/FINAL03_PRODUCT_INTEGRATION_20261022.md).
 - 다음 준비 중 MCU STOPPED를 확인해 일반 CLEAR는 보내지 않았다. 실제 정지 원문은 없어 원인 미확정이며 서버 작업 만료 시 정지 보호 코드와 시간상 일치는 추론으로만 기록했다. 사용자 비움 확인/명시 복구 승인 후 기존 BENCH→VERIFYEMPTY→RESUME→CLEAR→LIVE 완료. 같은 세션·HOME1/2=1/1·IDLE/LIVE·START 활성 확인, 추가 HOME/자동 START 없음.
 - 새 MCP는 TOP·LEFT·RIGHT PASS, 같은 작업3에 DB 회차3 SAVED로 MFC가 자동 저장했다. 원래 검사ID 0468abda2ced4ffca67b08a7789a05a5/전송ID 0977bb51769d485c86fc7c4adf53adac 및 TOP/좌우 결과3행 일치 확인. MFC의 DB 회차3·정상·이미지3장 수신/디코딩, API/Flask 이미지6응답의 원본 바이트/해시 일치 확인.
 - 사용자는 이번 MCP가 아슬아슬하게 상자에 배출되지 않았으며 ms 보정은 나중으로 미루도록 지시했다. 실제 배출 실패/보정 미완료로 기록하고 설정값은 바꾸지 않았다. 품질 PASS·DB 저장을 물리 수거 성공/확인 양품 수량으로 대체하지 않는다. 이번 회차 S2 복귀 상세는 별도 미확인이다.
@@ -366,7 +366,7 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 
 ## 현재 실제 통합 — 정상 혼합 4회차 성공 / 2026-10-22 21:40 KST
 
-- 실제 MFC·TOP YOLO·좌우 OpenCV·Mega v0.3를 연결해 카메라→MCP→카메라→MCP 4회차 완료. 같은 작업3/MIXED_AUTO@qualified-v2·세션 PC6DD1164E100045 유지, 카메라 TOP PASS·MCP TOP/LEFT/RIGHT PASS. 사용자가 각 정상 상자 도착과 S1/S2 복귀를 확인했다. [실물 보고](docs/FINAL03_PRODUCT_INTEGRATION_20261022.md).
+- 실제 MFC·TOP YOLO·좌우 OpenCV·Mega v0.3를 연결해 카메라→MCP→카메라→MCP 4회차 완료. 같은 작업3/MIXED_AUTO@qualified-v2·세션 PC6DD1164E100045 유지, 카메라 TOP PASS·MCP TOP/LEFT/RIGHT PASS. 사용자가 각 정상 상자 도착과 S1/S2 복귀를 확인했다. [실물 보고](../../docs/FINAL03_PRODUCT_INTEGRATION_20261022.md).
 - 각 회차는 수동 START/단일 제품 투입과 비움 확인/CLEAR로 구분했다. TEST 판정·새 알고리즘·펌웨어 수정 없음. 실제 이미지/회차 근거는 build/final03-live-camera/outbox에 로컬 보존. 양품 자동 계수나 배출 센서 검증으로 확대하지 않음.
 - API·DB health/current 작업3 및 Pi Flask 기존 목록/회차1 조회200 재확인. ApiEnabled0 유지로 이번4회차 DB 저장은 미실행. 다음 STEP6은 승인된 새 회차의 실제 저장·반환 DB 회차ID·MFC/Flask/이미지 대조이며, 운영 신규 검사 저장 승인을 기다린다.
 - 현재 LIVE·WAIT_CLEAR·메인/보조 정지 출력·START 비활성. 마지막 CLEAR/새 START는 하지 않음. 제품/시험23파일 해시 불변, 소스/설정·원본·Git 게시 변경 없음. 아래 서버 불통/실물 미실행은 당시 이력이다.
@@ -376,42 +376,42 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 - 팀원의 NC 비상정지 시험 펌웨어가 남아 RESUME가 거부됐음을 사용자 보고/실제 화면으로 확인. 사용자 지시로 기존 v0.3 LABEL_SIDE_REQUIRED를 COM4에 재컴파일·검증 업로드했다. 원본39파일·설정 불변. 실물 부팅/STATUS에서 IDLE/BENCH·메인/보조 출력0·보조READY1·라벨SIDE필수 확인.
 - 최종 MFC에서 사용자 세션 등록 후 18:34:01~11 직접 읽기6회: 외부SESSION PC6DD1164E100045 확인1·준비정보1·HOME0/0·IDLE/BENCH·3카메라 수신 유지. START 비활성. 기존 연결 무응답은 사용자 재연결로 회복됐으며 영구 코드 수정으로 기록하지 않음.
 - 운영 작업3 MIXED_AUTO@qualified-v2는 18:07 실제 생성/RUNNING 확인 완료. 현재는 API5000 TCP/health와 DB/current 응답 시간 초과로 MFC 작업3가 만료돼 유효 바인딩 미완료다. 정확한 원격 장애 원인은 미확정. 가짜READY/기한 완화로 우회하지 않음.
-- 기본 설정 반복 종료. 남은 것은 API 복구/같은 작업3 최신 조회→별도 승인된 정상 카메라1개 실제 전체 공정이다. HOME/LIVE/START·구동/제품 검사·운영 검사 업로드·Git 게시 미실행. 제품 소스/설정 수정 없음. [실제 보고 J~K절](docs/FINAL03_STEP12_LIVE_20261022.md).
+- 기본 설정 반복 종료. 남은 것은 API 복구/같은 작업3 최신 조회→별도 승인된 정상 카메라1개 실제 전체 공정이다. HOME/LIVE/START·구동/제품 검사·운영 검사 업로드·Git 게시 미실행. 제품 소스/설정 수정 없음. [실제 보고 J~K절](../../docs/FINAL03_STEP12_LIVE_20261022.md).
 
 ## 현재 실제 통신 — BENCH·STOPPED 화면 확인 / 2026-10-22 18:21 KST
 
 사용자 실제 화면에서 COM4 최신 상태 수신, BENCH_LOCAL/확인0, HOME0/0, 준비정보1, BENCH·STOPPED, 메인/보조 정지 출력, 비움 확인 활성 확인. TOP/LEFT 수신·RIGHT 미연결도 확인했다. 정지 발생 원인/펌웨어 표식/물리 위치는 미확인이다.
 
-사용자가 비구동 복구를 추가 승인했다. 현재 연결에서 비움 확인→복구 승인→회차 정리→IDLE→세션 등록 순서를 안내했고 결과 대기다. 제품 코드 수정/리셋/자동 재출발 없음. RIGHT 미연결은 다음 START 전 해결 대상이며 현재 SESSION의 IDLE 차단과 별개다. [보고 I절](docs/FINAL03_STEP12_LIVE_20261022.md). 혼합 작업3 RUNNING 전환 완료 유지. HOME/LIVE/START·검사 업로드·Git 게시는 금지 유지.
+사용자가 비구동 복구를 추가 승인했다. 현재 연결에서 비움 확인→복구 승인→회차 정리→IDLE→세션 등록 순서를 안내했고 결과 대기다. 제품 코드 수정/리셋/자동 재출발 없음. RIGHT 미연결은 다음 START 전 해결 대상이며 현재 SESSION의 IDLE 차단과 별개다. [보고 I절](../../docs/FINAL03_STEP12_LIVE_20261022.md). 혼합 작업3 RUNNING 전환 완료 유지. HOME/LIVE/START·검사 업로드·Git 게시는 금지 유지.
 
 ## 현재 실제 통신 — MCU STOPPED·SESSION 확인0 / 2026-10-22 18:16 KST
 
-사용자 보고로 현재 MCU STATE=STOPPED와 SESSION 확인0을 확인했다. SESSION은 IDLE에서만 허용되므로 차단 조건 하나가 확인됐다. STOPPED 원인·MODE·준비정보/보조 상태는 아직 미확인이다. [보고 H절](docs/FINAL03_STEP12_LIVE_20261022.md). 화면 전체로 현재 상태를 확인한 뒤 최소 복구안을 제시할 예정이며, 복구/리셋·코드 수정은 아직 하지 않았다. 운영 혼합 작업3 RUNNING 전환 성공과 이 장비 제한을 구분한다. HOME/START/CLEAR/RESUME·검사 업로드·Git 게시 금지 유지.
+사용자 보고로 현재 MCU STATE=STOPPED와 SESSION 확인0을 확인했다. SESSION은 IDLE에서만 허용되므로 차단 조건 하나가 확인됐다. STOPPED 원인·MODE·준비정보/보조 상태는 아직 미확인이다. [보고 H절](../../docs/FINAL03_STEP12_LIVE_20261022.md). 화면 전체로 현재 상태를 확인한 뒤 최소 복구안을 제시할 예정이며, 복구/리셋·코드 수정은 아직 하지 않았다. 운영 혼합 작업3 RUNNING 전환 성공과 이 장비 제한을 구분한다. HOME/START/CLEAR/RESUME·검사 업로드·Git 게시 금지 유지.
 
 ## 현재 실제 검증 — 세션 등록 비활성 조사 / 2026-10-22 18:14 KST
 
 운영 혼합 작업3 전환은 완료했다. 사용자 MFC에서 최신 상태 수신 후 세션 등록 버튼이 비활성이라고 보고했다. 실제 MCU STATE/MODE/준비값 전문은 아직 없어 원인은 미확정이다. 외부 SESSION 접수/장비 준비 완료로 기록하지 않는다. 현재 관련 표시3개 결과를 요청한 상태다.
 
-혼합 복구 전후 세션/준비 허용 함수·STATUS 조립/해석·Serial/명령 관리/설정 화면 코드를 대조해 동일함을 확인했다. 이것만으로 전체 통합이 정상이라고 단정하지 않는다. 코드·설정 변경/재부팅·복구/구동 없이 원인을 확인 중이다. [실제 보고 G절](docs/FINAL03_STEP12_LIVE_20261022.md). 운영 검사 업로드·HOME/START·Git 게시 금지 유지.
+혼합 복구 전후 세션/준비 허용 함수·STATUS 조립/해석·Serial/명령 관리/설정 화면 코드를 대조해 동일함을 확인했다. 이것만으로 전체 통합이 정상이라고 단정하지 않는다. 코드·설정 변경/재부팅·복구/구동 없이 원인을 확인 중이다. [실제 보고 G절](../../docs/FINAL03_STEP12_LIVE_20261022.md). 운영 검사 업로드·HOME/START·Git 게시 금지 유지.
 
 ## 현재 실제 검증 — 혼합 작업3 전환 완료 / 2026-10-22 18:10 KST
 
 - 사용자 명시 승인 후 운영 작업2를 COMPLETED로 종료하고 실제 **작업3 / FINAL03_MIXED_20261022 / MIXED_AUTO@qualified-v2 / RUNNING**을 생성·시작했다. 두 POST의 영수증과 current/ID별 GET을 대조했다. 기존 최신 검사 응답은 전후 동일하며 신규 검사 저장은 없다.
 - 최신 Release MFC를 기존 카메라 live INI/ApiEnabled0으로 실행했다. 사용자로부터 Mega 비구동 상태와 COM4·SESSION 시험 승인을 받았다. 현재 사용자 MFC 화면 조작/실제 수신 결과 대기다. 실제 성공으로 기록하지 않는다.
-- HOME/LIVE/START/CLEAR/RESUME·구동·펌웨어·Git은 금지 유지. 상세는 [STEP 1~2 보고 F절](docs/FINAL03_STEP12_LIVE_20261022.md). 코드/설정·원본·기존 미커밋은 보존했다. 아래 전환 승인 대기는 이전 시점이다.
+- HOME/LIVE/START/CLEAR/RESUME·구동·펌웨어·Git은 금지 유지. 상세는 [STEP 1~2 보고 F절](../../docs/FINAL03_STEP12_LIVE_20261022.md). 코드/설정·원본·기존 미커밋은 보존했다. 아래 전환 승인 대기는 이전 시점이다.
 
 ## 현재 실제 검증 — STEP 1~2 준비 / 2026-10-22 18:06 KST
 
 운영 API/DB 읽기 전용 조회를 수행했다. 초기 API200/DB·작업503 이후 사용자가 SSH 재연결/서버 재실행을 보고했고, 18:03 KST DB health200 CONNECTED·current200을 확인했다. 현재 실제 작업은 ID2 FINAL03_CAM_01 / CAM_TOP@qualified-v2 / RUNNING이다. 활성 혼합 작업은 없고 과거 전체 혼합 작업 목록은 API에서 확인 불가다.
 
-- [실제 조회·전환 계획·비구동 준비 보고](docs/FINAL03_STEP12_LIVE_20261022.md)가 최신이다. 작업2 종료와 MIXED_AUTO@qualified-v2 생성/시작 요청은 구체 초안을 제시하고 사용자 승인 대기다. 운영 POST/검사 저장은 아직 없다.
+- [실제 조회·전환 계획·비구동 준비 보고](../../docs/FINAL03_STEP12_LIVE_20261022.md)가 최신이다. 작업2 종료와 MIXED_AUTO@qualified-v2 생성/시작 요청은 구체 초안을 제시하고 사용자 승인 대기다. 운영 POST/검사 저장은 아직 없다.
 - 최종 혼합 복구 소스/시험23파일의 SHA 및 17:35 Release 실행 파일·기존 live 카메라 INI를 대조했다. ApiEnabled0은 검사 업로드만 차단하며 WorkOrders 조회는 독립이다. 코드/설정 변경·재빌드는 하지 않았다.
 - Windows 장치 조회에서 Mega2560 COM4가 보이나 실제 사용 가능/비구동 상태 및 COM 승인 전이다. 실제 MFC 실행/카메라 개방·COM/SESSION·HOME/START/CLEAR/RESUME·모터/서보·업로드는 이번에 하지 않았다.
 - 기존 실물 성공 이력·혼합 자동 인식·원본·미커밋 통합을 유지한다. Git stage/commit/push/PR/병합 없음. 다음은 승인된 운영 전환 후 현재 장비 상태/COM 승인 확인이다.
 
 ## 현재 기준 — 혼합 제품 자동 인식 복구 / 2026-10-22
 
-마지막 갱신: 2026-10-22 17:47 KST. [상세 보고](docs/MIXED_AUTO_RESTORE_20261022.md)와 [변경 근거](docs/MIXED_AUTO_SOURCES_20261022.json)를 함께 읽는다. 아래 과거 카메라 전용 작업/START 활성화는 설계 오류를 발견하기 전 이력이다.
+마지막 갱신: 2026-10-22 17:47 KST. [상세 보고](../../docs/MIXED_AUTO_RESTORE_20261022.md)와 [변경 근거](../../docs/MIXED_AUTO_SOURCES_20261022.json)를 함께 읽는다. 아래 과거 카메라 전용 작업/START 활성화는 설계 오류를 발견하기 전 이력이다.
 
 | 구분 | 현재 상태 |
 | --- | --- |
@@ -454,42 +454,42 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 - 이번 검증: 통합 MFC Debug/Release x64 성공. STATUS401/운전113/작업46/카메라 전달44, PC Debug·Release 각각43/MFC111(기반94포함)/숨김UI41·실패0 통과. 장비 없는 결과이며 포함 관계 합산 금지.
 - 실제 완료 이력: 앞서 SESSION 확인1/HOME0·0 관측. 이번 보완 후 실제 깜빡임 해소는 미확인. COM/카메라 새 개방·HOME/LIVE/START·구동·운영 저장·펌웨어·Git 게시 없음.
 - 다음: 사용자가 같은 로컬 INI로 새 Release 실행→COM4/115200 연결→세션 등록 후 준비정보/버튼 안정성만 확인. 기존 센서/STOP/Arduino 개별 시험 반복하지 않음. HOME/LIVE/START는 별도 지시 전 실행하지 않음.
-- [상세 보고14절](docs/FINAL03_REPORT_20261022.md), [양승희 검토 초안](docs/FINAL03_STATUS_REVIEW_DRAFT.md), [변경 해시](docs/FINAL03_STATUS_SOURCES.json). 아래 승인 대기/미수정은 당시 이력.
+- [상세 보고14절](../../docs/FINAL03_REPORT_20261022.md), [양승희 검토 초안](../../docs/FINAL03_STATUS_REVIEW_DRAFT.md), [변경 해시](../../docs/FINAL03_STATUS_SOURCES.json). 아래 승인 대기/미수정은 당시 이력.
 
 ## FINAL-03 STEP 1 SESSION 접수 확인·수신 조립 보완 승인 대기 — 2026-10-22 14:44 KST
 
 - 실제 관측: 사용자 SESSION 확인1/HOME0·0/준비정보1 보고. 약4초마다 준비정보0·준비 버튼 깜빡임 발생. HOME/LIVE/START·구동은 추가 진행 안 함.
 - 소스/진단: 새 STATUS 헤더 수신 시 준비정보를 즉시false로 지우고 끝줄에true로 복원. 같은 세션의 정상 보고 분할만으로 준비/버튼1→0→1을 MemoryChannel로 재현(실제 COM 추가 개방 없음). 약4초 실제 주기/추가 원인까지 계측한 것은 아님.
 - 제안: CDataManager.h/.cpp에서 보고 임시 조립→완전한 스냅샷 원자 반영. 직전 같은 문맥의 유효 보고 유지, 실제 변화/오류·STOP·세션 불일치·기존3초 만료 제한 유지. 사용자 승인 대기, 제품 소스/빌드 아직 변경 없음.
-- [재현 로그·최소 수정/검증 계획 13절](docs/FINAL03_REPORT_20261022.md). 실제 SESSION 접수 성공과 준비 표시 문제를 구분한다. 펌웨어·운영 쓰기·Git 게시 없음.
+- [재현 로그·최소 수정/검증 계획 13절](../../docs/FINAL03_REPORT_20261022.md). 실제 SESSION 접수 성공과 준비 표시 문제를 구분한다. 펌웨어·운영 쓰기·Git 게시 없음.
 
 ## FINAL-03 STEP 1 최소 통신 확인 준비 — 2026-10-22 14:34 KST
 
 - 사용자 ‘바로 진행하자’로 다음 단계 진행 승인. 기존 COM/센서/STOP 개별 실물 시험은 재실행하지 않고 기존 근거를 사용. 최종 MFC에서 추가한 외부 SESSION의 실제 송신/echo/STATUS 일치만 짧게 확인하는 범위로 진행.
 - 읽기 전용 재확인: Mega COM4, 최종 MFC PID10312 실행 중, 다른 Arduino/시리얼 모니터 프로세스는 조회되지 않음. WorkOrders current GET404/NO_RUNNING_WORK_ORDER 유지.
 - 사용자가 Mega 사용 가능·구동 외부 전원 분리·시리얼 모니터 종료를 확인. 최종 MFC에서 COM4/115200 연결 후 세션 등록만 요청하도록 안내했고 실제 접수 표시 결과 대기 중. HOME/START/구동/작업 생성·운영 저장·Git 게시 금지 유지.
-- [현재 진행 근거 12절](docs/FINAL03_REPORT_20261022.md). 완료된 개별 시험을 되돌리지 않는다.
+- [현재 진행 근거 12절](../../docs/FINAL03_REPORT_20261022.md). 완료된 개별 시험을 되돌리지 않는다.
 
 ## FINAL-03 STEP 0-1 기본 카메라 통합 확인 종료 — 2026-10-22 14:28 KST
 
 - 실물 확인: 최종 MFC에서 TOP0/LEFT1/RIGHT2 역할·실시간 움직임·프레임 증가·3대 수신 중, USB 각각 분리 시 미연결 전환, MCU 미연결 시 운전 시작 비활성.
 - 제한: USB 재연결만으로 자동 복구되지 않음. 사용자 지시로 자동 재연결 보완은 보류, MFC 재실행으로 운영. 이번 재시작 복구 성공 보고/정확한2초 만료 계측·원시 tick 수치는 없음. 실제 STOP/FAULT 조건별 시험도 미실행.
 - 설정: Git 제외 mfc.final03-camera.local.ini·실제 live 촬영, ApiEnabled0로 검사 전송/운영 저장 비활성. 이번 단계 제품 소스 변경·빌드·새 회귀 없음. 앞선 최소 보완 모의 결과와 실물 결과 구분.
-- 다음: 카메라 단계 보고 후 대기. STEP 1 COM/SESSION은 사용자 별도 승인, 직전 Mega 점유·포트/비구동 조건 확인 필요. 작업 생성·구동·Git 게시는 진행하지 않음. [최종 결과 11절](docs/FINAL03_REPORT_20261022.md).
+- 다음: 카메라 단계 보고 후 대기. STEP 1 COM/SESSION은 사용자 별도 승인, 직전 Mega 점유·포트/비구동 조건 확인 필요. 작업 생성·구동·Git 게시는 진행하지 않음. [최종 결과 11절](../../docs/FINAL03_REPORT_20261022.md).
 
 ## FINAL-03 STEP 0-1 카메라3대 실제 수신 확인 — 2026-10-22 14:25 KST
 
 - 사용자 직접 최종 Release 실행, 프로세스 경로/응답 확인. TOP0·LEFT1·RIGHT2 실제 역할·손 움직임 반영·프레임 번호 증가를 각각 사용자 확인.
 - 본 화면에서3대 수신 중(실제 CameraFresh 반영), Arduino/API 미연결·운전 시작 비활성을 사용자 답변+첨부 화면으로 확인. 서버 current는14:24 GET404/NO_RUNNING_WORK_ORDER. 실제 운전 요청/임의 READY 주입 없음.
 - LEFT 수신 중단 시험 안내 후 결과 대기. 숫자 수신 tick/구체 순번·2초 만료 계측·수신 중단/복구는 아직 미확인. 실제 STOP/FAULT는 미실행.
-- Mega COM/명령·구동·작업 생성/저장·Git 게시 금지 유지. [최신 시험표 10절](docs/FINAL03_REPORT_20261022.md).
+- Mega COM/명령·구동·작업 생성/저장·Git 게시 금지 유지. [최신 시험표 10절](../../docs/FINAL03_REPORT_20261022.md).
 
 ## FINAL-03 STEP 0-1 실행 준비·사용자 직접 실행 대기 — 2026-10-22 14:19 KST
 
 - 사용자 승인: 실제 카메라/MFC CameraFresh 검증만. Mega COM·명령·구동·제품 투입·운영 작업/저장·Git 게시 금지 유지.
 - 최신 통합 Release13:58:53/846848 bytes 확인, 카메라3대 Windows 인식. 새 mfc.final03-camera.local.ini 준비·Git 제외 확인, 기존 샘플 보존. 이전 매핑0/1/2로 열어 실제 역할을 사용자 확인 예정, 현재 역할 검증 성공 아님.
 - MFC 자동 실행 명령은 자동 승인 검토의 blocked by policy로 실행 전 차단됨. 구체 사유 제공 없음. 프로세스가 생성되지 않았고 다른 실행 수단으로 우회하지 않음. 사용자 직접 실행 안내 후 실제 관측을 기다림.
-- 실물 수신/신선도/만료/시작 차단/점유 충돌은 미실행. 이번 소스 수정·빌드 없음. [현재 보고 9절](docs/FINAL03_REPORT_20261022.md).
+- 실물 수신/신선도/만료/시작 차단/점유 충돌은 미실행. 이번 소스 수정·빌드 없음. [현재 보고 9절](../../docs/FINAL03_REPORT_20261022.md).
 
 ## FINAL-03 최소 카메라 연결 보완·장비 없는 검증 완료 — 2026-10-22 14:05 KST
 
@@ -499,7 +499,7 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 - 미실행: 실제 카메라·COM 개방, HOME/START/구동·업로드·운영 쓰기·Git 변경. live INI/환경변수 적용 전, 현재 전원/제품/전원 분리 수단도 확인 전.
 - 다음: 사용자 확인 후 실제 촬영 설정·비구동 연결·CAM_TOP 작업 준비. 작업 생성/장비 조작은 별도 승인. 기존 개별 시험 반복 안 함.
 
-[최신 상세 보고 8절](docs/FINAL03_REPORT_20261022.md) · [이번 파일별 전후 해시](docs/FINAL03_SOURCES.json). 아래 STEP 0은 보완 전 조사 이력이다.
+[최신 상세 보고 8절](../../docs/FINAL03_REPORT_20261022.md) · [이번 파일별 전후 해시](../../docs/FINAL03_SOURCES.json). 아래 STEP 0은 보완 전 조사 이력이다.
 
 ## FINAL-03 STEP 0 확인·사용자 검토 대기 — 2026-10-22 13:52 KST
 
@@ -509,7 +509,7 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 - 현재 문서 API는 응답 시간 초과, 로컬5021은 연결 거부. 실제 RUNNING 작업/레시피는 확인 불가. live INI와 실행 환경변수 적용·현재 전원/잔류 제품/전원 분리 수단 확인도 남음.
 - 다음: STEP 0 보고에 대한 사용자 확인 → 필요한 최소 코드/설정 보완 별도 승인 → 비구동 통신/정상 카메라/MCP 실제 전체 공정을 단계별 승인·관측. 기존 개별 시험 반복 안 함.
 
-[STEP 0 전체 근거와 시험표](docs/FINAL03_REPORT_20261022.md). 이번 문서3개만 기록, 소스/설정/빌드/펌웨어 변경 없음.
+[STEP 0 전체 근거와 시험표](../../docs/FINAL03_REPORT_20261022.md). 이번 문서3개만 기록, 소스/설정/빌드/펌웨어 변경 없음.
 
 ## FINAL-02.5 완료 — 2026-10-22 12:36 KST
 
@@ -520,7 +520,7 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 - 남은 계약 범위: 서버 recipe catalog/품종 필드·목표/완료 수량·취소 API는 없음. 승인된 로컬 ID@version 대응을 사용하고 없는 기능을 완료로 기록하지 않음.
 - 다음: 사용자 검토 후 장비 사용 가능/별도 지시 시 FINAL-03 실제 제품 통합 검증. 기존 Arduino·카메라 개별 시험 반복 안 함. FINAL-01~05 로컬 미커밋 통합 유지.
 
-[현재 상세 보고](docs/FINAL025_REPORT_20261022.md) · [변경/해시](docs/FINAL025_SOURCES.json) · [미발송 검토 초안](docs/FINAL025_REVIEW_DRAFT.md)
+[현재 상세 보고](../../docs/FINAL025_REPORT_20261022.md) · [변경/해시](../../docs/FINAL025_SOURCES.json) · [미발송 검토 초안](../../docs/FINAL025_REVIEW_DRAFT.md)
 
 아래는 이전 단계 이력이다.
 
@@ -529,7 +529,7 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 - 작업 영역: `final-integration-20261022`, `codex/final-integration`, HEAD `4758be3` 유지.
 - 실제 완료: v0.3 SESSION·HOME·MODE·START·LIVE PING·STOP 우선·VERIFYEMPTY/RESUME/CLEAR 연결, 기존 Serial 카드 버튼/준비 표시, 재연결/재부팅·회차 무효화.
 - 이번 검증: 통합 MFC Debug/Release x64·일반 Release·API Release 빌드 성공. 새 운전 MemoryChannel113·기존 MFC/비전111(기반94포함)·PC43/구성·숨김UI41·독립 저장 옵션PC48/MFC121·저장/Flask/이미지23 통과. 포함 시험은 합산하지 않음.
-- 보존: FINAL-01 비전·특정 회차 조회·API/DB/Flask, Arduino v0.3, 원본5개 Git 영역2219파일/별도 펌웨어39파일. [전체 변경·검증](docs/FINAL02_REPORT_20261022.md).
+- 보존: FINAL-01 비전·특정 회차 조회·API/DB/Flask, Arduino v0.3, 원본5개 Git 영역2219파일/별도 펌웨어39파일. [전체 변경·검증](../../docs/FINAL02_REPORT_20261022.md).
 - 미실행: 실제 COM·카메라·Mega 업로드/구동·운영 서버/DB 저장·Pi 배포·Git stage/commit/push/PR/병합. Mega는 현재 다른 사람이 사용 중임.
 - 남은 필수 연결: 실제 API 활성 작업/레시피를 MFC에 반영하는 기존 미완료 항목. 기존 START 제한 유지, 모의 시험에서는 운영 조건을 명시 fixture로 제공. 실제 START 가능하다고 주장하지 않음.
 - 다음 우선순위: 사용자 검토 → 실제 작업/레시피 연결 범위 확인 → Mega 사용 가능/별도 승인 후 FINAL-03 실제 제품 통합 검증. 기존 Arduino/카메라 개별 시험을 다시 시작하지 않음.
@@ -543,7 +543,7 @@ v0.4 MANUAL_V1 최종 flash57852bytes 쓰기/검증 성공. 실제 STATUS/LINK_S
 
 이번 실제 결과: 통합 MFC Debug/Release 및 일반 Release 빌드, PC43개/구성·메모리 MFC111개·숨김 화면37개·조회 경계81개·API HTTP96+업로드32·Service18·MFC 변환19·전용 MySQL53·저장 옵션 PC48/MFC121·저장/Flask23·Flask65개 통과. 포함된 기반 검증은 합산하지 않는다.
 
-[상세 결과/한계/증거](docs/FINAL01_REPORT_20261022.md) · [전체 출처](docs/FINAL01_SOURCES.json). 원본5개 Git 영역·별도 Arduino v0.3 해시 보존을 확인했다. 실제 COM/촬영/모터/서보/운영 저장/Pi 배포/펌웨어/Git 게시는 하지 않았다.
+[상세 결과/한계/증거](../../docs/FINAL01_REPORT_20261022.md) · [전체 출처](../../docs/FINAL01_SOURCES.json). 원본5개 Git 영역·별도 Arduino v0.3 해시 보존을 확인했다. 실제 COM/촬영/모터/서보/운영 저장/Pi 배포/펌웨어/Git 게시는 하지 않았다.
 
 **다음은 FINAL-02 승인 대기**다. SESSION·준비·START·PING·명시 복구를 기존 Serial/명령/상태 클래스에 연결해야 한다. 기존 Arduino·카메라 개별 시험으로 돌아가지 않는다. 라벨 불량 고정 경로+SIDE 필수 정책은 유지하며 실제 AI 결합 검증은 후속이다. 작업/레시피 실제 API 연결·운영 저장·혼합 HOLD 집계는 아직 완료가 아니다.
 
@@ -555,7 +555,7 @@ Git 전략은 FINAL-01~05 로컬 미커밋 통합 후 최종 검증·사용자 �
 
 양승희 최신417589f의 화면·작업/알람 관리와 기존 PC 비전·모의 Serial 연결을 결합했다. PC 모드에서 검사 소유권과 currentInspection을 통일해 실제 PASS/검사 ID/사진 표시, UNKNOWN/HOLD와 실행 오류 구분을 수정했다. 기본 MFC 기능과 STOP/회차 제한을 유지하고 통합은 명시 설정으로만 활성화한다. 현재 공유 대상은 feature/mfc이며 main 병합과 실제 장비/운영 서버 검증은 수행하지 않았다.
 
-[변경·검증 보고](docs/MFC_INTEGRATION_FIX_20261022.md) · [실행 안내](integration/pc/README.md)
+[변경·검증 보고](../../docs/MFC_INTEGRATION_FIX_20261022.md) · [실행 안내](../../integration/pc/README.md)
 
 최종 검증: 통합 Debug/Release 및 통합 비활성 Release 빌드 통과(경고0·오류0). PC 회귀는 Debug/Release 각각43개, 메모리 MFC 연결111개(기반94개 포함), 숨김 MFC 호환성37개를 통과했다. 중복된 기반 검증은 합산하지 않는다.
 
@@ -566,7 +566,7 @@ Git 전략은 FINAL-01~05 로컬 미커밋 통합 후 최종 검증·사용자 �
 - 사용자 최신 지시로 로컬 수정 프로젝트와 간단 README를 feature/mfc에 커밋·푸시하는 범위다. 아래 로컬 미커밋/업로드 금지 문구는 이전 작업 시점 기록이며 이번 공유 요청과 구분한다.
 - 실제 Serial/우선 STOP 유지, 3서보·TOP/SIDE 2센서·API latest 자동 수신·별도 카메라 창 통합, 현재 MCU 검사 worker와 DB 기록 분리, 작업/레시피·알람/조치 관리 창을 포함한다.
 - 검증된 프로젝트 54파일의 양쪽 로컬 사본·스테이징 해시 일치를 확인했다. 기존 x64 Debug/Release 경고0·오류0 및 Serial105/worker32/MFC·루프백HTTP758 검증 근거를 유지한다. 이번 게시 준비에서 새 장비/API/DB 시험은 하지 않았다.
-- 현재 동작·실행은 [MFC README](mfc/README.md), 상세 검증·미연결 범위는 [작업 보고](mfc/WORK_REPORT.md)를 따른다. 실제 AUTO/MANUAL·구동·AI 함수/MCU 결과 회신·작업/알림/저장 API·실카메라 공급은 후속이다.
+- 현재 동작·실행은 [MFC README](../../mfc/README.md), 상세 검증·미연결 범위는 [작업 보고](../../mfc/WORK_REPORT.md)를 따른다. 실제 AUTO/MANUAL·구동·AI 함수/MCU 결과 회신·작업/알림/저장 API·실카메라 공급은 후속이다.
 - 담당 소스 외에는 본 진행 현황만 갱신한다. PR 생성·main 병합·다른 담당 브랜치 변경·강제 푸시는 포함하지 않는다. 실제 게시 커밋은 feature/mfc의 Git 이력으로 확인한다.
 
 ## 양승희 작업요청서 후속 코드 개발 — 2026-10-21
@@ -586,8 +586,8 @@ Git 전략은 FINAL-01~05 로컬 미커밋 통합 후 최종 검증·사용자 �
 
 ## INT-01 MFC 인계 버전 — 2026-10-21 10:54 KST
 
-- 사용자 명시 요청으로 검증된 INT-01 MFC 통신/표시 수정본과 [양승희 작업요청](docs/양승희_MFC_작업요청_20261021.md)을 feature/mfc에 공유하는 전달본을 구성한다. main5095e91은 유지하며 다른 작업 브랜치·별도 비전 프로토타입은 게시 범위에 포함하지 않는다.
-- 실제 통신 기능·기존/신규 파일별 변경·검증/미검증·기존 기능 영향은 [INTEGRATION_CHANGELOG](docs/INTEGRATION_CHANGELOG.md) 최상단부터 읽는다. 검토→본인 PC 확인→MFC 오류 보완→AUTO/MANUAL·실시간 검사·작업/레시피 개발 순서다. MCU/알고리즘/서버 역할은 유지한다.
+- 사용자 명시 요청으로 검증된 INT-01 MFC 통신/표시 수정본과 [양승희 작업요청](../../docs/양승희_MFC_작업요청_20261021.md)을 feature/mfc에 공유하는 전달본을 구성한다. main5095e91은 유지하며 다른 작업 브랜치·별도 비전 프로토타입은 게시 범위에 포함하지 않는다.
+- 실제 통신 기능·기존/신규 파일별 변경·검증/미검증·기존 기능 영향은 [INTEGRATION_CHANGELOG](../../docs/INTEGRATION_CHANGELOG.md) 최상단부터 읽는다. 검토→본인 PC 확인→MFC 오류 보완→AUTO/MANUAL·실시간 검사·작업/레시피 개발 순서다. MCU/알고리즘/서버 역할은 유지한다.
 - Debug/Release·통신94개(API7포함)·화면/조회74 assertion·MCU96그룹의 기존 통과 기록과 코드/빌드 설정 해시 일치를 확인했다. 이번 공유 준비에서 새 코드 변경·빌드·장비 구동/업로드는 하지 않았다.
 - 실제 USB-00~08 확인, USB-09 초기 실패 후 재시험 정상이다. COM4 재선택 후 회복 보고를 원인 해결로 확정하지 않는다. 사용자는 현 이슈로 개발을 막지 않고 진행하기로 했다. 현재 실제 송신은 조회/STOP만 지원하며 검사 요청 수신은 AI 호출까지 연결하지 않았다.
 - 이 인계 버전은 main 통합 전이다. GitHub 공유 완료 여부와 실제 커밋은 feature/mfc의 최신 이력 및 팀장 보고로 확인한다. 아래 과거 미커밋·게시 금지는 각 당시 작업 경계이며 이번에 승인된 feature/mfc 공유와 구분한다.
@@ -598,25 +598,25 @@ Git 전략은 FINAL-01~05 로컬 미커밋 통합 후 최종 검증·사용자 �
 - USB-09는 초기 STOP 후 재연결에서 포트 열림/상태 미수신, 실패 연결의 새 STOP 기한 초과가 발생했다. 앱 재실행 후 회복 이력에 이어, 최종 사용자는 COM4 재선택 후 회복 및 이후 STOP→해제→재연결도 정상이라고 보고했다. **재시험 정상이며 초기 실패는 보존하고 원인 미확정으로 유지한다.**
 - COM4 재선택 자체를 원인 해결이나 필수 절차로 확정하지 않는다. 반복 횟수·원시 송수신 기록·재연결 후 원문 MCU 상태/과거 HALT 별도 캡처는 미보고다. 재발 시 최소 진단 보완 범위를 검토하되 코드 변경은 사용자 승인 전 진행하지 않는다.
 - 기존 수동 영역의 「통신 연결 대기」 안내 문구 혼동은 검토 사항으로 남겼다. 실제 구동·AI·전체 AUTO·실물 STOP 경합/지연·물리 정지·장시간 신뢰성은 미검증이다.
-- [실제 단계별 결과·양승희 전달 보고](docs/INTEGRATION_CHANGELOG.md)를 최신 기준으로 읽는다. 실물 시험 중 소스/펌웨어/기존 설정·620줄·담당자 작업물을 수정하지 않았으며 커밋·푸시·PR·병합을 하지 않았다. 추가 코드 진단/통합 구현 없이 다음 지시를 기다린다.
+- [실제 단계별 결과·양승희 전달 보고](../../docs/INTEGRATION_CHANGELOG.md)를 최신 기준으로 읽는다. 실물 시험 중 소스/펌웨어/기존 설정·620줄·담당자 작업물을 수정하지 않았으며 커밋·푸시·PR·병합을 하지 않았다. 추가 코드 진단/통합 구현 없이 다음 지시를 기다린다.
 
 ## INT-01 승인3파일 표시 보완·검증 완료 — 2026-10-21 02:50 KST
 
 - CMonitoringDlg.cpp·CManualDlg.cpp·CConfigDlg.cpp만 최소 보완했다. TOP/SIDE 독립 표시, STOP 요청/OS송신/HALT 단계, 마지막 정지 기록과 현재 MCU 보고의 분리, 주기 STATUS의 기록 덮기 방지를 구현했다. 끊김·만료·재연결/부팅·다른 상태의 HALT는 과거 기록으로 표시한다.
 - Debug/Release x64 빌드, 실제 기존 컨트롤에 모의 데이터를 넣은 숨김UI/조회74 assertion, 기존 통신94개(API파서7예시 포함), 기존 MCU96그룹을 통과했다. 실제 COM·센서·STOP전송/구동·펌웨어 업로드는 수행하지 않았다.
-- [변경 전후·양승희 전달 보고](docs/INTEGRATION_CHANGELOG.md)를 갱신했다. 다른 소스/헤더·리소스/프로젝트설정·API·프로토콜·MCU·검사·기구는 그대로다. 기존 dirty23파일/620줄·브랜치refs도 보존했다.
+- [변경 전후·양승희 전달 보고](../../docs/INTEGRATION_CHANGELOG.md)를 갱신했다. 다른 소스/헤더·리소스/프로젝트설정·API·프로토콜·MCU·검사·기구는 그대로다. 기존 dirty23파일/620줄·브랜치refs도 보존했다.
 - 이 보완 이후 추가 개선을 멈추고 사용자 실제 시험 시작 지시를 기다린다. USB-00~09 실물 결과는 모두 미실행이다. 현재 누적21파일은 로컬 미커밋이며 Git 게시·병합은 하지 않았다.
 
 ## INT-01 실제 USB·화면 시험 준비 — 2026-10-21 02:33 KST
 
-- 사용자 요청에 따라 비구동 시험 순서와 USB-00~09 시험표를 [INTEGRATION_CHANGELOG](docs/INTEGRATION_CHANGELOG.md)에 추가했다. 실제 실행·COM 열기·구동·업로드·코드 수정·커밋/푸시는 하지 않았다. 실물 성공/실패는 아직0건이며 전부 미실행이다.
+- 사용자 요청에 따라 비구동 시험 순서와 USB-00~09 시험표를 [INTEGRATION_CHANGELOG](../../docs/INTEGRATION_CHANGELOG.md)에 추가했다. 실제 실행·COM 열기·구동·업로드·코드 수정·커밋/푸시는 하지 않았다. 실물 성공/실패는 아직0건이며 전부 미실행이다.
 - 소스에서 SIDE 화면 표시 없음, 새 실제 통신 단계/HALT 문구의 화면 매핑 누락, 주기 STATUS가 마지막 STOP 기록을 덮는 문제를 확인했다. 앞선 화면 확인 안내를 정정하고 기존 CMonitoringDlg/CManualDlg/CConfigDlg의 최소 보완안을 기록했다. 사용자 조건에 따라 코드 수정 승인 대기다.
 - 기존94검증/96그룹·빌드 성공을 실제 UI/USB 성공으로 바꾸지 않는다. 기존620줄·통합 미커밋 작업은 유지한다. 양승희 실물 검증 최종 보고는 실제 시험 후 갱신한다.
 
 ## MFC↔Mega 첫 연결 구현·장비 없는 검증 — 2026-10-21 02:19 KST
 
 - 사용자 명시 승인으로 main5095e91 기준 별도 작업 폴더와 codex/integration-main-mega 하나를 만들었다. 기존 dirty23파일·620줄은 사본/해시/diff와 원 폴더에 그대로 보존했다. 원래 main/feature6개 refs와 원 폴더 상태는 동일하다.
-- [전체 변경 기록·양승희 전달 보고·실제 시험 안내](docs/INTEGRATION_CHANGELOG.md)가 이번 작업의 기준이다. 기존 MFC14파일(기존12+신규2), 시험1·문서4를 변경했다. 신규 화면·별도 통신 프로세스·새 패키지 없이 기존 COM UI/Serial 객체/명령·상태/100ms 갱신을 재사용했다.
+- [전체 변경 기록·양승희 전달 보고·실제 시험 안내](../../docs/INTEGRATION_CHANGELOG.md)가 이번 작업의 기준이다. 기존 MFC14파일(기존12+신규2), 시험1·문서4를 변경했다. 신규 화면·별도 통신 프로세스·새 패키지 없이 기존 COM UI/Serial 객체/명령·상태/100ms 갱신을 재사용했다.
 - 구현: 실제115200/8N1 COM 코드, 상태/센서·INSPECT 세션/회차 수신·기록, STATUS/HELP·우선 STOP, 실제/시연 분리, 이전 요청 무효화·늦은 운전 보고 차단·FAULT/정지 잠금 보존. 검사 호출·결과 송신·START/구동/복구는 아직 미지원이다.
 - 최종 검증: Debug/Release x64 빌드 성공, 메모리 채널94개(기존 API 파서7예시 포함), 기존 메인 MCU호스트96그룹 통과. 실제 UI 클릭·COM/USB·장비 동작·촬영/AI·DB 시험은 수행하지 않았다.
 - 원본 확인: arduino/vision/sorting/server의 HEAD 대비 변경0. 메인 .ino SHA-256 9552f2fefa6a64f246dbaa68d514fcad65d64f39225f75834293fdcde05d8491로 동일하다. 센서/서보/정지시간·모델·기구 코드를 수정하지 않았다.
@@ -629,34 +629,34 @@ Git 전략은 FINAL-01~05 로컬 미커밋 통합 후 최종 검증·사용자 �
 - 사용자 승인에 따라 검토 고정본을 통합 브랜치에서 PR/merge commit으로 공유한다. 실제 main 반영 상태/병합 커밋은 공유 PR에서 확인한다.
 - ZIP원본4파일을별도보조시험폴더로공유한다. Mega/Uno·호스트15그룹근거이며 현재main성공본을대체하지않는다. 초기화/중복함수/실패반환을정리해최종한Mega펌웨어로합치는작업은후속이다.
 - 원본 feature·기존Arduino/YOLO성공본·담당알고리즘/설정은유지한다. 검사 생략/혼합판정/물리배출 정책은확정하지않는다. 장비/DB 실행·새패키지 설치를하지않았다.
-- 현재 범위/검증·수정 요청은 [통합 후속 작업](docs/INTEGRATION_FOLLOWUPS.md)과고정검토표를따른다. 아래미공유/미완료문구는작성당시이력이다.
+- 현재 범위/검증·수정 요청은 [통합 후속 작업](../../docs/INTEGRATION_FOLLOWUPS.md)과고정검토표를따른다. 아래미공유/미완료문구는작성당시이력이다.
 
 ## 김승환 Flask 조회 웹·DB 자료 순차 공유 — 2026-10-20 21:20 KST
 
 - 사용자 승인에 따라 검토 고정본을 통합 브랜치에서 PR/merge commit으로 공유한다. 실제 main 반영 상태/병합 커밋은 공유 PR에서 확인한다.
 - ASP.NET API만 사용하는 조회 웹·기존MySQL자료를 공유한다. 담당자Pi조회/브라우저성공 보고와 독립 구문검증을 구분하며 전체목록/통계/알림·저장/사진은후속이다.
 - 원본 feature·기존Arduino/YOLO성공본·담당알고리즘/설정은유지한다. 검사 생략/혼합판정/물리배출 정책은확정하지않는다. 장비/DB 실행·새패키지 설치를하지않았다.
-- 현재 범위/검증·수정 요청은 [통합 후속 작업](docs/INTEGRATION_FOLLOWUPS.md)과고정검토표를따른다. 아래미공유/미완료문구는작성당시이력이다.
+- 현재 범위/검증·수정 요청은 [통합 후속 작업](../../docs/INTEGRATION_FOLLOWUPS.md)과고정검토표를따른다. 아래미공유/미완료문구는작성당시이력이다.
 
 ## 양승희 MFC API 조회 화면 순차 공유 — 2026-10-20 21:18 KST
 
 - 사용자 승인에 따라 검토 고정본을 통합 브랜치에서 PR/merge commit으로 공유한다. 실제 main 반영 상태/병합 커밋은 공유 PR에서 확인한다.
 - API 검사/3이미지 조회 화면을 공유한다. 원본 Debug/Release·계약7건 근거를 유지하며 실제Serial은미구현, pending중STOP거부는실장비연결전수정필수다.
 - 원본 feature·기존Arduino/YOLO성공본·담당알고리즘/설정은유지한다. 검사 생략/혼합판정/물리배출 정책은확정하지않는다. 장비/DB 실행·새패키지 설치를하지않았다.
-- 현재 범위/검증·수정 요청은 [통합 후속 작업](docs/INTEGRATION_FOLLOWUPS.md)과고정검토표를따른다. 아래미공유/미완료문구는작성당시이력이다.
+- 현재 범위/검증·수정 요청은 [통합 후속 작업](../../docs/INTEGRATION_FOLLOWUPS.md)과고정검토표를따른다. 아래미공유/미완료문구는작성당시이력이다.
 
 ## 우지훈 OpenCV·촬영·ASP.NET API 순차 공유 — 2026-10-20 21:14 KST
 
 - 사용자 승인에 따라 검토 고정본을 통합 브랜치에서 PR/merge commit으로 공유한다. 실제 main 반영 상태/병합 커밋은 공유 PR에서 확인한다.
 - C++ 촬영/SIDE 검사·ASP.NET 조회/검증 API를 공유한다. 실제 YOLO 콜백·MCU 회차·저장/이미지·Pi 배포는 후속이며 새 로컬 결과 헤더는 제출되지 않았다.
 - 원본 feature·기존Arduino/YOLO성공본·담당알고리즘/설정은유지한다. 검사 생략/혼합판정/물리배출 정책은확정하지않는다. 장비/DB 실행·새패키지 설치를하지않았다.
-- 현재 범위/검증·수정 요청은 [통합 후속 작업](docs/INTEGRATION_FOLLOWUPS.md)과고정검토표를따른다. 아래미공유/미완료문구는작성당시이력이다.
+- 현재 범위/검증·수정 요청은 [통합 후속 작업](../../docs/INTEGRATION_FOLLOWUPS.md)과고정검토표를따른다. 아래미공유/미완료문구는작성당시이력이다.
 
 ## TOP YOLO 공유 PR 및 후속 연결 기준 — 2026-10-20 19:05 KST
 
 - 마지막 업데이트: **2026-10-20 19:05 KST**. 공유 PR은 [#5 — TOP YOLO 모델·데이터·수동 검사 예제 통합](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/5)이다. 실제 main 반영 여부와 최종 병합 커밋은 PR의 실제 상태로 확인한다. 이 절은 제출 이력이며 아래 준비/미푸시 문구는 이전 시점 기록이다.
 - 통합 브랜치의 c8e6e6d로 검토한44eb2e2와 main5e75577을 결합하고 문서 충돌을 해결해 푸시했다. 최신 main 현황 전체와 YOLO 추가 기록6개를 보존했다. 원본 코드·모델·데이터247개 및 기존 Arduino 코드/회귀 시험은 변경하지 않았다.
-- 완료 범위: 모델·데이터·독립 C++ 예제, 기존 OpenCV 환경 빌드·저장 사진12장 추론 확인. 실제 자동 연결의 후속 작업/완료 기준은 [TOP 작업 보고](vision/top_yolo/WORK_REPORT.md)에 기록한다.
+- 완료 범위: 모델·데이터·독립 C++ 예제, 기존 OpenCV 환경 빌드·저장 사진12장 추론 확인. 실제 자동 연결의 후속 작업/완료 기준은 [TOP 작업 보고](../../vision/top_yolo/WORK_REPORT.md)에 기록한다.
 - 이번 통합은 사용자 명시 승인에 따른 PR/merge commit 경로다. 원본 feature/yolo와 다른 담당 feature를 변경하거나 삭제하지 않는다. 모델·알고리즘·공정 정책을 임의 변경하지 않는다.
 
 ## TOP YOLO 독립 검사 예제 통합 준비 — 2026-10-20 19:01 KST
@@ -664,13 +664,13 @@ Git 전략은 FINAL-01~05 로컬 미커밋 통합 후 최종 검증·사용자 �
 - 사용자 승인으로 검토한 feature/yolo 44eb2e2의 모델·데이터·C++ 수동 검사 예제를 main에 공유한다. 기존 Arduino 정상2종/PR4 기록과 YOLO 추가 작업 이력을 함께 유지했다.
 - 독립 확인: MSVC/OpenCV4.13.0 원본 C++ 컴파일·링크 통과, 제출 ONNX와 원본 runYOLO로 저장 사진12장 모두 검출1개·정답 클래스 일치. 실제 카메라/MFC/MCU AUTO 연결 결과와 구분한다.
 - 후속 작업: cv::Mat 사진 입력→TOP 결과 반환, MFC/MCU 회차 연계, 공통 카메라 설정, 회차별 이미지 보존/저장 실패 반환, 실제 카메라·장비 통합 시험. 독립 예제 공유 전에 모두 완성해야 하는 조건으로 확대하지 않는다.
-- [TOP 공동 작업 보고](vision/top_yolo/WORK_REPORT.md)를 먼저 읽는다. 원본 feature/yolo에는 쓰지 않으며 통합 브랜치에서 문서 충돌만 해결한다. 실제 main 반영 여부는 공유 PR/후속 기록을 확인한다.
+- [TOP 공동 작업 보고](../../vision/top_yolo/WORK_REPORT.md)를 먼저 읽는다. 원본 feature/yolo에는 쓰지 않으며 통합 브랜치에서 문서 충돌만 해결한다. 실제 main 반영 여부는 공유 PR/후속 기록을 확인한다.
 
 ## 메인 벤치 검증본 GitHub 공유 — 2026-10-20 17:43 KST
 
 - 공유 PR: [#4 — 메인 정상품2종 제어 벤치 및 검증 기록](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/4). 이 절은 PR 제출 기록이며 **main 반영 여부·최종 병합 커밋은 링크의 실제 상태를 기준으로 확인한다.** 아래 이전 시점의 로컬만 저장/미푸시 문구는 당시 기록이다.
 - 본인19파일을 feature/arduino의1098ad4로 커밋·푸시하고 PR을 생성했다. 성공본 .ino SHA256은9552f2fefa6a64f246dbaa68d514fcad65d64f39225f75834293fdcde05d8491이며 제출 후 로직을 바꾸지 않았다. 현재 커밋은 PR/집 인계 링크를 추가하는 문서 보완이다.
-- 검증 범위: Mega 컴파일·호스트96그룹, 사용자 카메라/MCP 정상2경로 실물 확인. 실제 AI/MFC·보조 불량/HOLD·API/DB 전체 통합은 남아 있다. 현장 재현과 접점은 [작업 보고](arduino/WORK_REPORT.md)를 따른다.
+- 검증 범위: Mega 컴파일·호스트96그룹, 사용자 카메라/MCP 정상2경로 실물 확인. 실제 AI/MFC·보조 불량/HOLD·API/DB 전체 통합은 남아 있다. 현장 재현과 접점은 [작업 보고](../../arduino/WORK_REPORT.md)를 따른다.
 - 이번 승인 범위는 본인 변경의 커밋·푸시·main merge commit 병합이다. 팀원 feature의 고유 소스 병합·다른 브랜치 동기화/삭제·force push는 포함하지 않는다. 원본·기존 스케치·팀원 이력을 유지한다.
 
 ## 본인 작업 Git 공유 실행 승인 — 2026-10-20 17:42 KST
@@ -729,7 +729,7 @@ Git 전략은 FINAL-01~05 로컬 미커밋 통합 후 최종 검증·사용자 �
 
 - **사용자 현장 확정:** TOP670ms / SIDE900ms / SIDE→서보2 추가2500ms, PWM128(기본 유지), FILTER1ms, V1/V2=220.
 - **실제 상자 수거 확인:** 카메라 모듈=TOP 정지 위치에서 S1 180→0, MCP=SIDE 검사 후 추가이송2500ms·정지 후 S2 0→180. 두 서보의 시작 기준은 서로 반대다.
-- 이전의 서보1 위치·서보2 추가이송 미측정 항목을 갱신했다. 반복 수량/성공률·오차·자동 왕복·실제 AI/전체 AUTO/MFC/보조/DB는 별도다. 상세 기준은 [배치/교정값](docs/HARDWARE_LAYOUT.md)·[현장 기록](docs/HARDWARE_TEST_LOG.md).
+- 이전의 서보1 위치·서보2 추가이송 미측정 항목을 갱신했다. 반복 수량/성공률·오차·자동 왕복·실제 AI/전체 AUTO/MFC/보조/DB는 별도다. 상세 기준은 [배치/교정값](../../docs/HARDWARE_LAYOUT.md)·[현장 기록](../../docs/HARDWARE_TEST_LOG.md).
 - 이번에는 문서와 재입력 명령만 갱신했다. 기존 .ino·사용자 변경·팀원 코드·부팅 동작·Git 이력은 보존한다. 새 컴파일/장치 업로드/포트열기/구동·커밋·푸시·PR·병합은 수행하지 않았다. GitHub에는 아직 이번 로컬 변경이 반영되지 않았다.
 - 다음 연결은 확인된 현장값을 사용한 반복/자동 복귀·실제 검사 응답 및 보조 준비/완료 연동이다. 수거 성공을 AI 또는 전체 통합 성공으로 확대하지 않는다.
 
@@ -749,23 +749,23 @@ Git 전략은 FINAL-01~05 로컬 미커밋 통합 후 최종 검증·사용자 �
 
 ## 메인 센서·서보 연동 벤치 — 2026-10-20 14:32 KST
 
-- 사용자 요청으로 [별도 스케치](arduino/bench/main_sorting_test/README.md)를 추가했다. 기존 센서 정지 전용·4서보 수동·보조 스케치는 바꾸지 않았다.
+- 사용자 요청으로 [별도 스케치](../../arduino/bench/main_sorting_test/README.md)를 추가했다. 기존 센서 정지 전용·4서보 수동·보조 스케치는 바꾸지 않았다.
 - 카메라 PASS=TOP 정지→서보1 배출/복귀, MCP PASS=TOP→SIDE 정지/좌우 결과→추가 이송→서보2 배출/복귀. TOP/SIDE 지연·MOVE2 시간·두 메인 서보 각도를 시리얼에서 RAM 설정한다. 미측정 시간/각도는 UNSET으로 시작한다.
 - TEST 임시 판정과 세션/회차/요청을 대조하는 PC 검사 결과 입력을 분리했다. 실제 AI/MFC/DB는 미연결이다. MFC가 COM을 단독 소유하고 MCU가 공정 전이를 결정하는 최근 협의 방향의 현장 연결점이다. 최종 wire format은 별도 합의한다.
 - 불량/HOLD는 정상 서보를 생략하고 보조 준비를 기다린다. AUX_READY 후 설정시간만큼 메인 전달만 수행한다. **보조 구동·완료 피드백과 통합한 전체 AUTO가 아니다.** 전체 배출/비움 확인 전 다음 투입을 자동 허용하지 않으며 이 벤치는 관찰 후 CLEAR/새 START로 반복한다.
 - MCP 라벨 불량의 SIDE 생략·복수 불량 우선순위는 미정이다. 코드도 명시 정책 입력 전 대기하며 좌우/불량 원본을 보존한다. 현장 선택을 최종 팀 결정으로 승격하지 않는다.
-- 검증: Mega2560/AVR1.8.8/Servo1.3.0 컴파일(Flash25,114, SRAM4,429 bytes), [실제 스케치 호스트48그룹](tests/bench/main_sorting/README.md) 통과. 새 스케치/MSVC 경고 없음. 실제 포트 열기·업로드·센서 위치·배출·AI/보조/MFC 통합·저장은 미검증이다.
+- 검증: Mega2560/AVR1.8.8/Servo1.3.0 컴파일(Flash25,114, SRAM4,429 bytes), [실제 스케치 호스트48그룹](../../tests/bench/main_sorting/README.md) 통과. 새 스케치/MSVC 경고 없음. 실제 포트 열기·업로드·센서 위치·배출·AI/보조/MFC 통합·저장은 미검증이다.
 - 다음: 실제 선 D2/D3·D22/D24·D12/D13 대응 확인, 두 서보 HOME/EJECT·TOP/SIDE/MOVE2를 측정하고 PWM·자세·지연·위치·실제 수거를 기록한다. 조민경 보조 모듈의 준비/전달/완료를 같은 Mega 전체 FSM에 결합하는 작업은 별도다.
 - 이번 변경은 로컬 파일 작성·컴파일/모의 시험이다. **커밋·푸시·PR·병합·팀원 코드 변경 없음.** 이하 현황은 각 절 작성 시점의 기록이다.
 
 - 마지막 업데이트: **2026-10-20 17:43 KST**
 - 현재 단계: **메인 정상2경로 현장 교정값·실제 상자 수거 확인, AI/MFC/보조 전체 통합은 별도 진행**.
-- 진행 기준: 이 문서. [범위](docs/PROJECT_PLAN.md)·[결정](docs/DECISIONS.md)·[배경](docs/PROJECT_CONTEXT.md). 명령/측정은 [센서 시험 사용법](arduino/bench/sensor_stop_timing_test/README.md)과 [시험 계획](docs/HARDWARE_TEST_PLAN.md).
+- 진행 기준: 이 문서. [범위](../../docs/PROJECT_PLAN.md)·[결정](../../docs/DECISIONS.md)·[배경](../../docs/PROJECT_CONTEXT.md). 명령/측정은 [센서 시험 사용법](../../arduino/bench/sensor_stop_timing_test/README.md)과 [시험 계획](../../docs/HARDWARE_TEST_PLAN.md).
 - 협업 기준: **팀원은 자기 feature에 commit/push와 작업 보고까지, 팀장 이성민은 브랜치 검토·수정 요청/재검토·PR 생성·main 병합을 담당한다.**
 
 ## 집 인계·팀원 최신 제출물 검토 — 2026-10-19 23:47 KST
 
-**집에서 시작할 문서: [HANDOFF](docs/HANDOFF.md).** 공유 이력은 [집 인계 PR #3](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/3)이며 실제 원격 반영 확인은 해당 PR의 병합 상태/검증 기록을 따른다. 이번 사용자 요청으로 로컬 YOLO 공동 작업/분석 문서와 아래 최신 현황을 공통 main에 공유하고6개 feature에 정상 반영한다. 이하 각 시점의 미커밋/미푸시·병합 금지는 당시 기록이며 현재 공유 범위와 구분한다. 집에서 "최신 GitHub 진행 내용 확인해봐"라고 요청하면 HANDOFF를 먼저 읽고 이 STATUS로 대조한다.
+**집에서 시작할 문서: [HANDOFF](../../docs/HANDOFF.md).** 공유 이력은 [집 인계 PR #3](https://github.com/smlee11-hash/Moble-2nd-Team-Project/pull/3)이며 실제 원격 반영 확인은 해당 PR의 병합 상태/검증 기록을 따른다. 이번 사용자 요청으로 로컬 YOLO 공동 작업/분석 문서와 아래 최신 현황을 공통 main에 공유하고6개 feature에 정상 반영한다. 이하 각 시점의 미커밋/미푸시·병합 금지는 당시 기록이며 현재 공유 범위와 구분한다. 집에서 "최신 GitHub 진행 내용 확인해봐"라고 요청하면 HANDOFF를 먼저 읽고 이 STATUS로 대조한다.
 
 | 영역 | 현재 확인 | 검토 상태 |
 | --- | --- | --- |
@@ -800,7 +800,7 @@ Flask는 TOP 불량 상세 거부·OK/NG/UNDECIDABLE·서버 회차ID/품종확�
 - feature/yolo=86a3b14의 실제 Python은 train.py1개다. 데이터 검사→YOLO26n 최대50epoch·640·batch4 학습→best 경로 출력 구조이며 실시간 predict·카메라·장비/MFC 연동·자동 ONNX export는 없다.
 - PT를 실행/로드하지 않고 정적 메타데이터를 읽어 CPU·Ultralytics8.4.182·49행epoch기록·저장 지표(mAP50=0.995 등)를 확인했다. ONNX에도4클래스·640·batch1·내보내기 표기가 있다. 학습/내보내기 결과물은 있으나 독립test·현장 성능을 재검증한 것은 아니다.
 - 데이터는 여전히120사진/120라벨, 클래스0/2/3 각각40·클래스1=0이다. 두 라벨의train/val 위치 불일치·코드/YAML 절대 경로·모델 내부와 다른 데이터 경로·환경/독립평가/기여 보고 미기록을 확인했다.
-- [TOP README](vision/top_yolo/README.md)를 실제 제출물·코드 흐름·공동 작업·검증/미검증·보고 양식으로 로컬 정리했다. [라벨링 안내](docs/YOLO_LABELING_GUIDE.md)와 함께 본다. 현재 main/Arduino 브랜치에 실제 YOLO 소스/데이터가 없는 상태와 구분한다.
+- [TOP README](../../vision/top_yolo/README.md)를 실제 제출물·코드 흐름·공동 작업·검증/미검증·보고 양식으로 로컬 정리했다. [라벨링 안내](../../docs/YOLO_LABELING_GUIDE.md)와 함께 본다. 현재 main/Arduino 브랜치에 실제 YOLO 소스/데이터가 없는 상태와 구분한다.
 - 이번 변경은 TOP README·STATUS·CONTEXT의 로컬 문서3개다. 원본 학습 코드/사진/라벨/모델·구동 코드·팀원 브랜치·main을 수정하거나 재학습/추론/장비 실행·commit/push/PR/병합하지 않았다. 기존 Git 공유 위임은 완료된 이전 작업이다.
 
 ## main 반영·6개 feature 최신화 확인 — 2026-10-19 22:32 KST
@@ -827,16 +827,16 @@ Flask는 TOP 불량 상세 거부·OK/NG/UNDECIDABLE·서버 회차ID/품종확�
 - 사용자는 센서 타이밍 시험에 착수했으나 하드웨어 미세 조정 이슈로 다음 날10/20로 미뤘다. 세부 시도/측정값/정지 검증 완료는 보고되지 않았다. 기존 센서 검출·슈트·가이드 관찰은 보존한다.
 - origin/feature/yolo=e145fa3의 학습 코드·YAML·120사진/120라벨을 정적 분석했다. 사진3개와 실제 박스를 확인했으며 학습/추론·모델 로드·장비 실행은 하지 않았다.
 - 현재 클래스0/2/3은 각각40개, 클래스1 mcp_missing은0개다. train84/val24/test12. 두 MCP 사진의 이름 대응 라벨이 train/val 사이 서로 반대 폴더에 있다. 개인 절대 경로도 있어 재현 정리가 필요하다.
-- [라벨링 안내·분석 근거](docs/YOLO_LABELING_GUIDE.md)를 추가하고 로컬 tmp에 클래스4개·연습사진3개·기존 정답 사본·사용자 실행용 LabelImg 명령 파일을 준비했다. 프로그램 기본 클래스 파일과 팀원 원본은 수정하지 않았다.
+- [라벨링 안내·분석 근거](../../docs/YOLO_LABELING_GUIDE.md)를 추가하고 로컬 tmp에 클래스4개·연습사진3개·기존 정답 사본·사용자 실행용 LabelImg 명령 파일을 준비했다. 프로그램 기본 클래스 파일과 팀원 원본은 수정하지 않았다.
 - 연습사진은 기존 데이터 사본이며 새 데이터로 중복 추가하지 않는다. 사용자 앱 실행·첫 저장 확인·mcp_missing 신규 사진/라벨·학습·평가는 미실시/미확인이다.
 - 이번 작업의 변경은 라벨링 안내·현황·시험 연기 기록이다. 기존 조민경 인계 작업과 구동 코드를 보존하며 브랜치 전환·팀원 소스 수정·PR·병합·commit/push하지 않았다.
 
 ## 조민경 코드 인계 기록 — 아래 미커밋 표기는 준비 당시 상태
 
-- [인계 문서](sorting/CODE_HANDOFF.md), [보조 전용 전체 코드](sorting/bench/aux_guide_manual_test/aux_guide_manual_test.ino), [명령·사용법](sorting/bench/aux_guide_manual_test/README.md)을 추가했다.
+- [인계 문서](../../sorting/CODE_HANDOFF.md), [보조 전용 전체 코드](../../sorting/bench/aux_guide_manual_test/aux_guide_manual_test.ino), [명령·사용법](../../sorting/bench/aux_guide_manual_test/README.md)을 추가했다.
 - 보조 벨트D5/D6·단일 가이드만 명시 수동 조작한다. 가이드핀은-1 미설정이며 현재 배선으로 임의 확정하지 않았다. 메인·센서·AI·전체AUTO·품질 자동 경로는 미포함이다.
 - Mega 컴파일: -1구성 Flash14468/SRAM2253, 시험용10구성 Flash14512/SRAM2261. 새 스케치 경고 없고 기존코어 경고만 있었다.
-- 실제 .ino 호스트 검증: 시험용 유효 구성28그룹·미설정/충돌5구성 각각13그룹 통과, 최종 호스트 경고0. [검증 세부](tests/bench/aux_guide_manual/README.md).
+- 실제 .ino 호스트 검증: 시험용 유효 구성28그룹·미설정/충돌5구성 각각13그룹 통과, 최종 호스트 경고0. [검증 세부](../../tests/bench/aux_guide_manual/README.md).
 - 원본/센서 .ino·개인 프로젝트 보존. 새 펌웨어 업로드·실제 구동/위치/수거와 센서 스탑 타이밍 실물 시험은 미진행이다.
 - 정적 검증: 전체43파일·상대 링크155개·표62개 오류0. 허용 문서 외 기존팀27파일과 개인35파일/기존Git 상태를 보존했다. 전달용 ZIP(코드·사용법·인계·호스트 시험/스텁11파일)을 로컬 생성·무결성/내부 링크 확인했고 Git 제외를 확인했다.
 - 이번 후속 인계 변경은 로컬 미커밋이다. commit/push·PR 생성·main 병합·원격/다른 브랜치 변경을 하지 않았다. 아래262c9ed까지의 원격 확인 이력과 구분한다.
@@ -858,9 +858,9 @@ Flask는 TOP 불량 상세 거부·OK/NG/UNDECIDABLE·서버 회차ID/품종확�
 
 ## 2. 센서 시험 준비와 기존 코드
 
-- [새 센서 타이밍 시험](arduino/bench/sensor_stop_timing_test/README.md): 메인D2/D3만 제어. 두 지연은 RAM 초기UNSET이며 사용자가 명시 설정한다. 보조·서보·AI·연속AUTO는 이 코드에 없다.
+- [새 센서 타이밍 시험](../../arduino/bench/sensor_stop_timing_test/README.md): 메인D2/D3만 제어. 두 지연은 RAM 초기UNSET이며 사용자가 명시 설정한다. 보조·서보·AI·연속AUTO는 이 코드에 없다.
 - 기존 검증 소스 SHA-256: 0e2f7c60be1bee571414c864cc3e3273d4c0b93387844f6fd0155a578f7b1e68. 이번 GitHub 갱신에서 .ino를 변경하지 않는다.
-- [기존4서보 수동본](arduino/bench/guide_belt_test/README.md)과 개인 저장소의 D24센서 로그 수정본은 그대로 보존한다. guide2=-1을 단일 가이드용 필수 핀으로 채우지 않는다.
+- [기존4서보 수동본](../../arduino/bench/guide_belt_test/README.md)과 개인 저장소의 D24센서 로그 수정본은 그대로 보존한다. guide2=-1을 단일 가이드용 필수 핀으로 채우지 않는다.
 - 시험 계획은 작성돼 있지만 실제 센서 스탑 타이밍·위치·반복 수량은 빈 기록으로 남긴다. 포트 열기·업로드·구동·전원/배선 변경은 이번 작업에서 하지 않는다.
 
 ## 3. 팀 브랜치와 원격 확인
@@ -887,7 +887,7 @@ GitHub 설정은 merge commit 허용, squash/rebase merge·자동 병합·병합
 4. 수정 필요면 같은 feature에 수정·재푸시하고 다시 검토한다. 검증 부족은 필요한 근거를 명시한다.
 5. 적합할 때 팀장이 직접 PR 생성·최종 확인·main merge commit 병합을 한다. feature는 유지하고 각 담당자가 최신 main을 자기 feature에 merge한다.
 
-자세한 명령은 [GITHUB_WORKFLOW](docs/GITHUB_WORKFLOW.md), 역할/보고/계약 절차는 [TEAM_MANAGEMENT](docs/TEAM_MANAGEMENT.md), 팀장용 양식은 [PR 템플릿](.github/pull_request_template.md)을 따른다.
+자세한 명령은 [GITHUB_WORKFLOW](../../docs/GITHUB_WORKFLOW.md), 역할/보고/계약 절차는 [TEAM_MANAGEMENT](../../docs/TEAM_MANAGEMENT.md), 팀장용 양식은 [PR 템플릿](../../.github/pull_request_template.md)을 따른다.
 
 ## 5. 이번 갱신 범위·검증 기록
 
@@ -906,7 +906,7 @@ GitHub 설정은 merge commit 허용, squash/rebase merge·자동 병합·병합
 
 ## 6. 문제·다음 작업·결정 필요
 
-1. 실제 보드 업로드본·핀/전원·빈 상태HIGH를 대조한 뒤 사용자가 센서 타이밍 시험을 시작한다. TOP/SIDE 지연·오차는 [빈 측정 양식](docs/HARDWARE_TEST_PLAN.md)에 기록한다.
+1. 실제 보드 업로드본·핀/전원·빈 상태HIGH를 대조한 뒤 사용자가 센서 타이밍 시험을 시작한다. TOP/SIDE 지연·오차는 [빈 측정 양식](../../docs/HARDWARE_TEST_PLAN.md)에 기록한다.
 2. 서보1/2 실제 선·각도/복귀·시간, SIDE→서보2 거리/sideToServo2Ms를 기록·시험한다.
 3. 단일 가이드0° 양방향 통과·좌우/슈트 반복·비움/실제 수거 확인 조건을 검토한다.
 4. 품종 운전 정책, MCP 상부불량 후SIDE 유지/생략, 복수불량 대표 경로·좌우 불량 대응, 검사 실행실패와HOLD/FAULT 경계가 미정이다.
@@ -924,7 +924,7 @@ GitHub 설정은 merge commit 허용, squash/rebase merge·자동 병합·병합
 - 마지막 업데이트: 2026-10-19 17:06 KST
 - 최신 입력: **2026-10-19 12:24 이후 사용자 전달 하드웨어 실험·설계**.
 - 현재 단계: 슈트 전달·IR2센서 검출·단일 가이드 좌우 배출 확인 후, **정지 타이밍 측정과 한제품 AUTO 통합 준비**. 전체 AUTO/DB/MFC 완료가 아니다.
-- 기준: [PLAN](docs/PROJECT_PLAN.md)·[DECISIONS](docs/DECISIONS.md)·[CONTEXT](docs/PROJECT_CONTEXT.md). 실측/핀은 [LAYOUT](docs/HARDWARE_LAYOUT.md), 실제 관찰은 [HW 로그](docs/HARDWARE_TEST_LOG.md).
+- 기준: [PLAN](../../docs/PROJECT_PLAN.md)·[DECISIONS](../../docs/DECISIONS.md)·[CONTEXT](../../docs/PROJECT_CONTEXT.md). 실측/핀은 [LAYOUT](../../docs/HARDWARE_LAYOUT.md), 실제 관찰은 [HW 로그](../../docs/HARDWARE_TEST_LOG.md).
 
 ## 1. 현재 실제 구현과 하드웨어
 
@@ -947,8 +947,8 @@ GitHub 설정은 merge commit 허용, squash/rebase merge·자동 병합·병합
 - HARDWARE_LAYOUT: 실제 역할·코드상 핀/실물 공백·가이드각·미측정 시간의 기준.
 - HARDWARE_TEST_LOG: 사용자 실제 성공/미검증과 이전 원시 기록을 보존.
 - DECISIONS: D40~D46 변경 근거·대체 관계·정책 미정을 추가. INTERFACES에는 검토 변경만 표시하고 최종 메시지/API를 확정하지 않음.
-- [ARDUINO_NEXT_STEPS](docs/ARDUINO_NEXT_STEPS.md): 실제 코드 기능별 재사용/수정/신규 판단·상태 전이·타이밍/오류·통신 충돌.
-- [HARDWARE_TEST_PLAN](docs/HARDWARE_TEST_PLAN.md): 센서/서보/단일가이드/슈트·AUTO 체크리스트·미측정 양식·10월23일 첫시연 우선순서.
+- [ARDUINO_NEXT_STEPS](../../docs/ARDUINO_NEXT_STEPS.md): 실제 코드 기능별 재사용/수정/신규 판단·상태 전이·타이밍/오류·통신 충돌.
+- [HARDWARE_TEST_PLAN](../../docs/HARDWARE_TEST_PLAN.md): 센서/서보/단일가이드/슈트·AUTO 체크리스트·미측정 양식·10월23일 첫시연 우선순서.
 
 ## 3. 중요한 충돌과 미정
 
@@ -1002,7 +1002,7 @@ ROI/센서구매/처음만센서+전구간시간 제어는 현재 대안으로 �
 
 - 마지막 업데이트: 2026-10-20 17:45 KST
 - 현재 단계: 최신 센서 스탑 타이밍 시험 코드와 사용자가 확인한 결과를 기준으로 장비 검증·TOP YOLO 공동 작업을 진행한다. 구체적인 설정·측정값은 별도 기록한다. 예전 D24 단일 센서 로그 수정은 대체된 임시 시험본으로 현재 개발·업로드 대상에서 제외한다.
-- 진행 기준: 이 문서. [범위](docs/PROJECT_PLAN.md)·[결정](docs/DECISIONS.md)·[배경](docs/PROJECT_CONTEXT.md). 명령/측정은 [센서 시험 사용법](arduino/bench/sensor_stop_timing_test/README.md)과 [시험 계획](docs/HARDWARE_TEST_PLAN.md).
+- 진행 기준: 이 문서. [범위](../../docs/PROJECT_PLAN.md)·[결정](../../docs/DECISIONS.md)·[배경](../../docs/PROJECT_CONTEXT.md). 명령/측정은 [센서 시험 사용법](../../arduino/bench/sensor_stop_timing_test/README.md)과 [시험 계획](../../docs/HARDWARE_TEST_PLAN.md).
 - 협업 기준: **팀원은 자기 feature에 commit/push와 작업 보고까지, 팀장 이성민은 브랜치 검토·수정 요청/재검토·PR 생성·main 병합을 담당한다.**
 
 ## TOP YOLO 자료 반영 (2026-10-19)
@@ -1047,7 +1047,7 @@ main의3aa88f8 기준 문서·시험 준비를 수신하며 위245개 업로드 
 - 운전 화면 / 점검·설정 두 메뉴와 ASP.NET API health·DEMO/DB 검사 JSON·동일 검사 TOP/LEFT/RIGHT 정지 이미지 GET 조회가 포함된다. `CApiClient`·`CInspectionParser`·`CInspectionReader`·`ApiInspection`의 worker/검증/취소·표시 경계가 있다. 실시간 카메라 스트림이나 DB 쓰기·장치 제어 통합 완료가 아니다.
 - 이번 제출 소스로 VS 2022 / MSVC 14.44(v143) / MFC에서 Debug·Release x64 전체 재빌드를 성공했다. 빌드 프로세스의 중복 Path/PATH 환경을 정규화했으며 원본 소스·프로젝트는 변경하지 않았다. 실제 UI·API 서버·DB·카메라·Arduino·물리 장비 시험은 이번에 수행하지 않았다.
 - 서보/센서·촬영 배치·COM 소유권·API/DB/오류 계약은 기존 팀 기준과 담당자 검토가 필요하다. 타 담당 소스나 공통 인터페이스는 변경하지 않는다.
-- [MFC 실행·API 조회 안내](mfc/README.md), [제출 작업 보고·검증 한계](mfc/WORK_REPORT.md). 이번 요청은 담당 브랜치 커밋·푸시까지이며 PR·main 병합은 팀장 절차를 따른다. 아래 MFC 미제출 안내는 당시 확인 기록이다.
+- [MFC 실행·API 조회 안내](../../mfc/README.md), [제출 작업 보고·검증 한계](../../mfc/WORK_REPORT.md). 이번 요청은 담당 브랜치 커밋·푸시까지이며 PR·main 병합은 팀장 절차를 따른다. 아래 MFC 미제출 안내는 당시 확인 기록이다.
 
 </details>
 
@@ -1057,7 +1057,7 @@ main의3aa88f8 기준 문서·시험 준비를 수신하며 위245개 업로드 
 ## 김승환 오늘 작업 공유 정리 — 2026-10-20 18:27 KST
 
 - 사용자 요청으로 최신 main(5e75577)을 feature/flask에 정상 merge했다. STATUS 충돌은 메인 벤치 보고와 Flask 조회 결과를 모두 보존해 해결했다. 다른 담당 소스는 main 수신본 그대로이며 main/다른 feature에 push하지 않는다.
-- 담당 Flask/DB README를 실제 Pi 배포·PC API 연결 성공 상태로 수정하고 [오늘 작업 요약](server/flask_app/docs/WORK_SUMMARY_2026-10-20.md)·[Pi 실행/담당자 인계](server/flask_app/docs/PI_RUNBOOK_2026-10-20.md)를 추가했다. 루트 README는 담당 현황 링크와 Pi 행만 보완했다.
+- 담당 Flask/DB README를 실제 Pi 배포·PC API 연결 성공 상태로 수정하고 [오늘 작업 요약](../../server/flask_app/docs/WORK_SUMMARY_2026-10-20.md)·[Pi 실행/담당자 인계](../../server/flask_app/docs/PI_RUNBOOK_2026-10-20.md)를 추가했다. 루트 README는 담당 현황 링크와 Pi 행만 보완했다.
 - 기존 Pi 배포 전용 API 주소 변경 도구와 가상 7행의 보호 로더/SQL을 담당 폴더에 공유한다. 현재 Pi DB에는 이미 자료가 있으므로 재적재하지 않으며 이번 Git 정리에서 도구를 Pi에 실행하지 않았다.
 - 실제 .env/백업·비밀번호·가상환경·운영 DB·로컬 배포 ZIP을 제외한다. 이번 업로드는 Pi 실행 소스 갱신·스키마/데이터/권한 변경·API Pi 배포를 수행하지 않는다.
 - 검증과 미완료 범위는 담당 작업 보고/시험 결과를 따른다. 다음은 담당자와 API Pi 배포·재시험, 저장/이미지/목록 계약 연결과 자동 실행 준비다. Git 공유는 담당 feature commit/push·보고까지다.
@@ -1065,7 +1065,7 @@ main의3aa88f8 기준 문서·시험 준비를 수신하며 위245개 업로드 
 ## 김승환 Pi Flask–우지훈 PC API 조회 연동 확인 — 2026-10-20 18:13 KST
 
 - 사용자 실행으로 Pi Flask의API 주소를 `http://192.168.0.101:5000`으로 적용했다. Pi Flask5001→PC API5000→Pi MySQL의 회차1 조회에 성공했다. API 자체의Pi 배포는 아직 아니다.
-- 에이전트가 실제Pi HTTP 연결/지정·최신 조회/미리보기404 및 브라우저 연결됨2개·MCP3008·TOP PASS/LEFT DEFECT(핀3,6)/RIGHT PASS·최종NG/DEFECT를 독립 확인했다. [시험 결과](server/flask_app/docs/PI_PC_API_READ_TEST_2026-10-20.md).
+- 에이전트가 실제Pi HTTP 연결/지정·최신 조회/미리보기404 및 브라우저 연결됨2개·MCP3008·TOP PASS/LEFT DEFECT(핀3,6)/RIGHT PASS·최종NG/DEFECT를 독립 확인했다. [시험 결과](../../server/flask_app/docs/PI_PC_API_READ_TEST_2026-10-20.md).
 - `.env`는 백업 후API_BASE_URL만 변경했고 해당Flask만 재시작했다. DB/스키마/데이터/권한과 소스 코드는 변경하지 않았다. 회차1은 기존가상DB 시험자료이며실제검출/저장/배출 시험과 구분한다.
 - 다음은 API의Pi 배포 후 내부주소로 재시험, 실제검사 저장·이미지·전체이력 계약/연결, 서비스자동실행 준비다. 현재PC API와기존DB 접속경로는 유지하며MFC·장비통합/전체조회기능 완료로 보지 않는다. 아래 이전미완료 표시는 각작업 당시 기록이다.
 
@@ -1073,25 +1073,25 @@ main의3aa88f8 기준 문서·시험 준비를 수신하며 위245개 업로드 
 
 - 사용자 요청으로 실제 검사 이력 준비 화면 `/inspections`와 상세 `/inspections/<id>`를 분리했다. 현황의 기존 API 조회는 유지하며 없는 목록 API를 임의 호출하지 않는다.
 - 명시 설정 `UI_PREVIEW_ENABLED=true`일 때만 가상 이력/상세 경로를 제공한다.12개 예시의 기간/품종/상태/회차 검색·5/10건 페이지·검색 조건 유지, 상세3채널/원문/출처와 배출 정보 구분을 구현했다. 예시는 DB/API를 사용하지 않으며 실제 오류의 대체값이 아니다. 기본 설정은false다.
-- [변경 전후·실행 안내](server/flask_app/docs/HISTORY_UI_CHANGES_2026-10-20.md), [9테이블 점검표](server/database/TABLE_CHECKLIST_2026-10-20.md), [SELECT 점검 SQL](server/database/checks/read_only_table_checks.sql)을 작성했다. 구조의 보호 장치와 미합의 업무 규칙을 구분하며 기존 schema.sql·DB/계정·다른 담당 코드는 바꾸지 않았다.
+- [변경 전후·실행 안내](../../server/flask_app/docs/HISTORY_UI_CHANGES_2026-10-20.md), [9테이블 점검표](../../server/database/TABLE_CHECKLIST_2026-10-20.md), [SELECT 점검 SQL](../../server/database/checks/read_only_table_checks.sql)을 작성했다. 구조의 보호 장치와 미합의 업무 규칙을 구분하며 기존 schema.sql·DB/계정·다른 담당 코드는 바꾸지 않았다.
 - 웹 회귀/경로·미리보기 분리 등54개 통과, JS 구문 검사, 브라우저 품종·판정·기간 검색/잘못된 날짜·초기화/페이지/상세·핀3/6/검색 조건 유지 확인. 실제 Pi 점검 SQL 실행·UI 배포·실제 목록/저장·실물 카메라 통합은 미실시다.
 - PC의 검토 서버는 기존5001과 구분해5002로 실행했다. 최종 예정Flask5001/API5000·기본값은 유지한다. 다음은 목록/검색 API와 저장·판정·중복/이미지 기준 합의 후 연결이며 팀장 검토/PR·main 병합 원칙을 유지한다.
 
 ## 김승환 Flask의 ASP.NET Core API 연결 전환 — 2026-10-20
 
-- 사용자 최신 구성에 맞춰 기본 Flask 웹의 직접DB 접근·자격 증명·초기화/적재를 제거하고 API GET 조회 전용으로 전환했다. API5000·Flask5001로 분리했다. [실행 안내](server/flask_app/README.md)·[작업 보고](server/flask_app/WORK_REPORT.md).
+- 사용자 최신 구성에 맞춰 기본 Flask 웹의 직접DB 접근·자격 증명·초기화/적재를 제거하고 API GET 조회 전용으로 전환했다. API5000·Flask5001로 분리했다. [실행 안내](../../server/flask_app/README.md)·[작업 보고](../../server/flask_app/WORK_REPORT.md).
 - 기준 계약은 feature/opencv a86aff1693563e3e6d9ff78ba2704a733d03a02e의 server/api다. 최신/지정 회차·3채널·핀 번호·API 이미지 GET을 연결하고 원문DB 판정과 MFC 표시 판정을 분리했다. NOT_REQUIRED/PENDING/오류·복수 결과 HOLD를 정상으로 바꾸지 않는다.
-- API 미제공인 전체 이력/통계·알림·설비·기준은 연동 준비 중으로 표시한다. [API 담당자 후속 항목](server/flask_app/API_INTEGRATION.md)은 필요한 기능 목록이며 공통 경로/DB 계약을 임의 확정하지 않았다. 실패 시 DB/DEMO로 우회하지 않는다.
+- API 미제공인 전체 이력/통계·알림·설비·기준은 연동 준비 중으로 표시한다. [API 담당자 후속 항목](../../server/flask_app/API_INTEGRATION.md)은 필요한 기능 목록이며 공통 경로/DB 계약을 임의 확정하지 않았다. 실패 시 DB/DEMO로 우회하지 않는다.
 - HTTP 테스트47개·DB 패키지 차단 상태 웹 시작·기존 도구의 임시MySQL55개 회귀를 통과했다. 실제 담당 API 코드 사본을 빌드하고 별도 SELECT 계정 MySQL→ASP.NET Core→Flask HTTP와 브라우저3채널/핀3·6·없는 회차 오류까지 확인했다. 검증은 PC의 임시MySQL8.2이며 Pi8.4 실기 배포/MFC 성공과 구분한다.
 - Pi DB 준비는 사용자 실행 출력으로 MySQL8.4.11·127.0.0.1:3306·9테이블105컬럼·inspection_test SELECT·가상MCP 회차1/총7행을 확인했다. 이번 웹 전환에서 기존 DB·계정·회차를 변경하지 않았다.
 - 다음은 담당자의 실제 API/Pi DB 조회 시험 후 Flask를 Pi5001에 적용해 같은 회차1을 확인하는 것이다. 전체 기능 API·이미지·저장/인증·실물 부하는 미완료다. 실제 반영 브랜치는 feature/flask이며 main/다른 담당 코드·공통 INTERFACES는 수정하지 않는다.
 
 ## 김승환 Flask·MySQL 초안 공유 — 2026-10-19 22:44 KST
 
-- 사용자 요청으로 기존 개인 구현을 선별해 `feature/flask`의 [Flask 앱](server/flask_app/README.md)과 [DB](server/database/README.md)에 반영했다. 웹/API·의존성·비밀값 없는 설정·실행 안내·테스트와 9개 테이블 SQL·ERD·가상 데이터 20행을 포함한다. 기존 개인 DB 9개·924행과 원본은 보존했다.
+- 사용자 요청으로 기존 개인 구현을 선별해 `feature/flask`의 [Flask 앱](../../server/flask_app/README.md)과 [DB](../../server/database/README.md)에 반영했다. 웹/API·의존성·비밀값 없는 설정·실행 안내·테스트와 9개 테이블 SQL·ERD·가상 데이터 20행을 포함한다. 기존 개인 DB 9개·924행과 원본은 보존했다.
 - 현재 팀 폴더에서 SQLite 53 passed/2 skipped, 별도 MySQL 8.2.0에서 55 passed, 임시 Waitress HTTP 저장·최종 판정·통계 시험을 확인했다. 실제 Pi·장비/MFC 통합·실물 정확도·처리량은 미검증이다.
-- 카메라 모듈 fixture는 TOP만 기록해 미실행 측면을 PASS로 채우지 않았다. 다만 명시적인 NOT_REQUIRED 실행 상태, TOP 누락 불량 수신·코드/판정/6경로·필수 검사·회차 ID 등 기존 구현과 공통 의미의 차이가 남아 있다. [호환성·검토 요청](server/flask_app/TEAM_COMPATIBILITY.md)에 분리했고 공통 계약·다른 담당 코드는 변경하지 않았다.
+- 카메라 모듈 fixture는 TOP만 기록해 미실행 측면을 PASS로 채우지 않았다. 다만 명시적인 NOT_REQUIRED 실행 상태, TOP 누락 불량 수신·코드/판정/6경로·필수 검사·회차 ID 등 기존 구현과 공통 의미의 차이가 남아 있다. [호환성·검토 요청](../../server/flask_app/TEAM_COMPATIBILITY.md)에 분리했고 공통 계약·다른 담당 코드는 변경하지 않았다.
 - 이 브랜치의 MySQL·API는 담당자의 기존 초안 공유이며 팀 전체 DB/프로토콜 최종 확정이 아니다. 우선 PC↔Pi 연결과 기존 Flask 웹/DB 확인, ASP.NET Core 사용 여부는 팀원 협의 후 결정한다.
-- [작업 보고](server/flask_app/WORK_REPORT.md)에 실행·검증/미검증·영향을 기록했다. 담당 브랜치 commit/push 대상이며 PR 생성·main 병합은 팀장이 담당한다. 최종 원격 SHA는 실제 push 후 작업 종료 결과로 확인한다.
+- [작업 보고](../../server/flask_app/WORK_REPORT.md)에 실행·검증/미검증·영향을 기록했다. 담당 브랜치 commit/push 대상이며 PR 생성·main 병합은 팀장이 담당한다. 최종 원격 SHA는 실제 push 후 작업 종료 결과로 확인한다.
 
 </details>

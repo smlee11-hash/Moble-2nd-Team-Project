@@ -21,7 +21,7 @@
 | --- | --- |
 | 이성민 메인·전체 MCU | `arduino/integration/main_aux_sorting/`, 내장 메인 `arduino/bench/main_sorting_test/main_sorting_test.ino` |
 | 조민경 보조·가이드 | `sorting/bench/aux_sensorless_main_bridge_D11/` |
-| 홍석민·이성민 TOP | 실행 검사 `vision/runtime/automatic/yolo_top_inspector.*`, 학습 자료 `vision/top_yolo/` |
+| 홍석민 TOP(이성민은 Arduino 연동만) | 실행 검사 `vision/runtime/automatic/yolo_top_inspector.*`, 학습 자료 `vision/top_yolo/` |
 | 우지훈 SIDE·촬영 | `vision/runtime/side_inspection/`, `vision/runtime/automatic/camera_frames.*`, `vision/runtime/camera_capture/` |
 | 우지훈 API | `server/api/` |
 | 양승희 MFC | `mfc/ManufacturingHMI/` |
